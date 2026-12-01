@@ -1,0 +1,72 @@
+{
+  "experiment": "matrix_permutation_baseline",
+  "generated_at_utc": "2026-11-30T20:03:06.716763+00:00",
+  "environment": {
+    "python": "3.13.17",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "configuration": {
+    "block_size_bytes": 16,
+    "permutation_seed": 104,
+    "data_seed": 20261201,
+    "repeats_per_operation": 25,
+    "warmup_runs_per_operation": 1,
+    "samples": [
+      {
+        "name": "small",
+        "input_bytes": 256
+      },
+      {
+        "name": "medium",
+        "input_bytes": 4096
+      },
+      {
+        "name": "large",
+        "input_bytes": 65535
+      }
+    ]
+  },
+  "results": [
+    {
+      "sample": "small",
+      "input_bytes": 256,
+      "ciphertext_bytes": 256,
+      "padding_bytes": 0,
+      "expansion_percent": 0.0,
+      "encrypt_median_ms": 0.0261,
+      "decrypt_median_ms": 0.0251,
+      "encrypt_median_mib_per_second": 9.3540469348659,
+      "decrypt_median_mib_per_second": 9.72671812749004,
+      "round_trip_ok": true
+    },
+    {
+      "sample": "medium",
+      "input_bytes": 4096,
+      "ciphertext_bytes": 4096,
+      "padding_bytes": 0,
+      "expansion_percent": 0.0,
+      "encrypt_median_ms": 0.5256,
+      "decrypt_median_ms": 0.5085,
+      "encrypt_median_mib_per_second": 7.431982496194825,
+      "decrypt_median_mib_per_second": 7.681907571288103,
+      "round_trip_ok": true
+    },
+    {
+      "sample": "large",
+      "input_bytes": 65535,
+      "ciphertext_bytes": 65536,
+      "padding_bytes": 1,
+      "expansion_percent": 0.0015259021896696422,
+      "encrypt_median_ms": 8.9552,
+      "decrypt_median_ms": 8.8171,
+      "encrypt_median_mib_per_second": 6.979078783911425,
+      "decrypt_median_mib_per_second": 7.088390323993558,
+      "round_trip_ok": true
+    }
+  ],
+  "limitations": [
+    "The permutation only reorders bytes and provides no confidentiality, integrity, or authentication.",
+    "Synthetic data and an isolated Python implementation were used; this does not measure the web application, a virtual machine, or real users.",
+    "Timing values depend on the machine and runtime; byte counts and round-trip checks are deterministic."
+  ]
+}
