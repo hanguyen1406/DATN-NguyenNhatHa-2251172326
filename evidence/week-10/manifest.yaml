@@ -6,4 +6,24 @@
 #    path: "experiments/results/ket-qua.csv"
 schema_version: '1.0'
 week: 10
-evidence: []
+evidence:
+  - id: E-W10-001
+    task_id: W10-S02
+    type: source_code
+    path: evidence/week-10/logs/mvp-function-inventory.md
+    description: 'Danh mục chức năng đối chiếu với API, màn hình và cấu hình trong repo Truyen24h; nêu rõ giới hạn rà soát.'
+  - id: E-W10-002
+    task_id: W10-S02
+    type: test_report
+    path: evidence/week-10/logs/validation-summary.md
+    description: 'Kết quả chạy test frontend, backend và VM; ghi rõ một test VM thất bại.'
+  - id: E-W10-003
+    task_id: W10-S02
+    type: source_code
+    url: 'https://github.com/hanguyen1406/truyen24h'
+    description: 'Repository mã nguồn được rà soát; lịch sử tuần có commit bc8ba91 ngày 2026-12-03 và bbe5537 ngày 2026-12-04.'
+  - id: E-W10-004
+    task_id: W10-S01
+    type: source_code
+    path: scripts/reproduce_results.py
+    description: 'Script trong repository báo cáo hiện chưa cài đặt phép đo và thoát với thông báo placeholder.'

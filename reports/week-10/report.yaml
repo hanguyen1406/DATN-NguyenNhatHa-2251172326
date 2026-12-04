@@ -14,27 +14,51 @@ period:
   end: '2026-12-06'
   phase: 'TRIỂN KHAI MVP'
 report:
-  summary: 'Tóm tắt việc đã làm trong tuần — có số liệu, không viết chung chung.'
+  summary: 'Rà soát mã hiện có của MVP Truyen24h: luồng người đọc, tác giả, quản trị và bảo vệ chương; chạy frontend 6/6 test và backend 45/45 test đạt. VM engine đạt 4/5, còn lỗi Debugger detected ở test dữ liệu rỗng/một byte/đúng 64 byte. Script scripts/reproduce_results.py trong repo báo cáo vẫn là placeholder nên chưa xác nhận được bảng số đo tái lập.'
 tasks:
   -
     task_id: W10-S01
-    title: 'Sinh viên tự khai: Bảng số đo đầu tiên + log'
-    status: not_started
+    title: 'Bảng số đo đầu tiên + log có thể tái lập'
+    status: blocked
     self_reported_progress: 0
     result:
-      description: 'Tuần này chưa có nhiệm vụ chính thức trên LMS: đổi title thành việc thật em đã/đang làm, mô tả kết quả. Thêm W10-S02… nếu có nhiều việc.'
-      metrics: {  }
-    evidence_ids: []
+      description: 'Chưa thể xác nhận kết quả: scripts/reproduce_results.py hiện là placeholder và thoát với thông báo chưa cài đặt. Không dùng các tệp kết quả sẵn có làm số liệu tuần này nếu chưa tái sinh được bằng script.'
+    evidence_ids:
+      - E-W10-004
+  -
+    task_id: W10-S02
+    title: 'Đối chiếu chức năng MVP và chạy kiểm thử'
+    status: completed
+    self_reported_progress: 100
+    result:
+      description: 'Rà soát mã/API và màn hình hiện diện trong repository Truyen24h; chạy test frontend, backend và VM. Đây là kiểm tra mã nguồn và bộ test, chưa phải nghiệm thu từng luồng UI end-to-end.'
+      metrics:
+        frontend_tests_passed: 6
+        backend_tests_passed: 45
+        vm_tests_passed: 4
+        vm_tests_failed: 1
+    evidence_ids:
+      - E-W10-001
+      - E-W10-002
+      - E-W10-003
 learning:
   -
-    topic: 'Chủ đề đã học'
-    application: 'Áp dụng vào đồ án thế nào'
-blockers: []
+    topic: 'Đối chiếu phạm vi sản phẩm với mã nguồn'
+    application: 'Phân biệt chức năng hiện diện trong code/API với luồng đã được kiểm thử hoặc nghiệm thu end-to-end.'
+  -
+    topic: 'Đánh giá kết quả kiểm thử'
+    application: 'Ghi cả test pass và test fail; không kết luận VM đạt toàn bộ khi còn một test lỗi.'
+blockers:
+  - description: 'Script tái lập kết quả trong repository báo cáo còn là placeholder; test VM có một lỗi Debugger detected.'
+    attempted_solution: 'Kiểm tra nội dung script và chạy các bộ test hiện có; ghi lại lệnh/kết quả trong minh chứng, chưa sửa thuật toán hay che lỗi test.'
+    support_required: false
 ai_usage:
   log_path: ai-logs/week-10.yaml
 next_week:
   proposed_tasks:
-    - 'Việc dự kiến tuần sau'
+    - 'Cài đặt và chạy lại script đo với cấu hình/dữ liệu cố định để tạo bảng số liệu có thể tái lập.'
+    - 'Điều tra test VM Debugger detected; chạy lại toàn bộ test và lưu log kết quả.'
+    - 'Đối chiếu luồng end-to-end và phạm vi MVP với GVHD.'
 declaration:
   evidence_is_authentic: false
-  ai_usage_disclosed: false
+  ai_usage_disclosed: true

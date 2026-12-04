@@ -1,4 +1,26 @@
 # Khai báo sử dụng AI tuần 10 (để trống sessions nếu không dùng).
 schema_version: '1.0'
 week: 10
-sessions: []
+sessions:
+  - id: AI-W10-001
+    date: '2026-12-04'
+    tool: 'Copilot SDK in VS Code'
+    purpose: 'Đối chiếu chức năng MVP trong mã nguồn Truyen24h, chạy các bộ test hiện có và soạn báo cáo tuần 10 có giới hạn/kết quả kiểm thử rõ ràng.'
+    task_id: W10-S02
+    affected_files:
+      - reports/week-10/report.md
+      - reports/week-10/report.yaml
+      - evidence/week-10/manifest.yaml
+      - evidence/week-10/logs/mvp-function-inventory.md
+      - evidence/week-10/logs/validation-summary.md
+      - ai-logs/week-10.yaml
+    assistance_type:
+      - data_analysis
+      - testing
+      - documentation
+      - writing
+    contribution_summary: 'AI rà soát mã nguồn/commit của ứng dụng, chạy test frontend/backend/VM và ghi kết quả. AI hỗ trợ tổng hợp chức năng có mặt trong mã; không xác nhận mọi luồng chạy end-to-end hoặc an toàn như DRM.'
+    student_verification:
+      - 'Sinh viên cần mở repo Truyen24h, đối chiếu các đường dẫn mã trong inventory và xác nhận chức năng nào đã demo/được nghiệm thu.'
+      - 'VM engine hiện có 1 test lỗi Debugger detected; benchmark script trong repo báo cáo vẫn là placeholder.'
+      - 'Sinh viên cần tự xác nhận tính xác thực của minh chứng trước khi xóa draft: true.'
