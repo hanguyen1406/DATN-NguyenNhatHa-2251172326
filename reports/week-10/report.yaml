@@ -8,7 +8,7 @@
 schema_version: '1.0'
 project_id: DATN-K64-SV104
 week: 10
-draft: true
+
 period:
   start: '2026-11-30'
   end: '2026-12-06'
