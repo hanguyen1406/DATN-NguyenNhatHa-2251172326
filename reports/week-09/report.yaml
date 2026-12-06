@@ -1,47 +1,43 @@
-# Báo cáo tuần 09 — DATN-K64-SV104 (2026-11-23 → 2026-11-29)
-# Giai đoạn: TRIỂN KHAI MVP
-# Trọng tâm tuần (minh hoạ): Ghép luồng chính chạy end-to-end (cửa G1); README hướng dẫn chạy lại.
-# Sản phẩm gợi ý: README.md, evidence/week-09/screenshots/
-# Chưa có nhiệm vụ chính thức trên LMS: tự khai việc đã làm bằng mã W09-S01, S02… (bắt buộc có title). GVHD có thể chuyển thành nhiệm vụ chính thức.
-# Cửa thoát tuần này: G1 — MVP chạy end-to-end
-# BẢN MẪU do LMS sinh. Điền nội dung thật, đổi declaration thành true khi cam kết, rồi XÓA dòng `draft: true`.
-# Tuần đã qua: đây là BÁO CÁO HỒI CỐ — giữ mục retrospective, ghi ngày viết thật và căn cứ (commit, PR, ghi chép).
-# Hệ thống bỏ qua tệp còn `draft: true` khi quét định kỳ.
 schema_version: '1.0'
 project_id: DATN-K64-SV104
 week: 9
-draft: true
+
 period:
   start: '2026-11-23'
   end: '2026-11-29'
   phase: 'TRIỂN KHAI MVP'
 retrospective:
-  written_at: '2026-12-01'
-  reason: 'Bổ sung báo cáo hồi cố cho tuần đã qua (ghi rõ lý do).'
+  written_at: '2026-12-06'
+  reason: 'Bổ sung hồi cố theo yêu cầu cổng chấm. README root được hoàn thiện ngày 2026-12-06; test ứng dụng có sẵn chạy ngày 2026-12-04. Không trình bày các kết quả sau kỳ như bằng chứng G1 trong tuần 09.'
   sources:
-    - 'Commit/PR, ghi chép, tệp kết quả làm căn cứ'
+    - 'README.md, cập nhật 2026-12-06.'
+    - 'evidence/week-10/logs/validation-summary.md: app tests ngày 2026-12-04.'
+    - 'Git log submodule src/: không có commit từ 2026-11-23 đến 2026-11-29 trong log đã kiểm tra.'
 report:
-  summary: 'Tóm tắt việc đã làm trong tuần — có số liệu, không viết chung chung.'
+  summary: 'README hướng dẫn clone/run/test hiện được bổ sung nhưng sau kỳ. Test snapshot ngày 04/12 đạt frontend 6/6, backend 45/45, VM 4/5; do chạy sau kỳ và chưa có E2E/Docker clean-run, cửa G1 chưa được xác nhận.'
 tasks:
-  -
-    task_id: W09-S01
-    title: 'Sinh viên tự khai: MVP chạy end-to-end'
-    status: not_started
+  - task_id: W09-S01
+    title: 'Hoàn thiện hướng dẫn chạy và xác minh MVP end-to-end'
+    status: blocked
     self_reported_progress: 0
     result:
-      description: 'Tuần này chưa có nhiệm vụ chính thức trên LMS: đổi title thành việc thật em đã/đang làm, mô tả kết quả. Thêm W09-S02… nếu có nhiều việc.'
-      metrics: {  }
-    evidence_ids: []
+      description: 'README hiện có hướng dẫn local/Docker/test; được cập nhật ngày 2026-12-06. Chưa có video/screenshot/log clean-run end-to-end trong tuần 09; G1 chưa đạt/chưa xác nhận; tiến độ tự khai để 0 chờ sinh viên xác nhận.'
+    evidence_ids:
+      - E-W09-001
+      - E-W09-002
+      - E-W09-003
 learning:
-  -
-    topic: 'Chủ đề đã học'
-    application: 'Áp dụng vào đồ án thế nào'
-blockers: []
+  - topic: 'Test unit pass không đồng nghĩa E2E hoặc milestone G1 đạt.'
+    application: 'Tách kết quả test thành phần khỏi chứng cứ chạy luồng chính trên môi trường sạch.'
+blockers:
+  - description: 'Thiếu bằng chứng end-to-end và Docker/local clean-run thuộc kỳ tuần 09; một test VM còn thất bại.'
+    attempted_solution: 'Bổ sung README và ghi lại chính xác test snapshot ngày 04/12; không khai G1 đạt.'
+    support_required: true
 ai_usage:
   log_path: ai-logs/week-09.yaml
 next_week:
   proposed_tasks:
-    - 'Việc dự kiến tuần sau'
+    - 'Chạy lại kịch bản G1, xử lý failure VM và lưu log/screenshot có timestamp.'
 declaration:
   evidence_is_authentic: false
-  ai_usage_disclosed: false
+  ai_usage_disclosed: true

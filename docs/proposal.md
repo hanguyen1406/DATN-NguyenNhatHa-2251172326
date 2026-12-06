@@ -81,7 +81,10 @@ prototype thống nhất theo đề tài.
 
 ## 7. Tiêu chí nghiệm thu đề xuất
 
-Các ngưỡng định lượng cần được sinh viên/GVHD chốt trước khi đánh giá.
+Các tiêu chí đo được đang đề xuất nhưng chưa có xác nhận G0 của GVHD. Điều
+kiện chi tiết ở [phạm vi MVP](./mvp-scope.md); kế hoạch đo ở
+[kế hoạch kiểm thử](./test-plan.md). Không tự gán kết quả chạy hoặc ngưỡng
+hiệu năng khi chưa thống nhất thiết bị/môi trường.
 
 | Mã | Tiêu chí đề xuất | Cách kiểm tra |
 |---|---|---|
@@ -108,3 +111,5 @@ Các ngưỡng định lượng cần được sinh viên/GVHD chốt trước k
 - `DATN-2251172326-NguyenNhatHa-Co-so-ly-thuyet.docx`, Chương 1.
 - `PROJECT_SPEC_WEBSITE_DOC_TRUYEN_BAO_MAT.md`.
 - Mã nguồn hiện trạng: `D:\Code\DATN\truyen24h`.
+- [Ghi chú khảo sát tài liệu](./literature-notes.md) và
+  [nguồn dữ liệu](./data-sources.md).

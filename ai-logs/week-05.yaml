@@ -1,4 +1,24 @@
 # Khai báo sử dụng AI tuần 05 (để trống sessions nếu không dùng).
 schema_version: '1.0'
 week: 5
-sessions: []
+sessions:
+  - id: AI-W05-001
+    date: '2026-12-06'
+    tool: 'Copilot SDK in VS Code'
+    purpose: 'Lập data README và inventory nguồn cho báo cáo hồi cố; ngày dùng AI là ngày lập hồ sơ.'
+    task_id: W05-S01
+    affected_files:
+      - data/README.md
+      - docs/data-sources.md
+      - reports/week-05/report.md
+      - reports/week-05/report.yaml
+      - evidence/week-05/manifest.yaml
+      - ai-logs/week-05.yaml
+    assistance_type:
+      - research
+      - documentation
+      - writing
+    contribution_summary: 'AI hỗ trợ phân loại nguồn và điều kiện sử dụng; không tải dữ liệu, không tuyên bố có giấy phép chưa xác minh.'
+    student_verification:
+      - 'Sinh viên cần xác nhận nguồn dự kiến và điều khoản/attribution trước khi đưa nội dung vào demo.'
+      - 'Giữ draft cho tới khi scope hoặc lý do chưa freeze được xác nhận.'

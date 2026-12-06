@@ -27,3 +27,18 @@ evidence:
     type: source_code
     path: scripts/reproduce_results.py
     description: 'Script trong repository báo cáo hiện chưa cài đặt phép đo và thoát với thông báo placeholder.'
+  - id: E-W10-005
+    task_id: W10-S03
+    type: research_note
+    path: evidence/week-10/logs/retro-backfill-assessment.md
+    description: 'Đối chiếu ngày commit, artifact và giới hạn bằng chứng cho các tuần 01–09.'
+  - id: E-W10-006
+    task_id: W10-S03
+    type: source_code
+    path: README.md
+    description: 'Hướng dẫn clone, cấu hình, chạy và test được hoàn thiện hồi cố ngày 2026-12-06.'
+  - id: E-W10-007
+    task_id: W10-S03
+    type: source_code
+    path: .github/workflows/ci.yml
+    description: 'CI chỉ xác thực hồ sơ/schema GPRS; không phải CI kiểm thử ứng dụng hoặc bằng chứng G1.'

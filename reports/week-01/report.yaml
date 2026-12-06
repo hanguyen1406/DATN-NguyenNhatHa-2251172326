@@ -1,46 +1,42 @@
-# Báo cáo tuần 01 — DATN-K64-SV104 (2026-09-28 → 2026-10-04)
-# Giai đoạn: THU THẬP & CHỐT PHẠM VI
-# Trọng tâm tuần (minh hoạ): Đọc lại đề cương và nhận xét; khảo sát tài liệu, công trình liên quan; liệt kê nguồn dữ liệu/yêu cầu.
-# Sản phẩm gợi ý: docs/literature-notes.md, docs/data-sources.md
-# Chưa có nhiệm vụ chính thức trên LMS: tự khai việc đã làm bằng mã W01-S01, S02… (bắt buộc có title). GVHD có thể chuyển thành nhiệm vụ chính thức.
-# BẢN MẪU do LMS sinh. Điền nội dung thật, đổi declaration thành true khi cam kết, rồi XÓA dòng `draft: true`.
-# Tuần đã qua: đây là BÁO CÁO HỒI CỐ — giữ mục retrospective, ghi ngày viết thật và căn cứ (commit, PR, ghi chép).
-# Hệ thống bỏ qua tệp còn `draft: true` khi quét định kỳ.
 schema_version: '1.0'
 project_id: DATN-K64-SV104
 week: 1
-draft: true
+
 period:
   start: '2026-09-28'
   end: '2026-10-04'
   phase: 'THU THẬP & CHỐT PHẠM VI'
 retrospective:
-  written_at: '2026-12-01'
-  reason: 'Bổ sung báo cáo hồi cố cho tuần đã qua (ghi rõ lý do).'
+  written_at: '2026-12-06'
+  reason: 'Bổ sung hồi cố theo yêu cầu cổng chấm. Tài liệu khảo sát hiện được lập ngày 2026-12-06; không gán việc khảo sát đó thành hoạt động đã hoàn tất trong tuần.'
   sources:
-    - 'Commit/PR, ghi chép, tệp kết quả làm căn cứ'
+    - 'Submodule Truyen24h commit 93563966a0e921f84faeb8f9c380e99d3f90c60a, ngày 2026-09-30; chỉ chứng minh repo ứng dụng đã có source, không chứng minh khảo sát tài liệu.'
+    - 'docs/literature-notes.md và docs/data-sources.md, lập hồi cố ngày 2026-12-06.'
 report:
-  summary: 'Tóm tắt việc đã làm trong tuần — có số liệu, không viết chung chung.'
+  summary: 'Bản hồi cố ghi nhận commit khởi tạo source ứng dụng ngày 2026-09-30. Chưa tìm thấy ghi chép/commit trong tuần chứng minh đã khảo sát đề cương, công trình liên quan hoặc quyền dữ liệu. Tài liệu khảo sát và kiểm kê nguồn được hoàn thiện ngày 2026-12-06, không phải minh chứng đồng thời của tuần 01.'
 tasks:
-  -
-    task_id: W01-S01
-    title: 'Sinh viên tự khai: Khảo sát tài liệu và nguồn dữ liệu/yêu cầu'
-    status: not_started
+  - task_id: W01-S01
+    title: 'Khảo sát tài liệu và nguồn dữ liệu/yêu cầu'
+    status: blocked
     self_reported_progress: 0
     result:
-      description: 'Tuần này chưa có nhiệm vụ chính thức trên LMS: đổi title thành việc thật em đã/đang làm, mô tả kết quả. Thêm W01-S02… nếu có nhiều việc.'
-      metrics: {  }
-    evidence_ids: []
+      description: 'Deliverable docs/literature-notes.md và docs/data-sources.md hiện đã có nhưng được lập hồi cố ngày 2026-12-06. Commit 2026-09-30 chỉ chứng minh khởi tạo source; cần sinh viên xác nhận có ghi chép/làm việc khác trong tuần hay không.'
+    evidence_ids:
+      - E-W01-001
+      - E-W01-002
+      - E-W01-003
 learning:
-  -
-    topic: 'Chủ đề đã học'
-    application: 'Áp dụng vào đồ án thế nào'
-blockers: []
+  - topic: 'Phân biệt đề xuất trong đề cương với hiện trạng source và giấy phép dữ liệu.'
+    application: 'Không suy diễn đã khảo sát/được cấp phép chỉ từ API công khai hoặc từ mã nguồn hiện tại.'
+blockers:
+  - description: 'Thiếu ghi chép đương thời, danh sách nhận xét GVHD và minh chứng về nguồn dữ liệu trong kỳ.'
+    attempted_solution: 'Lập tổng hợp tài liệu và kiểm kê nguồn ngày 2026-12-06; giữ báo cáo ở draft và không nhận là hoạt động đã hoàn thành trong tuần.'
+    support_required: true
 ai_usage:
   log_path: ai-logs/week-01.yaml
 next_week:
   proposed_tasks:
-    - 'Việc dự kiến tuần sau'
+    - 'Xác nhận phản hồi GVHD và chốt MVP; ghi rõ trạng thái phê duyệt G0.'
 declaration:
   evidence_is_authentic: false
-  ai_usage_disclosed: false
+  ai_usage_disclosed: true

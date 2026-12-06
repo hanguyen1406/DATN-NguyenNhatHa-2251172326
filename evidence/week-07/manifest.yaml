@@ -6,4 +6,14 @@
 #    path: "experiments/results/ket-qua.csv"
 schema_version: '1.0'
 week: 7
-evidence: []
+evidence:
+  - id: E-W07-001
+    task_id: W07-S01
+    type: test_report
+    path: docs/test-plan.md
+    description: 'Kế hoạch test lập hồi cố; không phải kết quả test của tuần 07.'
+  - id: E-W07-002
+    task_id: W07-S01
+    type: source_code
+    path: .github/workflows/ci.yml
+    description: 'CI kiểm tra schema/hồ sơ GPRS; chưa chạy app-level tests.'

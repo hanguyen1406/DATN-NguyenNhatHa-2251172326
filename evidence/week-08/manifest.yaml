@@ -6,4 +6,14 @@
 #    path: "experiments/results/ket-qua.csv"
 schema_version: '1.0'
 week: 8
-evidence: []
+evidence:
+  - id: E-W08-001
+    task_id: W08-S01
+    type: source_code
+    url: 'https://github.com/hanguyen1406/truyen24h'
+    description: 'Source snapshot hiện tại; không chứng minh implementation diễn ra trong tuần 08.'
+  - id: E-W08-002
+    task_id: W08-S01
+    type: source_code
+    path: evidence/week-10/logs/mvp-function-inventory.md
+    description: 'Inventory được lập sau kỳ để đối chiếu mã; không phải test report tuần 08.'

@@ -1,4 +1,24 @@
 # Khai báo sử dụng AI tuần 06 (để trống sessions nếu không dùng).
 schema_version: '1.0'
 week: 6
-sessions: []
+sessions:
+  - id: AI-W06-001
+    date: '2026-12-06'
+    tool: 'Copilot SDK in VS Code'
+    purpose: 'Tổng hợp/đối chiếu kiến trúc và mô hình dữ liệu cho báo cáo hồi cố; ngày dùng AI là ngày lập hồ sơ.'
+    task_id: W06-S01
+    affected_files:
+      - docs/architecture.md
+      - docs/database-design.md
+      - reports/week-06/report.md
+      - reports/week-06/report.yaml
+      - evidence/week-06/manifest.yaml
+      - ai-logs/week-06.yaml
+    assistance_type:
+      - documentation
+      - writing
+      - research
+    contribution_summary: 'AI hỗ trợ diễn giải source và phân biệt hiện trạng/đề xuất; không tạo bằng chứng nghiệm thu hoặc xác nhận phê duyệt thiết kế.'
+    student_verification:
+      - 'Sinh viên cần đối chiếu tài liệu với mã nguồn và quyết định GVHD.'
+      - 'Giữ draft vì artifact được cập nhật sau thời kỳ được báo cáo.'

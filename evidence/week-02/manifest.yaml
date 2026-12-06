@@ -6,4 +6,19 @@
 #    path: "experiments/results/ket-qua.csv"
 schema_version: '1.0'
 week: 2
-evidence: []
+evidence:
+  - id: E-W02-001
+    task_id: W02-S01
+    type: thesis_draft
+    path: docs/proposal.md
+    description: 'Proposal cập nhật 2026-12-04; tài liệu hồi cố, chưa chứng minh G0 hoặc sửa theo phản hồi trong tuần 02.'
+  - id: E-W02-002
+    task_id: W02-S01
+    type: research_note
+    path: docs/mvp-scope.md
+    description: 'Phạm vi và tiêu chí G0/G1 ở dạng đề xuất, chưa được GVHD xác nhận.'
+  - id: E-W02-003
+    task_id: W02-S01
+    type: research_note
+    path: docs/proposal-compliance.md
+    description: 'Bảng đối chiếu hiện trạng và khoảng trống; chưa có xác nhận của GVHD.'

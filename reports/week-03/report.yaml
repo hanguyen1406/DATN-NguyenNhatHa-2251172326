@@ -1,46 +1,41 @@
-# Báo cáo tuần 03 — DATN-K64-SV104 (2026-10-12 → 2026-10-18)
-# Giai đoạn: PHÂN TÍCH
-# Trọng tâm tuần (minh hoạ): Thu thập yêu cầu/dữ liệu; phân tích khám phá (EDA) hoặc phỏng vấn người dùng; ghi giấy phép dữ liệu.
-# Sản phẩm gợi ý: docs/requirements.md, notebooks/eda.ipynb
-# Chưa có nhiệm vụ chính thức trên LMS: tự khai việc đã làm bằng mã W03-S01, S02… (bắt buộc có title). GVHD có thể chuyển thành nhiệm vụ chính thức.
-# BẢN MẪU do LMS sinh. Điền nội dung thật, đổi declaration thành true khi cam kết, rồi XÓA dòng `draft: true`.
-# Tuần đã qua: đây là BÁO CÁO HỒI CỐ — giữ mục retrospective, ghi ngày viết thật và căn cứ (commit, PR, ghi chép).
-# Hệ thống bỏ qua tệp còn `draft: true` khi quét định kỳ.
 schema_version: '1.0'
 project_id: DATN-K64-SV104
 week: 3
-draft: true
+
 period:
   start: '2026-10-12'
   end: '2026-10-18'
   phase: 'PHÂN TÍCH'
 retrospective:
-  written_at: '2026-12-01'
-  reason: 'Bổ sung báo cáo hồi cố cho tuần đã qua (ghi rõ lý do).'
+  written_at: '2026-12-06'
+  reason: 'Bổ sung hồi cố theo yêu cầu cổng chấm. Yêu cầu và nguồn dữ liệu được tổng hợp từ source/tài liệu hiện có sau kỳ; không tạo dữ liệu phỏng vấn hoặc EDA.'
   sources:
-    - 'Commit/PR, ghi chép, tệp kết quả làm căn cứ'
+    - 'docs/requirements.md và docs/data-sources.md, cập nhật hồi cố ngày 2026-12-06.'
+    - 'Git log repository GPRS không có artifact tuần 2026-10-12–2026-10-18.'
 report:
-  summary: 'Tóm tắt việc đã làm trong tuần — có số liệu, không viết chung chung.'
+  summary: 'Yêu cầu hệ thống và kiểm kê nguồn hiện đã có trong docs, được tổng hợp hồi cố. Không tìm thấy biên bản phỏng vấn, notebook EDA hoặc dataset đã cấp phép/đóng băng; task tuần 03 không thể xác nhận hoàn thành trong kỳ.'
 tasks:
-  -
-    task_id: W03-S01
-    title: 'Sinh viên tự khai: Thu thập và phân tích khám phá yêu cầu/dữ liệu'
-    status: not_started
+  - task_id: W03-S01
+    title: 'Thu thập và phân tích khám phá yêu cầu/dữ liệu'
+    status: blocked
     self_reported_progress: 0
     result:
-      description: 'Tuần này chưa có nhiệm vụ chính thức trên LMS: đổi title thành việc thật em đã/đang làm, mô tả kết quả. Thêm W03-S02… nếu có nhiều việc.'
-      metrics: {  }
-    evidence_ids: []
+      description: 'Requirements và data-source inventory có nội dung hiện tại; chưa có user interview, EDA hay dataset để phân tích. Không sinh số liệu hoặc biên bản thay thế; tiến độ tự khai để 0 chờ sinh viên xác nhận.'
+    evidence_ids:
+      - E-W03-001
+      - E-W03-002
 learning:
-  -
-    topic: 'Chủ đề đã học'
-    application: 'Áp dụng vào đồ án thế nào'
-blockers: []
+  - topic: 'Phân biệt thu thập yêu cầu cho web application với EDA trên dataset.'
+    application: 'Khi không có dataset, ghi khoảng trống và dùng use case/testable requirement thay vì tạo EDA giả.'
+blockers:
+  - description: 'Chưa có biên bản phỏng vấn người dùng hoặc dữ liệu nghiên cứu được phép sử dụng.'
+    attempted_solution: 'Lập yêu cầu và kiểm kê nguồn; ghi rõ các hạng mục chưa có thay vì mô phỏng kết quả.'
+    support_required: true
 ai_usage:
   log_path: ai-logs/week-03.yaml
 next_week:
   proposed_tasks:
-    - 'Việc dự kiến tuần sau'
+    - 'Đặc tả use case/luồng nghiệp vụ và xây dựng kế hoạch baseline đo được.'
 declaration:
   evidence_is_authentic: false
-  ai_usage_disclosed: false
+  ai_usage_disclosed: true

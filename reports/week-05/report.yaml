@@ -1,46 +1,41 @@
-# Báo cáo tuần 05 — DATN-K64-SV104 (2026-10-26 → 2026-11-01)
-# Giai đoạn: PHÂN TÍCH
-# Trọng tâm tuần (minh hoạ): Chốt và đóng băng dữ liệu hoặc đặc tả (commit kèm script tải/split); rà phạm vi lần cuối.
-# Sản phẩm gợi ý: docs/requirements.md, data/README.md
-# Chưa có nhiệm vụ chính thức trên LMS: tự khai việc đã làm bằng mã W05-S01, S02… (bắt buộc có title). GVHD có thể chuyển thành nhiệm vụ chính thức.
-# BẢN MẪU do LMS sinh. Điền nội dung thật, đổi declaration thành true khi cam kết, rồi XÓA dòng `draft: true`.
-# Tuần đã qua: đây là BÁO CÁO HỒI CỐ — giữ mục retrospective, ghi ngày viết thật và căn cứ (commit, PR, ghi chép).
-# Hệ thống bỏ qua tệp còn `draft: true` khi quét định kỳ.
 schema_version: '1.0'
 project_id: DATN-K64-SV104
 week: 5
-draft: true
+
 period:
   start: '2026-10-26'
   end: '2026-11-01'
   phase: 'PHÂN TÍCH'
 retrospective:
-  written_at: '2026-12-01'
-  reason: 'Bổ sung báo cáo hồi cố cho tuần đã qua (ghi rõ lý do).'
+  written_at: '2026-12-06'
+  reason: 'Bổ sung hồi cố theo yêu cầu cổng chấm. Kiểm kê dữ liệu/đặc tả hiện được lập sau kỳ; không khai rằng dataset đã được đóng băng trong tuần.'
   sources:
-    - 'Commit/PR, ghi chép, tệp kết quả làm căn cứ'
+    - 'data/README.md và docs/data-sources.md, lập hồi cố ngày 2026-12-06.'
+    - 'docs/requirements.md và docs/mvp-scope.md; phạm vi/nguồn vẫn chờ xác nhận.'
 report:
-  summary: 'Tóm tắt việc đã làm trong tuần — có số liệu, không viết chung chung.'
+  summary: 'Đã bổ sung data README và ghi nhận hiện chưa có dataset nghiên cứu được cấp phép/đóng băng. Phạm vi nội dung và tiêu chí nghiệm thu còn mở; không có bằng chứng đóng băng đặc tả trong tuần 05.'
 tasks:
-  -
-    task_id: W05-S01
-    title: 'Sinh viên tự khai: Đóng băng dữ liệu / đặc tả'
-    status: not_started
+  - task_id: W05-S01
+    title: 'Rà nguồn dữ liệu và đóng băng đặc tả'
+    status: blocked
     self_reported_progress: 0
     result:
-      description: 'Tuần này chưa có nhiệm vụ chính thức trên LMS: đổi title thành việc thật em đã/đang làm, mô tả kết quả. Thêm W05-S02… nếu có nhiều việc.'
-      metrics: {  }
-    evidence_ids: []
+      description: 'Data README hiện quy định nguồn/quyền và nguyên tắc dữ liệu test; không có dataset được đóng băng. Đặc tả MVP chưa được xác nhận G0 nên không thể khai đã đóng băng; tiến độ tự khai để 0 chờ sinh viên xác nhận.'
+    evidence_ids:
+      - E-W05-001
+      - E-W05-002
 learning:
-  -
-    topic: 'Chủ đề đã học'
-    application: 'Áp dụng vào đồ án thế nào'
-blockers: []
+  - topic: 'Quyền truy cập API không đồng nghĩa giấy phép tái phân phối nội dung.'
+    application: 'Không tải/chia sẻ dữ liệu truyện nếu chưa kiểm tra attribution, giấy phép và quyền của chủ sở hữu.'
+blockers:
+  - description: 'Chưa có corpus/giấy phép xác nhận; quyết định truyện chữ hay truyện tranh chưa chốt.'
+    attempted_solution: 'Ghi rõ chưa có dataset trong data/README.md; chờ xác nhận phạm vi và nguồn hợp lệ.'
+    support_required: true
 ai_usage:
   log_path: ai-logs/week-05.yaml
 next_week:
   proposed_tasks:
-    - 'Việc dự kiến tuần sau'
+    - 'Hoàn thiện kiến trúc, mô hình dữ liệu và lựa chọn công nghệ theo phạm vi được duyệt.'
 declaration:
   evidence_is_authentic: false
-  ai_usage_disclosed: false
+  ai_usage_disclosed: true

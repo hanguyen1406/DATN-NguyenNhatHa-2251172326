@@ -6,4 +6,14 @@
 #    path: "experiments/results/ket-qua.csv"
 schema_version: '1.0'
 week: 5
-evidence: []
+evidence:
+  - id: E-W05-001
+    task_id: W05-S01
+    type: dataset_metadata
+    path: data/README.md
+    description: 'Quy định quản lý dữ liệu và ghi rõ chưa có bộ dữ liệu nghiên cứu đóng băng.'
+  - id: E-W05-002
+    task_id: W05-S01
+    type: research_note
+    path: docs/data-sources.md
+    description: 'Nguồn/giấy phép hiện trạng tổng hợp hồi cố ngày 2026-12-06.'

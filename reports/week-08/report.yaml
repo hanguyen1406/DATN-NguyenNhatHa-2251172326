@@ -1,46 +1,41 @@
-# Báo cáo tuần 08 — DATN-K64-SV104 (2026-11-16 → 2026-11-22)
-# Giai đoạn: TRIỂN KHAI MVP
-# Trọng tâm tuần (minh hoạ): Triển khai lõi chức năng / huấn luyện mô hình đầu tiên; viết kiểm thử cho phần lõi.
-# Sản phẩm gợi ý: src/, tests/
-# Chưa có nhiệm vụ chính thức trên LMS: tự khai việc đã làm bằng mã W08-S01, S02… (bắt buộc có title). GVHD có thể chuyển thành nhiệm vụ chính thức.
-# BẢN MẪU do LMS sinh. Điền nội dung thật, đổi declaration thành true khi cam kết, rồi XÓA dòng `draft: true`.
-# Tuần đã qua: đây là BÁO CÁO HỒI CỐ — giữ mục retrospective, ghi ngày viết thật và căn cứ (commit, PR, ghi chép).
-# Hệ thống bỏ qua tệp còn `draft: true` khi quét định kỳ.
 schema_version: '1.0'
 project_id: DATN-K64-SV104
 week: 8
-draft: true
+
 period:
   start: '2026-11-16'
   end: '2026-11-22'
   phase: 'TRIỂN KHAI MVP'
 retrospective:
-  written_at: '2026-12-01'
-  reason: 'Bổ sung báo cáo hồi cố cho tuần đã qua (ghi rõ lý do).'
+  written_at: '2026-12-06'
+  reason: 'Bổ sung hồi cố theo yêu cầu cổng chấm. Git history ứng dụng hiện có commit 2026-09-30 và các commit tiếp theo 2026-12-03/04; không có commit trong kỳ tuần 08 để chứng minh tiến độ.'
   sources:
-    - 'Commit/PR, ghi chép, tệp kết quả làm căn cứ'
+    - 'Git log submodule src/Truyen24h: 9356396 ngày 2026-09-30; bc8ba91 ngày 2026-12-03; các commit 2026-12-04.'
+    - 'evidence/week-10/logs/mvp-function-inventory.md, rà soát snapshot sau kỳ.'
 report:
-  summary: 'Tóm tắt việc đã làm trong tuần — có số liệu, không viết chung chung.'
+  summary: 'Source ứng dụng hiện có frontend/backend/VM và nhiều luồng MVP, nhưng lịch sử repository không có commit trong 16/11–22/11. Không thể xác nhận chức năng lõi được triển khai hoặc test trong tuần 08.'
 tasks:
-  -
-    task_id: W08-S01
-    title: 'Sinh viên tự khai: Triển khai chức năng lõi'
-    status: not_started
+  - task_id: W08-S01
+    title: 'Triển khai chức năng lõi và kiểm thử'
+    status: blocked
     self_reported_progress: 0
     result:
-      description: 'Tuần này chưa có nhiệm vụ chính thức trên LMS: đổi title thành việc thật em đã/đang làm, mô tả kết quả. Thêm W08-S02… nếu có nhiều việc.'
-      metrics: {  }
-    evidence_ids: []
+      description: 'Có source hiện tại để rà soát, nhưng bằng chứng commit/test có sẵn thuộc 2026-09-30 hoặc 2026-12-03/04, ngoài kỳ. Không gán các chức năng này cho tuần 08.'
+    evidence_ids:
+      - E-W08-001
+      - E-W08-002
 learning:
-  -
-    topic: 'Chủ đề đã học'
-    application: 'Áp dụng vào đồ án thế nào'
-blockers: []
+  - topic: 'Git history và test log cần gắn đúng khoảng thời gian.'
+    application: 'Không suy luận tiến độ tuần từ trạng thái source hiện tại.'
+blockers:
+  - description: 'Thiếu commit, test report hoặc ghi chép đương thời cho tuần 16/11–22/11.'
+    attempted_solution: 'Đối chiếu log submodule và giữ kết luận tuần 08 ở trạng thái chưa xác minh.'
+    support_required: true
 ai_usage:
   log_path: ai-logs/week-08.yaml
 next_week:
   proposed_tasks:
-    - 'Việc dự kiến tuần sau'
+    - 'Ghép luồng end-to-end, ghi log chạy thật và đánh giá cửa G1.'
 declaration:
   evidence_is_authentic: false
-  ai_usage_disclosed: false
+  ai_usage_disclosed: true

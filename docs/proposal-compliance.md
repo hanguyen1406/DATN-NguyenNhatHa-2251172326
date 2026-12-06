@@ -15,6 +15,7 @@ nghiệm thu.
 | Hạng mục đề cương | Cam kết/định hướng | Kết quả đối chiếu source | Trạng thái | Minh chứng cần lưu |
 |---|---|---|---|---|
 | Nền tảng website | Nền tảng đọc truyện có giao diện người dùng. | Frontend hiện dùng Next.js 14/React/TypeScript; một số tài liệu mô tả React + Vite. Giao diện hiện có tính năng truyện tranh/MangaDex. | Một phần / cần chốt phạm vi | README, package manifests, ảnh demo và xác nhận GVHD loại nội dung. |
+| Yêu cầu người dùng và dữ liệu | Thu thập yêu cầu/dữ liệu, EDA hoặc phỏng vấn và ghi giấy phép. | Có requirements và kiểm kê nguồn lập hồi cố; chưa thấy biên bản phỏng vấn, dataset được cấp phép/đóng băng hoặc EDA. | Chưa xác nhận | Bổ sung ghi chép đương thời nếu có; nếu cần EDA, chốt dataset/quyền và lưu script. |
 | Backend REST | API cho tài khoản, truyện, chương, reader và admin. | Spring Boot 3.3/Java 21 với các controller trong `/api/...`; không khớp prefix `/api/v1` ở tài liệu đề xuất. | Có trong mã / khác đề xuất | Danh mục route và tests controller/API. |
 | Tài khoản và phân quyền | JWT, READER/AUTHOR/ADMIN và kiểm tra quyền. | Auth/JWT, Spring Security và role routes hiện có. Chưa đủ chỉ từ mapping để khẳng định mọi thao tác đều kiểm tra ownership chính xác. | Một phần; test quyền bắt buộc | `SecurityConfig`, auth/service, test role/ownership và response từ chối. |
 | Quản lý truyện/chương | Tác giả quản lý nội dung; admin quản trị toàn hệ thống. | Author/admin CRUD routes có; chương đi qua pipeline bảo vệ nội dung. | Có trong mã; cần test đầu-cuối | Author/admin API tests, record DB và object storage khi upload. |
@@ -27,6 +28,7 @@ nghiệm thu.
 | Phiên đọc và thiết bị | Kiểm tra request/session/fingerprint trước khi cấp nội dung. | Có verify-session, token ngắn hạn và anti-bot checks; ciphertext tải qua backend API. | Một phần / khác phương án URL ký sẵn | Integration tests cho hết hạn, sai user/chapter/device, rate limit. |
 | Web Worker/presigned URL | Được nêu trong một số tài liệu đề xuất. | Không thấy Web Worker tại đường đọc đã rà soát; luồng hiện không dùng presigned URL. | Chưa có trong luồng hiện tại | Không ghi nhận là tính năng hoàn tất; quyết định có cần triển khai không. |
 | Kiểm thử | Kiểm tra backend, frontend và module VM. | Kết quả trước đó: backend 45/45, frontend 6/6; VM 4/5, một test báo `Debugger detected`. | Cần chạy lại | Lưu lệnh, môi trường, stdout/stderr và kết quả lần chạy hiện tại. |
+| CI | Tự động kiểm tra thay đổi. | `.github/workflows/ci.yml` mới kiểm tra schema/hồ sơ GPRS; chưa chạy app-level tests. | Một phần | Thêm frontend/backend/VM jobs sau khi xử lý lockfile/failure; xác nhận workflow run trên GitHub Actions. |
 | Đánh giá hiệu năng | Bảng số đo sinh lại được bằng script. | Chưa xác nhận script benchmark đang chạy và tái tạo kết quả từ code hiện tại. | Chưa đạt/chưa xác nhận | Script, input, log, CSV/JSON kết quả và hướng dẫn chạy lại. |
 | Chống sao chép/DRM | Bảo vệ nội dung trước truy cập trái phép. | Có kiểm soát API và làm rối; người đọc hợp lệ vẫn nhận dữ liệu giải mã. Không có bằng chứng chống screenshot/capture tuyệt đối. | Không cam kết DRM | Mô tả giới hạn rõ trong báo cáo; không tuyên bố chống sao chép tuyệt đối. |
 

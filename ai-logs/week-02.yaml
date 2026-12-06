@@ -1,4 +1,25 @@
 # Khai báo sử dụng AI tuần 02 (để trống sessions nếu không dùng).
 schema_version: '1.0'
 week: 2
-sessions: []
+sessions:
+  - id: AI-W02-001
+    date: '2026-12-06'
+    tool: 'Copilot SDK in VS Code'
+    purpose: 'Soạn và đối chiếu proposal/MVP scope cho hồ sơ hồi cố; ngày dùng AI là ngày lập hồ sơ.'
+    task_id: W02-S01
+    affected_files:
+      - docs/proposal.md
+      - docs/mvp-scope.md
+      - docs/proposal-compliance.md
+      - reports/week-02/report.md
+      - reports/week-02/report.yaml
+      - evidence/week-02/manifest.yaml
+      - ai-logs/week-02.yaml
+    assistance_type:
+      - documentation
+      - writing
+      - research
+    contribution_summary: 'AI hỗ trợ tổng hợp tài liệu và ghi rõ tiêu chí nào còn là đề xuất; không tạo biên bản hoặc xác nhận phê duyệt G0.'
+    student_verification:
+      - 'Sinh viên cần đối chiếu nội dung với đề cương gốc, nhận xét GVHD và quyết định phạm vi.'
+      - 'Không xóa draft trước khi có xác nhận G0 và xác minh minh chứng.'

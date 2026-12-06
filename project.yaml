@@ -15,8 +15,17 @@ schedule:
   end_date: '2027-01-03'
 technology:
   languages:
-    - Python
-  frameworks: []
+    - Java 21
+    - TypeScript
+    - JavaScript
+    - Python (GPRS validation tooling)
+  frameworks:
+    - Next.js 14
+    - React 18
+    - Spring Boot 3.3
+    - Spring Security
+    - Spring Data JPA
+    - Obscura VM
 assessment:
   profile: web_application
   scope_version: '1.0'

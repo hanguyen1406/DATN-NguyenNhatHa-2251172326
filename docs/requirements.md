@@ -70,6 +70,8 @@ chưa được coi là yêu cầu MVP.
 - Định nghĩa công thức xếp hạng và thống kê tác giả nếu cần dùng làm tiêu chí.
 - Sản phẩm cuối cùng là truyện chữ, truyện tranh hay cả hai; UI hiện tại còn
   tích hợp MangaDex.
+- Chưa có dataset được cấp phép đóng băng hoặc biên bản phỏng vấn/EDA; xem
+  [kiểm kê nguồn dữ liệu](./data-sources.md).
 
 ## Nguồn
 

@@ -1,21 +1,30 @@
-# Báo cáo tuần 01 · 28/09–04/10/2026
+# Báo cáo hồi cố tuần 01 · 28/09–04/10/2026
 
-> Báo cáo hồi cố — viết ngày …, căn cứ: …
+**Ngày lập hồi cố:** 06/12/2026. **Trạng thái:** draft, cần sinh viên xác nhận.
 
-**Giai đoạn:** THU THẬP & CHỐT PHẠM VI
+Git ghi nhận source ứng dụng Truyen24h được khởi tạo ngày 30/09/2026
+(commit `93563966`). Commit này chỉ chứng minh repository ứng dụng đã có
+source; không chứng minh đã khảo sát đề cương, công trình liên quan hoặc
+giấy phép dữ liệu trong tuần.
 
-**Trọng tâm tuần (minh hoạ):** Đọc lại đề cương và nhận xét; khảo sát tài liệu, công trình liên quan; liệt kê nguồn dữ liệu/yêu cầu.
+Ngày 06/12/2026, bộ hồ sơ được bổ sung hồi cố tại
+`docs/literature-notes.md` và `docs/data-sources.md`. Các tài liệu này tổng
+hợp nguồn hiện có và ghi rõ chưa có biên bản phỏng vấn, dataset được cấp phép
+đóng băng hay ghi chép đương thời.
 
-**Sản phẩm gợi ý:** `docs/literature-notes.md`, `docs/data-sources.md`
+## Nhiệm vụ W01-S01
 
-## Đã làm (kèm số liệu)
-
-## Nhiệm vụ
-- **W01-S01** (tự khai) …
+**Khảo sát tài liệu và nguồn dữ liệu/yêu cầu — chưa xác minh hoàn thành trong
+tuần.** Deliverable hiện đã có; ngày tạo hồi cố không được trình bày như ngày
+hoàn thành ban đầu.
 
 ## Minh chứng
-- E-W01-001: …
 
-## Vướng mắc & đề nghị hỗ trợ
+- E-W01-001: ghi chú khảo sát lập ngày 06/12/2026.
+- E-W01-002: kiểm kê nguồn dữ liệu lập ngày 06/12/2026.
+- E-W01-003: commit source ngày 30/09/2026, chỉ chứng minh source đã khởi tạo.
 
-## Kế hoạch tuần sau
+## Vướng mắc
+
+Thiếu ghi chép đương thời và xác nhận nguồn dữ liệu. Báo cáo giữ `draft: true`,
+`evidence_is_authentic: false` đến khi sinh viên đối chiếu.

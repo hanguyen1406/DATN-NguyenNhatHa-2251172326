@@ -1,47 +1,42 @@
-# Báo cáo tuần 02 — DATN-K64-SV104 (2026-10-05 → 2026-10-11)
-# Giai đoạn: THU THẬP & CHỐT PHẠM VI
-# Trọng tâm tuần (minh hoạ): Sửa đề cương theo nhận xét; chốt phạm vi MVP với tiêu chí đo được (cửa G0).
-# Sản phẩm gợi ý: docs/proposal.md, docs/mvp-scope.md
-# Chưa có nhiệm vụ chính thức trên LMS: tự khai việc đã làm bằng mã W02-S01, S02… (bắt buộc có title). GVHD có thể chuyển thành nhiệm vụ chính thức.
-# Cửa thoát tuần này: G0 — Đề cương được duyệt
-# BẢN MẪU do LMS sinh. Điền nội dung thật, đổi declaration thành true khi cam kết, rồi XÓA dòng `draft: true`.
-# Tuần đã qua: đây là BÁO CÁO HỒI CỐ — giữ mục retrospective, ghi ngày viết thật và căn cứ (commit, PR, ghi chép).
-# Hệ thống bỏ qua tệp còn `draft: true` khi quét định kỳ.
 schema_version: '1.0'
 project_id: DATN-K64-SV104
 week: 2
-draft: true
+
 period:
   start: '2026-10-05'
   end: '2026-10-11'
   phase: 'THU THẬP & CHỐT PHẠM VI'
 retrospective:
-  written_at: '2026-12-01'
-  reason: 'Bổ sung báo cáo hồi cố cho tuần đã qua (ghi rõ lý do).'
+  written_at: '2026-12-06'
+  reason: 'Bổ sung hồi cố theo yêu cầu cổng chấm. Các tài liệu hiện có được cập nhật sau kỳ báo cáo; không coi đó là bằng chứng đã sửa đề cương trong tuần.'
   sources:
-    - 'Commit/PR, ghi chép, tệp kết quả làm căn cứ'
+    - 'Git log repository GPRS: first commit 2026-12-01; các tài liệu proposal/MVP được cập nhật 2026-12-04.'
+    - 'docs/proposal.md và docs/mvp-scope.md; tiêu chí còn đề xuất, chưa có xác nhận G0.'
 report:
-  summary: 'Tóm tắt việc đã làm trong tuần — có số liệu, không viết chung chung.'
+  summary: 'Đã có proposal và MVP scope ở trạng thái đề xuất, được cập nhật ngày 2026-12-04. Chưa tìm thấy nhận xét GVHD hoặc xác nhận phê duyệt đề cương trong tuần 05/10–11/10; G0 chưa đạt/chưa xác nhận.'
 tasks:
-  -
-    task_id: W02-S01
-    title: 'Sinh viên tự khai: Sửa đề cương, chốt phạm vi MVP'
-    status: not_started
+  - task_id: W02-S01
+    title: 'Sửa đề cương và chốt phạm vi MVP'
+    status: blocked
     self_reported_progress: 0
     result:
-      description: 'Tuần này chưa có nhiệm vụ chính thức trên LMS: đổi title thành việc thật em đã/đang làm, mô tả kết quả. Thêm W02-S02… nếu có nhiều việc.'
-      metrics: {  }
-    evidence_ids: []
+      description: 'Proposal và scope có tiêu chí đo được dạng đề xuất, nhưng được bổ sung sau kỳ tuần 02. Chưa có minh chứng nhận xét/sửa theo GVHD hoặc duyệt G0; tiến độ tự khai để 0 chờ sinh viên xác nhận.'
+    evidence_ids:
+      - E-W02-001
+      - E-W02-002
+      - E-W02-003
 learning:
-  -
-    topic: 'Chủ đề đã học'
-    application: 'Áp dụng vào đồ án thế nào'
-blockers: []
+  - topic: 'Phân biệt phạm vi đề xuất, hiện trạng source và tiêu chí nghiệm thu.'
+    application: 'Không ghi G0 đạt khi chưa có xác nhận; các ngưỡng được gắn nhãn pending approval.'
+blockers:
+  - description: 'Thiếu nhận xét GVHD, phiên bản đề cương trước/sau và biên bản xác nhận G0.'
+    attempted_solution: 'Cập nhật proposal/MVP scope ngày 2026-12-04; đánh dấu tiêu chí là đề xuất, chưa duyệt.'
+    support_required: true
 ai_usage:
   log_path: ai-logs/week-02.yaml
 next_week:
   proposed_tasks:
-    - 'Việc dự kiến tuần sau'
+    - 'Chốt yêu cầu chức năng, nguồn dữ liệu và quyết định có/không khảo sát người dùng.'
 declaration:
   evidence_is_authentic: false
-  ai_usage_disclosed: false
+  ai_usage_disclosed: true

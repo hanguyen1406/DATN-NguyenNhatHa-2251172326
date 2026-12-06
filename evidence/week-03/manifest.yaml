@@ -6,4 +6,14 @@
 #    path: "experiments/results/ket-qua.csv"
 schema_version: '1.0'
 week: 3
-evidence: []
+evidence:
+  - id: E-W03-001
+    task_id: W03-S01
+    type: research_note
+    path: docs/requirements.md
+    description: 'Yêu cầu hệ thống hiện trạng tổng hợp hồi cố ngày 2026-12-06.'
+  - id: E-W03-002
+    task_id: W03-S01
+    type: dataset_metadata
+    path: docs/data-sources.md
+    description: 'Kiểm kê nguồn/quyền; chưa có dataset được đóng băng hoặc EDA.'

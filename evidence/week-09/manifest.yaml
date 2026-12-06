@@ -6,4 +6,19 @@
 #    path: "experiments/results/ket-qua.csv"
 schema_version: '1.0'
 week: 9
-evidence: []
+evidence:
+  - id: E-W09-001
+    task_id: W09-S01
+    type: source_code
+    path: README.md
+    description: 'Hướng dẫn local/Docker/test được cập nhật hồi cố ngày 2026-12-06.'
+  - id: E-W09-002
+    task_id: W09-S01
+    type: test_report
+    path: evidence/week-10/logs/validation-summary.md
+    description: 'Kết quả test ứng dụng ngày 2026-12-04, sau kỳ tuần 09; không chứng minh G1 trong tuần.'
+  - id: E-W09-003
+    task_id: W09-S01
+    type: source_code
+    path: evidence/week-10/logs/mvp-function-inventory.md
+    description: 'Inventory source sau kỳ; không phải kết quả E2E.'

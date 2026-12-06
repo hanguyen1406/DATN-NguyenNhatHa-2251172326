@@ -1,21 +1,22 @@
-# Báo cáo tuần 07 · 09/11–15/11/2026
+# Báo cáo hồi cố tuần 07 · 09/11–15/11/2026
 
-> Báo cáo hồi cố — viết ngày …, căn cứ: …
+**Ngày lập:** 06/12/2026 · **Trạng thái:** draft, cần xác nhận sinh viên.
 
-**Giai đoạn:** THIẾT KẾ
+Ngày 06/12 bổ sung `docs/test-plan.md` và CI workflow cho xác thực hồ sơ GPRS.
+Workflow chưa chạy test app. Không có evidence xác nhận các sản phẩm này đã
+được tạo trong tuần 07; frontend cũng chưa có lockfile được xác nhận và VM
+test có lỗi đã biết.
 
-**Trọng tâm tuần (minh hoạ):** Thiết kế chi tiết + kế hoạch kiểm thử; dựng khung dự án chạy được và CI.
+## W07-S01 — Kế hoạch kiểm thử và CI
 
-**Sản phẩm gợi ý:** `docs/test-plan.md`, `.github/workflows/ci.yml`
-
-## Đã làm (kèm số liệu)
-
-## Nhiệm vụ
-- **W07-S01** (tự khai) …
+**Trạng thái:** blocked / hoàn thiện một phần hồi cố. Kế hoạch kiểm thử có
+scenario, tiêu chí và lệnh chạy. CI hiện chỉ chạy schema validation, chưa tích
+hợp frontend/backend/VM.
 
 ## Minh chứng
-- E-W07-001: …
 
-## Vướng mắc & đề nghị hỗ trợ
+- E-W07-001: kế hoạch test.
+- E-W07-002: workflow GPRS submission validation.
 
-## Kế hoạch tuần sau
+**Vướng mắc:** cần lockfile frontend, xử lý failure VM và chạy app-level CI
+trước khi có thể đánh dấu cửa này hoàn thành.

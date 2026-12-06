@@ -1,4 +1,21 @@
 # Khai báo sử dụng AI tuần 08 (để trống sessions nếu không dùng).
 schema_version: '1.0'
 week: 8
-sessions: []
+sessions:
+  - id: AI-W08-001
+    date: '2026-12-06'
+    tool: 'Copilot SDK in VS Code'
+    purpose: 'Đối chiếu Git history/source cho báo cáo hồi cố; ngày dùng AI là ngày lập hồ sơ.'
+    task_id: W08-S01
+    affected_files:
+      - reports/week-08/report.md
+      - reports/week-08/report.yaml
+      - evidence/week-08/manifest.yaml
+      - ai-logs/week-08.yaml
+    assistance_type:
+      - research
+      - documentation
+    contribution_summary: 'AI hỗ trợ tổng hợp các commit/date đã kiểm tra và đánh dấu thiếu bằng chứng; không khẳng định code hiện tại được viết trong tuần 08.'
+    student_verification:
+      - 'Sinh viên cần đối chiếu GitHub history/PR của tuần 08 nếu có nguồn khác.'
+      - 'Giữ draft cho tới khi xác minh báo cáo.'

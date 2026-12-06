@@ -1,21 +1,22 @@
-# Báo cáo tuần 05 · 26/10–01/11/2026
+# Báo cáo hồi cố tuần 05 · 26/10–01/11/2026
 
-> Báo cáo hồi cố — viết ngày …, căn cứ: …
+**Ngày lập:** 06/12/2026 · **Trạng thái:** draft, cần xác nhận sinh viên.
 
-**Giai đoạn:** PHÂN TÍCH
+`data/README.md` và `docs/data-sources.md` được lập hồi cố ngày 06/12.
+Repository hiện không có dataset nghiên cứu được cấp phép/đóng băng; phạm vi
+MVP và loại nội dung cũng chưa có xác nhận G0. Vì vậy không khai dữ liệu hay
+đặc tả đã được đóng băng trong tuần 05.
 
-**Trọng tâm tuần (minh hoạ):** Chốt và đóng băng dữ liệu hoặc đặc tả (commit kèm script tải/split); rà phạm vi lần cuối.
+## W05-S01 — Chốt dữ liệu/đặc tả
 
-**Sản phẩm gợi ý:** `docs/requirements.md`, `data/README.md`
-
-## Đã làm (kèm số liệu)
-
-## Nhiệm vụ
-- **W05-S01** (tự khai) …
+**Trạng thái:** blocked. Tài liệu hiện nêu nguồn bên ngoài, nội dung do author
+tải lên và yêu cầu về giấy phép; không có corpus để EDA và không tự tải nội
+dung có bản quyền vào repository.
 
 ## Minh chứng
-- E-W05-001: …
 
-## Vướng mắc & đề nghị hỗ trợ
+- E-W05-001: data README, ngày lập hồi cố.
+- E-W05-002: inventory nguồn/quyền và trạng thái scope.
 
-## Kế hoạch tuần sau
+**Cần hỗ trợ:** xác nhận loại nội dung demo và nguồn dữ liệu được phép; sau đó
+mới có thể freeze scope/dataset.

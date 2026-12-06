@@ -32,6 +32,25 @@ website truyện chữ theo đề cương, hay phiên bản tích hợp có ph�
 | Admin danh mục/bình luận | Có category CRUD và moderation. | Kiểm tra tác động xóa danh mục và lịch sử moderation. |
 | Audit và anti-bot stats | Có endpoints. | Tính đúng dữ liệu, không lộ thông tin nhạy cảm trong log. |
 
+## Tiêu chí nghiệm thu đề xuất (G0/G1)
+
+Các tiêu chí dưới đây đo được nhưng **chưa được GVHD xác nhận**, nên G0 chưa
+được đánh dấu đạt. G1 cũng chưa đạt chỉ dựa trên source/controller.
+
+| Mã | Tiêu chí đề xuất | Cách đo / điều kiện đạt |
+|---|---|---|
+| G0-01 | Phạm vi demo và nguồn dữ liệu được chốt. | Có xác nhận bằng văn bản của GVHD về loại nội dung; mọi nguồn dữ liệu demo có ID/attribution/điều khoản ghi trong `docs/data-sources.md`. |
+| G0-02 | Yêu cầu/use case và cách nghiệm thu được duyệt. | Tất cả yêu cầu MVP liên kết use case và test case; GVHD xác nhận scope baseline. |
+| G0-03 | Phạm vi quyền được kiểm thử. | Bộ test có positive/negative case cho guest, reader, author-own, author-other và admin; không có case vượt quyền pass. |
+| G1-01 | Môi trường sạch khởi chạy được theo README. | Một lần chạy lại local hoặc Docker trên môi trường đã chốt; lưu lệnh, commit, log và URL health/UI. |
+| G1-02 | Luồng reader hoạt động end-to-end. | Scenario đăng nhập/duyệt → mở chương → cấp reader session → lấy ciphertext → giải mã/hiển thị hoàn tất; lưu test/video/screenshot thật. |
+| G1-03 | Luồng author publish và admin moderation hoạt động. | Hai scenario hoàn tất; truy cập trái quyền bị từ chối trong API test. |
+| G1-04 | Dữ liệu chương được lưu dưới dạng ciphertext. | Kiểm tra object và metadata DB; nội dung plaintext test không xuất hiện trong object sau lưu. |
+| G1-05 | Kết quả đánh giá có thể tái lập. | Script sinh lại CSV/JSON; input/seed/môi trường ghi đủ; tối thiểu 30 lượt và báo median/p95. |
+
+Các tiêu chí trên là ngưỡng đề xuất để thảo luận, không phải kết quả đã đo.
+Không tự đặt ngưỡng mili-giây khi chưa có thiết bị/môi trường nghiệm thu.
+
 ## Bảo vệ nội dung và vận hành
 
 | Hạng mục | Hiện trạng mã | Trạng thái |
@@ -64,4 +83,5 @@ mobile native, vai trò EDITOR riêng, triển khai nhiều vùng và SLA produc
 
 - Source controllers/services/frontend của Truyen24h.
 - [Yêu cầu hệ thống](./requirements.md), [API hiện trạng](./api-specification.md),
-  [kiến trúc](./architecture.md).
+  [kiến trúc](./architecture.md), [use case](./use-cases.md),
+  [kế hoạch kiểm thử](./test-plan.md).

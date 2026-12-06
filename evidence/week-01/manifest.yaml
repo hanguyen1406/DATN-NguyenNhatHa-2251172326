@@ -6,4 +6,19 @@
 #    path: "experiments/results/ket-qua.csv"
 schema_version: '1.0'
 week: 1
-evidence: []
+evidence:
+  - id: E-W01-001
+    task_id: W01-S01
+    type: research_note
+    path: docs/literature-notes.md
+    description: 'Ghi chú khảo sát nguồn được lập hồi cố ngày 2026-12-06; không chứng minh hoạt động diễn ra trong tuần 01.'
+  - id: E-W01-002
+    task_id: W01-S01
+    type: dataset_metadata
+    path: docs/data-sources.md
+    description: 'Kiểm kê nguồn/giấy phép hiện trạng lập hồi cố ngày 2026-12-06; không có dataset được đóng băng.'
+  - id: E-W01-003
+    task_id: W01-S01
+    type: source_code
+    url: 'https://github.com/hanguyen1406/truyen24h/commit/93563966a0e921f84faeb8f9c380e99d3f90c60a'
+    description: 'Commit source ứng dụng 2026-09-30; chỉ chứng minh source khởi tạo, không chứng minh khảo sát tài liệu.'

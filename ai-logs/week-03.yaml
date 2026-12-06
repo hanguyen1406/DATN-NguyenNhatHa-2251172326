@@ -1,4 +1,24 @@
 # Khai báo sử dụng AI tuần 03 (để trống sessions nếu không dùng).
 schema_version: '1.0'
 week: 3
-sessions: []
+sessions:
+  - id: AI-W03-001
+    date: '2026-12-06'
+    tool: 'Copilot SDK in VS Code'
+    purpose: 'Tổng hợp yêu cầu và kiểm kê nguồn dữ liệu cho báo cáo hồi cố; ngày dùng AI là ngày lập hồ sơ.'
+    task_id: W03-S01
+    affected_files:
+      - docs/requirements.md
+      - docs/data-sources.md
+      - reports/week-03/report.md
+      - reports/week-03/report.yaml
+      - evidence/week-03/manifest.yaml
+      - ai-logs/week-03.yaml
+    assistance_type:
+      - research
+      - documentation
+      - writing
+    contribution_summary: 'AI hỗ trợ tổng hợp yêu cầu hiện trạng và điều kiện nguồn; không tạo interview, dataset hoặc kết quả EDA.'
+    student_verification:
+      - 'Sinh viên cần đối chiếu yêu cầu với GVHD và bổ sung biên bản khảo sát nếu thực sự có.'
+      - 'Giữ draft cho tới khi minh chứng được xác nhận.'

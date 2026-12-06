@@ -1,24 +1,26 @@
-# Báo cáo tuần 09 · 23/11–29/11/2026
+# Báo cáo hồi cố tuần 09 · 23/11–29/11/2026
 
-> Báo cáo hồi cố — viết ngày …, căn cứ: …
+**Ngày lập:** 06/12/2026 · **Trạng thái:** draft, cần xác nhận sinh viên.
 
-**Giai đoạn:** TRIỂN KHAI MVP
+README root được cập nhật ngày 06/12, còn test snapshot được chạy ngày 04/12.
+Không có screenshot/video/log chứng minh luồng E2E hoặc clean-run trong kỳ.
+Vì vậy không xem test thành phần sau kỳ là bằng chứng G1.
 
-**Trọng tâm tuần (minh hoạ):** Ghép luồng chính chạy end-to-end (cửa G1); README hướng dẫn chạy lại.
+## W09-S01 — README và MVP end-to-end
 
-**Sản phẩm gợi ý:** `README.md`, `evidence/week-09/screenshots/`
+README hiện hướng dẫn clone submodule, cấu hình local, chạy Docker và test.
+Kết quả 04/12: frontend 6/6, backend 45/45, VM 4/5 với một failure. Chưa có
+test E2E được ghi nhận; cửa G1 **chưa xác nhận**.
 
-## Đã làm (kèm số liệu)
+## Cửa thoát G1
 
-## Nhiệm vụ
-- **W09-S01** (tự khai) …
-
-## Cửa thoát
-G1 — MVP chạy end-to-end: đạt / chưa — minh chứng: …
+**Chưa đạt/chưa xác nhận.** Cần chạy lại trên môi trường đã chốt, hoàn tất
+luồng chính và lưu log/screenshot/video thật.
 
 ## Minh chứng
-- E-W09-001: …
 
-## Vướng mắc & đề nghị hỗ trợ
+- E-W09-001: hướng dẫn chạy được hoàn thiện hồi cố.
+- E-W09-002: test report ngày 04/12, sau tuần 09.
+- E-W09-003: inventory hiện trạng, không phải bằng chứng G1.
 
-## Kế hoạch tuần sau
+**Vướng mắc:** thiếu evidence E2E/clean-run thuộc kỳ; một test VM còn lỗi.

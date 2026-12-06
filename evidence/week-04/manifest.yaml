@@ -6,4 +6,14 @@
 #    path: "experiments/results/ket-qua.csv"
 schema_version: '1.0'
 week: 4
-evidence: []
+evidence:
+  - id: E-W04-001
+    task_id: W04-S01
+    type: research_note
+    path: docs/use-cases.md
+    description: 'Đặc tả use case lập hồi cố 2026-12-06; chưa phải bằng chứng thực thi trong tuần 04.'
+  - id: E-W04-002
+    task_id: W04-S01
+    type: research_note
+    path: docs/test-plan.md
+    description: 'Kế hoạch test/baseline và tiêu chí đo; chưa có số đo tuần 04.'

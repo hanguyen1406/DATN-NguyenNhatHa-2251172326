@@ -1,4 +1,24 @@
 # Khai báo sử dụng AI tuần 01 (để trống sessions nếu không dùng).
 schema_version: '1.0'
 week: 1
-sessions: []
+sessions:
+  - id: AI-W01-001
+    date: '2026-12-06'
+    tool: 'Copilot SDK in VS Code'
+    purpose: 'Tổng hợp tài liệu và lập kiểm kê nguồn dữ liệu hồi cố; ngày dùng AI là ngày lập hồ sơ, không phải tuần 01.'
+    task_id: W01-S01
+    affected_files:
+      - docs/literature-notes.md
+      - docs/data-sources.md
+      - reports/week-01/report.md
+      - reports/week-01/report.yaml
+      - evidence/week-01/manifest.yaml
+      - ai-logs/week-01.yaml
+    assistance_type:
+      - research
+      - documentation
+      - writing
+    contribution_summary: 'AI hỗ trợ tổng hợp nguồn và soạn ghi chú hồi cố; không tạo dữ liệu phỏng vấn, không xác nhận hoạt động đã diễn ra trong tuần 01 hoặc quyền sử dụng nội dung.'
+    student_verification:
+      - 'Sinh viên cần đối chiếu nguồn tham khảo/điều khoản và bổ sung ghi chép đương thời nếu có.'
+      - 'Giữ draft cho đến khi xác nhận tính xác thực của minh chứng.'

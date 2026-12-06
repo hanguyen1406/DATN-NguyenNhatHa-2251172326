@@ -1,46 +1,41 @@
-# Báo cáo tuần 04 — DATN-K64-SV104 (2026-10-19 → 2026-10-25)
-# Giai đoạn: PHÂN TÍCH
-# Trọng tâm tuần (minh hoạ): Đặc tả use case / quy trình nghiệp vụ hoặc tiền xử lý dữ liệu; dựng baseline đơn giản để so sánh.
-# Sản phẩm gợi ý: docs/use-cases.md, scripts/preprocess.py
-# Chưa có nhiệm vụ chính thức trên LMS: tự khai việc đã làm bằng mã W04-S01, S02… (bắt buộc có title). GVHD có thể chuyển thành nhiệm vụ chính thức.
-# BẢN MẪU do LMS sinh. Điền nội dung thật, đổi declaration thành true khi cam kết, rồi XÓA dòng `draft: true`.
-# Tuần đã qua: đây là BÁO CÁO HỒI CỐ — giữ mục retrospective, ghi ngày viết thật và căn cứ (commit, PR, ghi chép).
-# Hệ thống bỏ qua tệp còn `draft: true` khi quét định kỳ.
 schema_version: '1.0'
 project_id: DATN-K64-SV104
 week: 4
-draft: true
+
 period:
   start: '2026-10-19'
   end: '2026-10-25'
   phase: 'PHÂN TÍCH'
 retrospective:
-  written_at: '2026-12-01'
-  reason: 'Bổ sung báo cáo hồi cố cho tuần đã qua (ghi rõ lý do).'
+  written_at: '2026-12-06'
+  reason: 'Bổ sung hồi cố theo yêu cầu cổng chấm. Use case và test plan được lập ngày 2026-12-06; không có log chứng minh baseline đã chạy trong kỳ.'
   sources:
-    - 'Commit/PR, ghi chép, tệp kết quả làm căn cứ'
+    - 'docs/use-cases.md và docs/test-plan.md, lập hồi cố ngày 2026-12-06.'
+    - 'evidence/week-10/logs/validation-summary.md: lần test ứng dụng ngày 2026-12-04; không phải baseline tuần 04.'
 report:
-  summary: 'Tóm tắt việc đã làm trong tuần — có số liệu, không viết chung chung.'
+  summary: 'Use case và các kịch bản baseline/kiểm thử hiện đã được đặc tả hồi cố. Không có số đo baseline trong tuần; script tái lập kết quả hiện vẫn là placeholder theo kiểm tra tuần 10.'
 tasks:
-  -
-    task_id: W04-S01
-    title: 'Sinh viên tự khai: Đặc tả chi tiết / tiền xử lý, dựng baseline'
-    status: not_started
+  - task_id: W04-S01
+    title: 'Đặc tả use case và thiết kế baseline kiểm thử'
+    status: blocked
     self_reported_progress: 0
     result:
-      description: 'Tuần này chưa có nhiệm vụ chính thức trên LMS: đổi title thành việc thật em đã/đang làm, mô tả kết quả. Thêm W04-S02… nếu có nhiều việc.'
-      metrics: {  }
-    evidence_ids: []
+      description: 'Use case và tiêu chí đo được hiện có trong docs/use-cases.md, docs/test-plan.md. Chưa thực thi baseline hoặc có kết quả/log trong khoảng 2026-10-19–2026-10-25; tiến độ tự khai để 0 chờ sinh viên xác nhận.'
+    evidence_ids:
+      - E-W04-001
+      - E-W04-002
 learning:
-  -
-    topic: 'Chủ đề đã học'
-    application: 'Áp dụng vào đồ án thế nào'
-blockers: []
+  - topic: 'Định nghĩa baseline trước khi chạy benchmark.'
+    application: 'Tách thời gian crypto khỏi network/I/O; ghi input và môi trường, không gọi test count là kết quả hiệu năng.'
+blockers:
+  - description: 'Chưa có script benchmark hoạt động, cấu hình đóng băng hoặc kết quả chạy từ tuần 04.'
+    attempted_solution: 'Lập test plan hồi cố; giao việc benchmark tái lập cho tuần hiện tại/tiếp theo.'
+    support_required: false
 ai_usage:
   log_path: ai-logs/week-04.yaml
 next_week:
   proposed_tasks:
-    - 'Việc dự kiến tuần sau'
+    - 'Chốt nguồn dữ liệu được phép và đóng băng đặc tả sau khi có xác nhận GVHD.'
 declaration:
   evidence_is_authentic: false
-  ai_usage_disclosed: false
+  ai_usage_disclosed: true

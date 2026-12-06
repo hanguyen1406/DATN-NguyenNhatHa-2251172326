@@ -24,3 +24,39 @@ sessions:
       - 'Sinh viên cần mở repo Truyen24h, đối chiếu các đường dẫn mã trong inventory và xác nhận chức năng nào đã demo/được nghiệm thu.'
       - 'VM engine hiện có 1 test lỗi Debugger detected; benchmark script trong repo báo cáo vẫn là placeholder.'
       - 'Sinh viên cần tự xác nhận tính xác thực của minh chứng trước khi xóa draft: true.'
+  - id: AI-W10-002
+    date: '2026-12-06'
+    tool: 'Copilot SDK in VS Code'
+    purpose: 'Hoàn thiện bộ tài liệu còn thiếu theo lịch tuần, backfill report/evidence cho W01–W09, cập nhật README và tạo CI validation.'
+    task_id: W10-S03
+    affected_files:
+      - docs/literature-notes.md
+      - docs/data-sources.md
+      - docs/use-cases.md
+      - docs/test-plan.md
+      - data/README.md
+      - README.md
+      - project.yaml
+      - .github/workflows/ci.yml
+      - reports/week-01/report.yaml
+      - reports/week-02/report.yaml
+      - reports/week-03/report.yaml
+      - reports/week-04/report.yaml
+      - reports/week-05/report.yaml
+      - reports/week-06/report.yaml
+      - reports/week-07/report.yaml
+      - reports/week-08/report.yaml
+      - reports/week-09/report.yaml
+      - evidence/week-10/logs/retro-backfill-assessment.md
+      - reports/week-10/report.yaml
+      - ai-logs/week-10.yaml
+    assistance_type:
+      - research
+      - documentation
+      - writing
+      - code_generation
+    contribution_summary: 'AI rà soát repository/history, soạn tài liệu, báo cáo hồi cố và workflow schema validation. AI ghi rõ thời điểm lập 2026-12-06; không tạo phỏng vấn, dataset, E2E evidence hay xác nhận G0/G1.'
+    student_verification:
+      - 'Sinh viên cần xác minh từng báo cáo tuần, evidence ID, task ID, phần trăm tiến độ và thông tin lịch sử trước khi nộp.'
+      - 'Các file reports/week-01 đến week-09 còn draft: true và evidence_is_authentic=false có chủ đích; chỉ đổi sau xác minh.'
+      - 'CI mới chỉ chạy GPRS submission validation, chưa chạy frontend/backend/VM test suites.'

@@ -1,4 +1,24 @@
 # Khai báo sử dụng AI tuần 07 (để trống sessions nếu không dùng).
 schema_version: '1.0'
 week: 7
-sessions: []
+sessions:
+  - id: AI-W07-001
+    date: '2026-12-06'
+    tool: 'Copilot SDK in VS Code'
+    purpose: 'Soạn test plan và workflow xác thực hồ sơ cho báo cáo hồi cố; ngày dùng AI là ngày lập hồ sơ.'
+    task_id: W07-S01
+    affected_files:
+      - docs/test-plan.md
+      - .github/workflows/ci.yml
+      - reports/week-07/report.md
+      - reports/week-07/report.yaml
+      - evidence/week-07/manifest.yaml
+      - ai-logs/week-07.yaml
+    assistance_type:
+      - documentation
+      - writing
+      - code_generation
+    contribution_summary: 'AI hỗ trợ tạo test plan/workflow GPRS; không tuyên bố workflow đã chạy hoặc app-level CI đã hoàn tất.'
+    student_verification:
+      - 'Sinh viên cần xác nhận scenario và mở GitHub Actions để xác minh workflow sau khi push.'
+      - 'Giữ draft cho tới khi xác thực được evidence và phạm vi CI.'

@@ -6,4 +6,19 @@
 #    path: "experiments/results/ket-qua.csv"
 schema_version: '1.0'
 week: 6
-evidence: []
+evidence:
+  - id: E-W06-001
+    task_id: W06-S01
+    type: architecture_diagram
+    path: docs/architecture.md
+    description: 'Kiến trúc hiện trạng và giới hạn, cập nhật 2026-12-04.'
+  - id: E-W06-002
+    task_id: W06-S01
+    type: research_note
+    path: docs/database-design.md
+    description: 'Mô hình entity hiện tại và đề xuất thiết kế; chưa có xác nhận GVHD.'
+  - id: E-W06-003
+    task_id: W06-S01
+    type: git_diff
+    url: 'https://github.com/hanguyen1406/DATN-NguyenNhatHa-2251172326/commit/ba1dccd'
+    description: 'Commit 2026-12-04 cập nhật tài liệu sau kỳ tuần 06.'

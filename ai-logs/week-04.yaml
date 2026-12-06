@@ -1,4 +1,23 @@
 # Khai báo sử dụng AI tuần 04 (để trống sessions nếu không dùng).
 schema_version: '1.0'
 week: 4
-sessions: []
+sessions:
+  - id: AI-W04-001
+    date: '2026-12-06'
+    tool: 'Copilot SDK in VS Code'
+    purpose: 'Soạn use case và test plan cho báo cáo hồi cố; ngày dùng AI là ngày lập hồ sơ.'
+    task_id: W04-S01
+    affected_files:
+      - docs/use-cases.md
+      - docs/test-plan.md
+      - reports/week-04/report.md
+      - reports/week-04/report.yaml
+      - evidence/week-04/manifest.yaml
+      - ai-logs/week-04.yaml
+    assistance_type:
+      - documentation
+      - writing
+    contribution_summary: 'AI hỗ trợ đặc tả scenario/tiêu chí test; không tạo số đo baseline hoặc kết quả benchmark.'
+    student_verification:
+      - 'Sinh viên cần xác nhận scenario với phạm vi MVP và bổ sung log chạy thật khi có.'
+      - 'Giữ draft vì baseline chưa chạy và thời điểm hoàn thành là hồi cố.'

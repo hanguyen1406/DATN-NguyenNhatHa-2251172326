@@ -31,6 +31,11 @@ Next.js.
   lại từ script.
 - **W10-S02** (tự khai): Đối chiếu chức năng MVP và chạy kiểm thử — rà soát
   chức năng hiện có, chạy frontend/backend/VM tests và ghi cả kết quả lỗi.
+- **W10-S03** (tự khai): Hoàn thiện tài liệu MVP và báo cáo hồi cố tuần 01–09.
+  Đã bổ sung tài liệu khảo sát/nguồn dữ liệu, use case, test plan, data
+  README, hướng dẫn chạy, CI kiểm tra hồ sơ và các báo cáo/manifest/AI log.
+  Hồ sơ tuần cũ ghi rõ ngày lập 2026-12-06; thiếu chứng cứ đúng kỳ thì giữ
+  blocked/draft, không tự khai G0/G1 đạt.
 
 ## Kiểm thử
 
@@ -46,6 +51,9 @@ Next.js.
 - E-W10-002: Tóm tắt lệnh kiểm thử và kết quả thực tế.
 - E-W10-003: Mã nguồn ứng dụng và lịch sử thay đổi tuần 10.
 - E-W10-004: Script tái lập kết quả hiện còn là placeholder.
+- E-W10-005: Bảng đối chiếu mốc lịch sử và trạng thái hồi cố tuần 01–09.
+- E-W10-006: README hướng dẫn chạy được hoàn thiện ngày 06/12.
+- E-W10-007: CI validation hồ sơ GPRS; chưa chạy app-level tests.
 
 ## Vướng mắc & đề nghị hỗ trợ
 
@@ -53,6 +61,8 @@ Next.js.
 - Sửa hoặc giải thích test VM đang lỗi; không ghi bộ VM là đã pass toàn bộ.
 - Cần đối chiếu trực tiếp từng vai trò và luồng end-to-end trước khi chốt
   danh sách chức năng nghiệm thu.
+- Báo cáo tuần 01–09 cần sinh viên xác minh ngày, nguồn và tính xác thực trước
+  khi bỏ `draft: true`; G0/G1 chưa có evidence xác nhận.
 
 ## Kế hoạch tuần sau
 

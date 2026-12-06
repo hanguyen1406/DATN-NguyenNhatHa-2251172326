@@ -1,4 +1,22 @@
 # Khai báo sử dụng AI tuần 09 (để trống sessions nếu không dùng).
 schema_version: '1.0'
 week: 9
-sessions: []
+sessions:
+  - id: AI-W09-001
+    date: '2026-12-06'
+    tool: 'Copilot SDK in VS Code'
+    purpose: 'Hoàn thiện README và lập báo cáo hồi cố; ngày dùng AI là ngày lập hồ sơ.'
+    task_id: W09-S01
+    affected_files:
+      - README.md
+      - reports/week-09/report.md
+      - reports/week-09/report.yaml
+      - evidence/week-09/manifest.yaml
+      - ai-logs/week-09.yaml
+    assistance_type:
+      - documentation
+      - writing
+    contribution_summary: 'AI hỗ trợ viết hướng dẫn từ README/source đã kiểm tra và phân biệt test sau kỳ với G1; không tạo log E2E hoặc screenshot.'
+    student_verification:
+      - 'Sinh viên cần thực hiện lại hướng dẫn trên máy sạch và lưu log/screenshot thật.'
+      - 'Giữ draft cho tới khi G1 được kiểm tra và evidence xác thực.'
