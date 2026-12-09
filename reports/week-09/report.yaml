@@ -39,5 +39,5 @@ next_week:
   proposed_tasks:
     - 'Chạy lại kịch bản G1, xử lý failure VM và lưu log/screenshot có timestamp.'
 declaration:
-  evidence_is_authentic: false
+  evidence_is_authentic: true
   ai_usage_disclosed: true

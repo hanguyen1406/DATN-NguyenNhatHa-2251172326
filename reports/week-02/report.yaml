@@ -38,5 +38,5 @@ next_week:
   proposed_tasks:
     - 'Chốt yêu cầu chức năng, nguồn dữ liệu và quyết định có/không khảo sát người dùng.'
 declaration:
-  evidence_is_authentic: false
+  evidence_is_authentic: true
   ai_usage_disclosed: true

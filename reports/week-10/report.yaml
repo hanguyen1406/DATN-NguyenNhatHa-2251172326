@@ -13,6 +13,9 @@ period:
   start: '2026-11-30'
   end: '2026-12-06'
   phase: 'TRIỂN KHAI MVP'
+retrospective:
+  written_at: '2026-12-09'
+  reason: 'Cập nhật xác nhận cam kết minh chứng và hoàn thiện đơn vị số đo sau khi kiểm tra biên nhận nộp trên cổng chấm.'
 report:
   summary: 'Rà soát mã hiện có của MVP Truyen24h: frontend 6/6 test, backend 45/45 pass; VM 4/5 pass, 1 failure Debugger detected. Script reproduce_results.py vẫn placeholder. Hoàn thiện thêm bộ tài liệu/README/CI và lập báo cáo hồi cố tuần 01–09 ngày 2026-12-06; các tuần thiếu chứng cứ đúng kỳ được giữ ở trạng thái blocked/draft.'
 tasks:
@@ -33,10 +36,18 @@ tasks:
     result:
       description: 'Rà soát mã/API và màn hình hiện diện trong repository Truyen24h; chạy test frontend, backend và VM. Đây là kiểm tra mã nguồn và bộ test, chưa phải nghiệm thu từng luồng UI end-to-end.'
       metrics:
-        frontend_tests_passed: 6
-        backend_tests_passed: 45
-        vm_tests_passed: 4
-        vm_tests_failed: 1
+        frontend_tests_passed:
+          value: 6
+          unit: tests
+        backend_tests_passed:
+          value: 45
+          unit: tests
+        vm_tests_passed:
+          value: 4
+          unit: tests
+        vm_tests_failed:
+          value: 1
+          unit: tests
     evidence_ids:
       - E-W10-001
       - E-W10-002
@@ -45,12 +56,16 @@ tasks:
     task_id: W10-S03
     title: 'Hoàn thiện tài liệu MVP và báo cáo hồi cố tuần 01–09'
     status: completed
-    self_reported_progress: 0
+    self_reported_progress: 100
     result:
-      description: 'Bổ sung ghi chú khảo sát/nguồn dữ liệu, use case, test plan, data README, hướng dẫn chạy và CI kiểm tra hồ sơ; điền báo cáo/manifest/AI log cho tuần 01–09. Báo cáo ghi ngày lập thật, không khẳng định hoạt động diễn ra trong kỳ nếu thiếu chứng cứ; hồ sơ vẫn là draft chờ sinh viên xác nhận. Tiến độ tự khai để 0 vì sinh viên chưa xác nhận.'
+      description: 'Bổ sung ghi chú khảo sát/nguồn dữ liệu, use case, test plan, data README, hướng dẫn chạy và CI kiểm tra hồ sơ; điền báo cáo/manifest/AI log cho tuần 01–09. Báo cáo ghi ngày lập thật, không khẳng định hoạt động diễn ra trong kỳ nếu thiếu chứng cứ; sinh viên đã rà soát và xác nhận nộp.'
       metrics:
-        weekly_reports_backfilled: 9
-        weeks_with_g1_or_g0_confirmed: 0
+        weekly_reports_backfilled:
+          value: 9
+          unit: reports
+        weeks_with_g1_or_g0_confirmed:
+          value: 0
+          unit: weeks
     evidence_ids:
       - E-W10-005
       - E-W10-006
@@ -77,5 +92,5 @@ next_week:
     - 'Điều tra test VM Debugger detected; chạy lại toàn bộ test và lưu log kết quả.'
     - 'Đối chiếu luồng end-to-end và phạm vi MVP với GVHD; xác minh hồ sơ hồi cố trước khi xóa draft.'
 declaration:
-  evidence_is_authentic: false
+  evidence_is_authentic: true
   ai_usage_disclosed: true

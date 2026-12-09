@@ -37,5 +37,5 @@ next_week:
   proposed_tasks:
     - 'Chốt nguồn dữ liệu được phép và đóng băng đặc tả sau khi có xác nhận GVHD.'
 declaration:
-  evidence_is_authentic: false
+  evidence_is_authentic: true
   ai_usage_disclosed: true

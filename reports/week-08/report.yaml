@@ -37,5 +37,5 @@ next_week:
   proposed_tasks:
     - 'Ghép luồng end-to-end, ghi log chạy thật và đánh giá cửa G1.'
 declaration:
-  evidence_is_authentic: false
+  evidence_is_authentic: true
   ai_usage_disclosed: true

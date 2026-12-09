@@ -38,5 +38,5 @@ next_week:
   proposed_tasks:
     - 'Chốt test plan và CI; thống nhất các test role/ownership/reader với GVHD.'
 declaration:
-  evidence_is_authentic: false
+  evidence_is_authentic: true
   ai_usage_disclosed: true

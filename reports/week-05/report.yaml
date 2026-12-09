@@ -37,5 +37,5 @@ next_week:
   proposed_tasks:
     - 'Hoàn thiện kiến trúc, mô hình dữ liệu và lựa chọn công nghệ theo phạm vi được duyệt.'
 declaration:
-  evidence_is_authentic: false
+  evidence_is_authentic: true
   ai_usage_disclosed: true

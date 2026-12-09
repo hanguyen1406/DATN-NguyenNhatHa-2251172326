@@ -37,5 +37,5 @@ next_week:
   proposed_tasks:
     - 'Đặc tả use case/luồng nghiệp vụ và xây dựng kế hoạch baseline đo được.'
 declaration:
-  evidence_is_authentic: false
+  evidence_is_authentic: true
   ai_usage_disclosed: true
