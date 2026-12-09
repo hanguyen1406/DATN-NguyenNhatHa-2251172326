@@ -1,0 +1,26 @@
+{
+  "name": "obscura",
+  "version": "1.0.0",
+  "description": "JS VM Obfuscator - Community Edition",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "node -e \"const fs=require('fs');fs.mkdirSync('dist/runtime',{recursive:true});fs.mkdirSync('dist/web',{recursive:true});\" && tsc && npm run build:browser && node -e \"const fs=require('fs');fs.copyFileSync('src/runtime/async-vm-template.js','dist/runtime/async-vm-template.js');fs.copyFileSync('src/runtime/dispatch-gen.js','dist/runtime/dispatch-gen.js');fs.copyFileSync('src/web/index.html','dist/web/index.html');\"",
+    "compile:secure": "ts-node compile-secure-vm.ts && node -e \"const fs=require('fs');fs.copyFileSync('dist/secure-reader-vm.js','../frontend/public/secure-reader-vm.js');\"",
+    "web": "npm run build && node dist/server.js",
+    "test": "node -e \"process.env.VM_SIGNATURE_SALT='truyen24h_vm_test_signature_salt_2026';require('ts-node/register');require('./compile-secure-vm.ts')\" && node -e \"const fs=require('fs');fs.copyFileSync('dist/secure-reader-vm.js','../frontend/public/secure-reader-vm.js')\" && node --test tests/secure-reader.test.js",
+    "build:browser": "esbuild src/browser.ts --bundle --format=iife --global-name=Obscura --outfile=dist/web/obscura-browser.js --platform=browser --define:process.env.NODE_ENV=\\\"production\\\""
+  },
+  "dependencies": {
+    "acorn": "^8.11.0",
+    "acorn-walk": "^8.3.5",
+    "astring": "^1.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "assemblyscript": "^0.28.17",
+    "esbuild": "^0.28.1",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.3.0"
+  },
+  "repository": "https://github.com/obscura-dev/obscura"
+}

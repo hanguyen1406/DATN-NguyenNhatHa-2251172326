@@ -1,0 +1,98 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: truyen24h-backend
+  profiles:
+    active: local
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
+
+app:
+  seed-demo-data: "${SEED_DEMO_DATA:false}"
+  bootstrap-admin:
+    username: "${BOOTSTRAP_ADMIN_USERNAME:}"
+    password: "${BOOTSTRAP_ADMIN_PASSWORD:}"
+    email: "${BOOTSTRAP_ADMIN_EMAIL:}"
+  jwt:
+    secret: "${JWT_SECRET:}"
+    expiration-ms: 86400000
+  content:
+    master-key: "${CONTENT_MASTER_KEY:}"
+  security:
+    secret-salt: "${VM_SIGNATURE_SALT:}"
+    replay-window-ms: 60000
+    h2-console-enabled: false
+  cors:
+    allowed-origins: "${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}"
+  storage:
+    local-dir: "${STORAGE_LOCAL_DIR:./data/storage}"
+    public-minio-url: "${MINIO_PUBLIC_URL:}"
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: jdbc:h2:mem:truyen24hdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL
+    driverClassName: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+minio:
+  endpoint: "${MINIO_ENDPOINT:http://localhost:9000}"
+  accessKey: "${MINIO_ACCESS_KEY:}"
+  secretKey: "${MINIO_SECRET_KEY:}"
+  bucketName: "${MINIO_BUCKET:truyen24h}"
+  enabled: "${MINIO_ENABLED:false}"
+
+app:
+  security:
+    h2-console-enabled: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: "jdbc:postgresql://${POSTGRES_HOST:postgres}:5432/${POSTGRES_DB:truyen24h}"
+    driverClassName: org.postgresql.Driver
+    username: "${POSTGRES_USER:truyen24h_user}"
+    password: "${POSTGRES_PASSWORD}"
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+app:
+  jwt:
+    secret: "${JWT_SECRET}"
+  content:
+    master-key: "${CONTENT_MASTER_KEY}"
+  security:
+    secret-salt: "${VM_SIGNATURE_SALT}"
+    h2-console-enabled: false
+  cors:
+    allowed-origins: "${CORS_ALLOWED_ORIGINS:http://localhost:3000}"
+
+minio:
+  endpoint: "${MINIO_ENDPOINT:http://minio:9000}"
+  accessKey: "${MINIO_ACCESS_KEY:}"
+  secretKey: "${MINIO_SECRET_KEY:}"
+  bucketName: "${MINIO_BUCKET:truyen24h}"
+  enabled: "${MINIO_ENABLED:true}"

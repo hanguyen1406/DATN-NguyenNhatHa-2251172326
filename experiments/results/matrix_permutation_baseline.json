@@ -1,6 +1,6 @@
 {
   "experiment": "matrix_permutation_baseline",
-  "generated_at_utc": "2026-11-30T20:03:06.716763+00:00",
+  "generated_at_utc": "2026-12-09T17:24:22.882131+00:00",
   "environment": {
     "python": "3.13.17",
     "platform": "Windows-11-10.0.26300-SP0"
@@ -9,8 +9,8 @@
     "block_size_bytes": 16,
     "permutation_seed": 104,
     "data_seed": 20261201,
-    "repeats_per_operation": 25,
-    "warmup_runs_per_operation": 1,
+    "repeats_per_operation": 30,
+    "warmup_runs_per_operation": 2,
     "samples": [
       {
         "name": "small",
@@ -33,10 +33,12 @@
       "ciphertext_bytes": 256,
       "padding_bytes": 0,
       "expansion_percent": 0.0,
-      "encrypt_median_ms": 0.0261,
-      "decrypt_median_ms": 0.0251,
-      "encrypt_median_mib_per_second": 9.3540469348659,
-      "decrypt_median_mib_per_second": 9.72671812749004,
+      "encrypt_median_ms": 0.0191,
+      "encrypt_p95_ms": 0.0213,
+      "decrypt_median_ms": 0.019,
+      "decrypt_p95_ms": 0.0332,
+      "encrypt_median_mib_per_second": 12.782251,
+      "decrypt_median_mib_per_second": 12.815781,
       "round_trip_ok": true
     },
     {
@@ -45,10 +47,12 @@
       "ciphertext_bytes": 4096,
       "padding_bytes": 0,
       "expansion_percent": 0.0,
-      "encrypt_median_ms": 0.5256,
-      "decrypt_median_ms": 0.5085,
-      "encrypt_median_mib_per_second": 7.431982496194825,
-      "decrypt_median_mib_per_second": 7.681907571288103,
+      "encrypt_median_ms": 0.4828,
+      "encrypt_p95_ms": 0.5494,
+      "decrypt_median_ms": 0.4746,
+      "decrypt_p95_ms": 0.6604,
+      "encrypt_median_mib_per_second": 8.091662,
+      "decrypt_median_mib_per_second": 8.231482,
       "round_trip_ok": true
     },
     {
@@ -57,10 +61,12 @@
       "ciphertext_bytes": 65536,
       "padding_bytes": 1,
       "expansion_percent": 0.0015259021896696422,
-      "encrypt_median_ms": 8.9552,
-      "decrypt_median_ms": 8.8171,
-      "encrypt_median_mib_per_second": 6.979078783911425,
-      "decrypt_median_mib_per_second": 7.088390323993558,
+      "encrypt_median_ms": 7.3485,
+      "encrypt_p95_ms": 8.1303,
+      "decrypt_median_ms": 7.0559,
+      "decrypt_p95_ms": 7.7107,
+      "encrypt_median_mib_per_second": 8.505007,
+      "decrypt_median_mib_per_second": 8.857763,
       "round_trip_ok": true
     }
   ],

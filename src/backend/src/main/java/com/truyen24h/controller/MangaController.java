@@ -1,0 +1,134 @@
+package com.truyen24h.controller;
+
+import com.truyen24h.dto.MangaDto;
+import com.truyen24h.service.MangaService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+@RestController
+@RequestMapping("/api/manga")
+@RequiredArgsConstructor
+public class MangaController {
+
+    private static final Set<String> CATALOG_SORT_FIELDS =
+            Set.of("updatedAt", "createdAt", "title", "views", "rating");
+    private static final Set<String> CHAPTER_SORT_FIELDS =
+            Set.of("chapterNumber", "createdAt", "publishedAt", "id");
+
+    private final MangaService mangaService;
+
+    @GetMapping
+    public ResponseEntity<List<MangaDto>> getAllMangas(
+            @RequestParam(required = false, name = "q") String q,
+            @RequestParam(required = false, name = "genre") String genre,
+            @RequestParam(required = false, name = "category") String category
+    ) {
+        if (category != null && !category.trim().isEmpty()) {
+            String keyword = q != null && !q.trim().isEmpty() ? q : genre;
+            return ResponseEntity.ok(mangaService.getMangasByCategory(category.trim(), keyword));
+        }
+        if (q != null && !q.trim().isEmpty()) {
+            return ResponseEntity.ok(mangaService.search(q.trim()));
+        }
+        if (genre != null && !genre.trim().isEmpty()) {
+            return ResponseEntity.ok(mangaService.search(genre.trim()));
+        }
+        return ResponseEntity.ok(mangaService.getAllMangas());
+    }
+
+    @GetMapping("/featured")
+    public ResponseEntity<List<MangaDto>> getFeaturedMangas() {
+        return ResponseEntity.ok(mangaService.getTopMangas());
+    }
+
+    @GetMapping("/latest")
+    public ResponseEntity<List<MangaDto>> getLatestMangas() {
+        return ResponseEntity.ok(mangaService.getLatestUpdated());
+    }
+
+    @GetMapping("/latest/chapters")
+    public ResponseEntity<MangaService.ChapterListPage> getLatestChapters(
+            @RequestParam(required = false) String mangaSlug,
+            @RequestParam(defaultValue = "24") int limit,
+            @RequestParam(defaultValue = "0") int offset) {
+        if (limit < 1 || limit > 100 || offset < 0) return ResponseEntity.badRequest().build();
+        return ResponseEntity.ok(mangaService.getLatestPublishedChapters(
+                mangaSlug == null || mangaSlug.isBlank() ? null : mangaSlug.trim(), limit, offset));
+    }
+
+    @GetMapping("/catalog")
+    public ResponseEntity<MangaService.MangaPage> getMangaCatalog(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String genre,
+            @RequestParam(required = false) List<String> category,
+            @RequestParam(required = false) List<String> excludedCategory,
+            @RequestParam(required = false) List<String> status,
+            @RequestParam(required = false) Integer year,
+            @RequestParam(defaultValue = "OR") String includedTagsMode,
+            @RequestParam(defaultValue = "OR") String excludedTagsMode,
+            @RequestParam(defaultValue = "24") int limit,
+            @RequestParam(defaultValue = "0") int offset,
+            @RequestParam(defaultValue = "updatedAt") String sort,
+            @RequestParam(defaultValue = "desc") String direction
+    ) {
+        if (limit < 1 || limit > 100 || offset < 0 || (year != null && (year < 1 || year > 9999))) {
+            return ResponseEntity.badRequest().build();
+        }
+        if (!CATALOG_SORT_FIELDS.contains(sort)
+                || !(direction.equalsIgnoreCase("asc") || direction.equalsIgnoreCase("desc"))
+                || !Set.of("AND", "OR").contains(includedTagsMode.toUpperCase())
+                || !Set.of("AND", "OR").contains(excludedTagsMode.toUpperCase())) {
+            return ResponseEntity.badRequest().build();
+        }
+        Sort.Order order = new Sort.Order(
+                direction.equalsIgnoreCase("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sort);
+        MangaService.SearchCriteria criteria = new MangaService.SearchCriteria(
+                q, genre, category, excludedCategory, status, year, includedTagsMode, excludedTagsMode);
+        return ResponseEntity.ok(mangaService.searchPublished(criteria, limit, offset,
+                Sort.by(order, Sort.Order.asc("id"))));
+    }
+
+    @GetMapping("/search")
+    public ResponseEntity<List<MangaDto>> searchMangas(@RequestParam("q") String query) {
+        return ResponseEntity.ok(mangaService.search(query));
+    }
+
+    @GetMapping("/{slug}/aggregate")
+    public ResponseEntity<Map<String, Object>> getMangaAggregate(@PathVariable("slug") String slug) {
+        return mangaService.getPublishedAggregate(slug)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{slug}")
+    public ResponseEntity<MangaDto> getMangaBySlug(@PathVariable("slug") String slug) {
+        return mangaService.getMangaBySlug(slug)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{slug}/chapters")
+    public ResponseEntity<MangaService.ChapterListPage> getChaptersByMangaSlug(
+            @PathVariable("slug") String slug,
+            @RequestParam(defaultValue = "100") int limit,
+            @RequestParam(defaultValue = "0") int offset,
+            @RequestParam(defaultValue = "chapterNumber") String sort,
+            @RequestParam(defaultValue = "desc") String direction) {
+        if (limit < 1 || limit > 100 || offset < 0 || !CHAPTER_SORT_FIELDS.contains(sort)
+                || !(direction.equalsIgnoreCase("asc") || direction.equalsIgnoreCase("desc"))) {
+            return ResponseEntity.badRequest().build();
+        }
+        Sort.Order order = new Sort.Order(
+                direction.equalsIgnoreCase("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sort);
+        return mangaService.getPublishedChapters(slug, limit, offset,
+                        Sort.by(order, Sort.Order.asc("id")))
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+}

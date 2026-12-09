@@ -1,4 +1,4 @@
-sample,input_bytes,ciphertext_bytes,padding_bytes,expansion_percent,encrypt_median_ms,decrypt_median_ms,encrypt_median_mib_per_second,decrypt_median_mib_per_second,round_trip_ok
-small,256,256,0,0.0,0.0261,0.0251,9.3540469348659,9.72671812749004,True
-medium,4096,4096,0,0.0,0.5256,0.5085,7.431982496194825,7.681907571288103,True
-large,65535,65536,1,0.0015259021896696422,8.9552,8.8171,6.979078783911425,7.088390323993558,True
+sample,input_bytes,ciphertext_bytes,padding_bytes,expansion_percent,encrypt_median_ms,encrypt_p95_ms,decrypt_median_ms,decrypt_p95_ms,encrypt_median_mib_per_second,decrypt_median_mib_per_second,round_trip_ok
+small,256,256,0,0.0,0.0191,0.0213,0.019,0.0332,12.782251,12.815781,True
+medium,4096,4096,0,0.0,0.4828,0.5494,0.4746,0.6604,8.091662,8.231482,True
+large,65535,65536,1,0.0015259021896696422,7.3485,8.1303,7.0559,7.7107,8.505007,8.857763,True
