@@ -1,4 +1,33 @@
-# Khai báo sử dụng AI tuần 11 (để trống sessions nếu không dùng).
 schema_version: '1.0'
 week: 11
-sessions: []
+sessions:
+  - id: AI-W11-001
+    date: '2026-12-10'
+    tool: Antigravity IDE Assistant
+    purpose: 'Nâng cấp cấu hình bảo vệ & chèn mã rác cho vm-engine, sửa lỗi false-positive antiDebugCheck, chạy toàn bộ kiểm thử, viết tài liệu luồng hệ thống/mã hóa và hoàn thiện hồ sơ tuần 11.'
+    task_id: W11-S01
+    affected_files:
+      - src/vm-engine/compile-secure-vm.ts
+      - src/vm-engine/src/config.ts
+      - src/vm-engine/src/core.ts
+      - src/vm-engine/src/compiler/PreObfuscator.ts
+      - src/vm-engine/src/compiler/BytecodeCompiler.ts
+      - src/vm-engine/src/runtime/Builder.ts
+      - src/vm-engine/src-client/secure-reader-core.js
+      - src/vm-engine/tests/secure-reader.test.js
+      - docs/system-flows-and-encryption-guide.md
+      - CHANGELOG.md
+      - evidence/week-11/logs/validation-summary.md
+      - evidence/week-11/manifest.yaml
+      - reports/week-11/report.yaml
+      - reports/week-11/report.md
+    assistance_type:
+      - code_generation
+      - debugging
+      - testing
+      - documentation
+      - writing
+    contribution_summary: 'Hỗ trợ bật toàn bộ cờ bảo vệ và chèn mã rác/opaque predicates trong Obscura VM, viết lại bộ test VM, chạy kiểm thử toàn hệ thống (66/66 pass), soạn CHANGELOG.md, tài liệu giải thích luồng mã hóa và báo cáo tuần 11.'
+    student_verification:
+      - 'Chạy lại toàn bộ 4 bộ kiểm thử (Backend 46/46, Frontend 6/6, VM Engine 5/5, Repo unit tests 9/9) đều đạt 66/66 PASS.'
+      - 'Chạy python scripts/validate_submission.py đạt OK trước khi commit và gắn tag.'

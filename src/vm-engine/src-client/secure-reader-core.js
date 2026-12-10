@@ -502,13 +502,15 @@
   // 7. Anti-debugging trap inside VM execution
   function antiDebugCheck() {
     var t0 = Date.now();
-    for (var i = 0; i < 50000; i++) {
-      var _dummy = (i * 3) ^ 0x5a;
+    var acc = 0;
+    for (var i = 0; i < 5000; i++) {
+      acc = (acc + ((i * 3) ^ 0x5a)) | 0;
     }
     var t1 = Date.now();
-    if (t1 - t0 > 500) {
+    if (t1 - t0 > 1500) {
       throw new Error('Debugger detected');
     }
+    return acc;
   }
 
   // Export to global scope

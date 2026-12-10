@@ -114,6 +114,7 @@ export function BuildVM(input: BuildInput): string {
 
   var opts: ObfuscatorOptions = {
     mangleIdentifiers: true,
+    injectOpaquePredicates: true,
     injectJunkExpressions: true,
     xorEncryptBytecode: true,
     minifyOutput: true,
@@ -183,8 +184,23 @@ export function BuildVM(input: BuildInput): string {
     }
   }
 
+  var deadFn1 = 'd' + RandomName(5);
+  var deadFn2 = 'd' + RandomName(6);
+  var deadVar1 = '_d' + RandomName(4);
+  var deadVar2 = '_d' + RandomName(5);
+  var deadSeedA = 1000 + Math.floor(Math.random() * 89999);
+  var deadSeedB = 100 + Math.floor(Math.random() * 899);
+  var deadCodeBlock = opts.injectJunkExpressions
+    ? [
+        'var ' + deadVar1 + ' = (' + deadSeedA + ' ^ ' + deadSeedB + ') >>> 0;',
+        'function ' + deadFn1 + '(a, b) { var r = (a ^ 0x5a5a) | 0; for (var k = 0; k < 4; k++) { r = ((r << 3) ^ (b + k)) | 0; } return r; }',
+        'function ' + deadFn2 + '(x) { return ((x * 0x9e37) ^ (x >>> 5)) & 0xffff; }',
+        'var ' + deadVar2 + ' = (Math.random() < 0) ? ' + deadFn1 + '(' + deadVar1 + ', ' + deadFn2 + '(' + deadSeedB + ')) : 0;',
+      ].join('\n  ')
+    : 'var __deadValue = 0;';
+
   var templateVars: Record<string, string> = {
-    '{{DEBUG_FLAG}}': 'false',
+    '{{DEBUG_FLAG}}': String(Boolean(opts.debugMode)),
     '{{BYTECODE}}': JSON.stringify(finalBytecode),
     '{{BC_SEED}}': JSON.stringify(Array.from(seed)),
     '{{CONSTANTS}}': JSON.stringify(finalConstants),
@@ -211,7 +227,7 @@ export function BuildVM(input: BuildInput): string {
     '{{KEEPALIVE_MS}}': String(30 + Math.floor(Math.random() * 51)),
     '{{STR_XOR_OFFSET}}': String(seed[7] || 1),
     '{{BC_INTEGRITY}}': '0',
-    '{{DEAD_CODE}}': 'var __deadValue = ' + (Math.random() * 0) + ';',
+    '{{DEAD_CODE}}': deadCodeBlock,
     '{{HASH_FN}}': (input as any).hashFnStr || '',
     '{{PLAIN_FUNCTIONS}}': plainFunctionsCode,
     '{{PF_INIT}}': input.pfInitCode || '',

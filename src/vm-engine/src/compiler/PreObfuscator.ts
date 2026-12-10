@@ -211,8 +211,18 @@ export function preObfuscateAST(ast: any, options: PreObfuscateOptions): void {
     var newBody: any[] = [];
     var counter = 0;
     for (var i = 0; i < body.length; i++) {
-      if (counter > 1 + Math.floor(Math.random() * 3) && body[i].type !== 'ImportDeclaration' && body[i].type !== 'ExportDeclaration') {
+      var stmt = body[i];
+      if (
+        counter > 1 + Math.floor(Math.random() * 3) &&
+        stmt.type !== 'ImportDeclaration' &&
+        stmt.type !== 'ExportDeclaration' &&
+        stmt.type !== 'ReturnStatement' &&
+        stmt.type !== 'ThrowStatement'
+      ) {
         counter = 0;
+        var deadName = '_op' + randomMangle(mangleUsed);
+        var randA = 100 + Math.floor(Math.random() * 9000);
+        var randB = 1 + Math.floor(Math.random() * 255);
         var opaque = {
           type: 'IfStatement',
           test: {
@@ -228,14 +238,27 @@ export function preObfuscateAST(ast: any, options: PreObfuscateOptions): void {
           consequent: {
             type: 'BlockStatement',
             body: [
-              { type: 'ExpressionStatement', expression: { type: 'CallExpression', callee: { type: 'Identifier', name: 'console' }, arguments: [{ type: 'Literal', value: 'never', raw: "'never'" }] } },
+              {
+                type: 'VariableDeclaration',
+                kind: 'var',
+                declarations: [{
+                  type: 'VariableDeclarator',
+                  id: { type: 'Identifier', name: deadName },
+                  init: {
+                    type: 'BinaryExpression',
+                    left: { type: 'Literal', value: randA, raw: String(randA) },
+                    operator: '^',
+                    right: { type: 'Literal', value: randB, raw: String(randB) },
+                  },
+                }],
+              },
             ],
           },
           alternate: null,
         };
         newBody.push(opaque);
       }
-      newBody.push(body[i]);
+      newBody.push(stmt);
       counter++;
     }
     return newBody;
@@ -245,8 +268,17 @@ export function preObfuscateAST(ast: any, options: PreObfuscateOptions): void {
     if (!options.injectJunkExpressions) return body;
     var newBody: any[] = [];
     for (var i = 0; i < body.length; i++) {
-      if (i > 0 && i % (3 + Math.floor(Math.random() * 4)) === 0 && body[i].type !== 'ImportDeclaration') {
+      var stmt = body[i];
+      if (
+        i > 0 &&
+        i % (3 + Math.floor(Math.random() * 3)) === 0 &&
+        stmt.type !== 'ImportDeclaration' &&
+        stmt.type !== 'ReturnStatement' &&
+        stmt.type !== 'ThrowStatement'
+      ) {
         var junkName = '_j' + randomMangle(mangleUsed);
+        var leftVal = Math.floor(Math.random() * 99999);
+        var rightVal = 1 + Math.floor(Math.random() * 8);
         newBody.push({
           type: 'VariableDeclaration',
           kind: 'var',
@@ -255,16 +287,35 @@ export function preObfuscateAST(ast: any, options: PreObfuscateOptions): void {
             id: { type: 'Identifier', name: junkName },
             init: {
               type: 'BinaryExpression',
-              left: { type: 'Literal', value: Math.floor(Math.random() * 99999), raw: String(Math.floor(Math.random() * 99999)) },
+              left: { type: 'Literal', value: leftVal, raw: String(leftVal) },
               operator: '>>',
-              right: { type: 'Literal', value: (1 + Math.floor(Math.random() * 8)), raw: String(1 + Math.floor(Math.random() * 8)) },
+              right: { type: 'Literal', value: rightVal, raw: String(rightVal) },
             },
           }],
         });
       }
-      newBody.push(body[i]);
+      newBody.push(stmt);
     }
     return newBody;
+  }
+
+  function walkInject(node: any): void {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (var i = 0; i < node.length; i++) walkInject(node[i]);
+      return;
+    }
+    if ((node.type === 'Program' || node.type === 'BlockStatement') && Array.isArray(node.body)) {
+      for (var i = 0; i < node.body.length; i++) walkInject(node.body[i]);
+      node.body = injectOpaquePredicates(node.body);
+      node.body = injectJunkExpressions(node.body);
+      return;
+    }
+    for (var k of Object.keys(node)) {
+      if (k === 'type' || k === 'start' || k === 'end' || k === 'loc' || k === 'range') continue;
+      var child = node[k];
+      if (child && typeof child === 'object') walkInject(child);
+    }
   }
 
   if (options.mangleIdentifiers) {
@@ -272,9 +323,6 @@ export function preObfuscateAST(ast: any, options: PreObfuscateOptions): void {
   }
 
   if (options.injectOpaquePredicates || options.injectJunkExpressions) {
-    if (ast.type === 'Program' && ast.body) {
-      ast.body = injectOpaquePredicates(ast.body);
-      ast.body = injectJunkExpressions(ast.body);
-    }
+    walkInject(ast);
   }
 }

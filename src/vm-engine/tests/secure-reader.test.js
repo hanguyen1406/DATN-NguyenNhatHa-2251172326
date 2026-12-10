@@ -1,0 +1,206 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const BUNDLE_PATH = path.resolve(__dirname, '..', 'dist', 'secure-reader-vm.js');
+const TEST_SALT = process.env.VM_SIGNATURE_SALT || 'truyen24h_vm_test_signature_salt_2026';
+
+// Reference T24C-v1 encoder matching Backend Java ContentProtectionService
+function createMulberry32(seed) {
+  let s = seed >>> 0;
+  return {
+    next() {
+      s |= 0;
+      s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    },
+    nextInt(max) {
+      return Math.floor(this.next() * max);
+    },
+  };
+}
+
+function mix32(value) {
+  value |= 0;
+  value ^= value >>> 16;
+  value = Math.imul(value, 0x7feb352d);
+  value ^= value >>> 15;
+  value = Math.imul(value, 0x846ca68b);
+  value ^= value >>> 16;
+  return value | 0;
+}
+
+function generatePermutation(size, seed) {
+  const perm = new Int32Array(size);
+  for (let i = 0; i < size; i++) perm[i] = i;
+  const prng = createMulberry32(seed);
+  for (let i = size - 1; i > 0; i--) {
+    const j = Math.min(i, prng.nextInt(i + 1));
+    const tmp = perm[i];
+    perm[i] = perm[j];
+    perm[j] = tmp;
+  }
+  return perm;
+}
+
+function encryptTextBlock(input, seed) {
+  let state = new Uint8Array(input);
+  const baseSeed = seed | 0;
+  for (let round = 0; round < 4; round++) {
+    const ksSeed = mix32(((baseSeed + Math.imul(round + 1, 0x85ebca6b)) | 0) ^ state.length ^ 0xc2b2ae35);
+    const ksPrng = createMulberry32(ksSeed);
+    for (let i = 0; i < state.length; i++) {
+      state[i] = state[i] ^ Math.floor(ksPrng.next() * 256);
+    }
+    const permSeed = mix32(baseSeed ^ Math.imul(round, 0x9e3779b9) ^ state.length);
+    const perm = generatePermutation(state.length, permSeed);
+    const permuted = new Uint8Array(state.length);
+    for (let i = 0; i < state.length; i++) {
+      permuted[perm[i]] = state[i];
+    }
+    state = permuted;
+  }
+  return state;
+}
+
+function encodeT24C(chapterId, plaintext) {
+  const plainBytes = Buffer.from(plaintext, 'utf8');
+  const blockSize = 64;
+  const rounds = 4;
+  const blockCount = Math.max(1, Math.ceil(plainBytes.length / blockSize));
+  const blockSeeds = [];
+  const blockBuffers = [];
+
+  for (let idx = 0; idx < blockCount; idx++) {
+    const seed = (0x12345678 + idx * 9973) >>> 0;
+    blockSeeds.push(seed);
+    const start = idx * blockSize;
+    const slice = plainBytes.subarray(start, Math.min(plainBytes.length, start + blockSize));
+    const encrypted = encryptTextBlock(slice, seed);
+    const blockHeader = Buffer.alloc(8);
+    blockHeader.writeUInt32BE(idx, 0);
+    blockHeader.writeUInt32BE(encrypted.length, 4);
+    blockBuffers.push(blockHeader, Buffer.from(encrypted));
+  }
+
+  const payload = Buffer.concat(blockBuffers);
+  const header = Buffer.alloc(68);
+  header.write('T24C', 0, 'ascii');
+  header.writeUInt16BE(1, 4);
+  header.writeUInt16BE(0, 6);
+  header.writeBigUInt64BE(BigInt(chapterId), 8);
+  header.writeUInt32BE(blockSize, 16);
+  header.writeUInt32BE(rounds, 20);
+  header.writeUInt32BE(blockCount, 24);
+  header.writeBigUInt64BE(BigInt(plainBytes.length), 28);
+
+  const checksum = crypto
+    .createHash('sha256')
+    .update(header.subarray(0, 36))
+    .update(payload)
+    .digest();
+  checksum.copy(header, 36);
+
+  return {
+    encrypted: Buffer.concat([header, payload]),
+    metadata: { chapterId, blockSeeds },
+  };
+}
+
+async function loadVmCore() {
+  const code = fs.readFileSync(BUNDLE_PATH, 'utf8');
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    Uint8Array,
+    Uint32Array,
+    Int32Array,
+    ArrayBuffer,
+    DataView,
+    Map,
+    Set,
+    Promise,
+    Date,
+    Math,
+    JSON,
+    Intl,
+    Error,
+    RegExp,
+    Object,
+    Array,
+    String,
+    Number,
+    Boolean,
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.global = sandbox;
+  vm.createContext(sandbox);
+  await vm.runInContext(code, sandbox);
+  assert.ok(sandbox.__TRUYEN24H_VM_CORE__, 'VM bundle must expose __TRUYEN24H_VM_CORE__');
+  return sandbox.__TRUYEN24H_VM_CORE__;
+}
+
+let vmCore;
+
+test.before(async () => {
+  vmCore = await loadVmCore();
+});
+
+test('1. VM bundle exposes SecurityAPI and generates valid SHA-256 fingerprint', () => {
+  assert.equal(vmCore.version, '3.0.0');
+  const fp = vmCore.getFingerprint();
+  assert.match(fp.fingerprint, /^[a-f0-9]{64}$/);
+  assert.equal(typeof fp.botScore, 'number');
+  assert.ok(Array.isArray(fp.flags));
+});
+
+test('2. signRequest produces SHA-256 signature matching Backend AntiBotSecurityService', () => {
+  const fpInfo = { fingerprint: 'a'.repeat(64), botScore: 0, flags: [] };
+  const timestamp = 1765300000000;
+  const nonce = 'nonce_test_1234567890abcdef';
+  const chapterId = '42';
+  const signed = vmCore.signRequest(chapterId, timestamp, nonce, fpInfo);
+
+  const expectedPayload = [fpInfo.fingerprint, timestamp, chapterId, nonce, fpInfo.botScore, TEST_SALT].join(':');
+  const expectedSig = crypto.createHash('sha256').update(expectedPayload).digest('hex');
+
+  assert.equal(signed.signature, expectedSig);
+  assert.equal(signed.fingerprint, fpInfo.fingerprint);
+  assert.equal(signed.nonce, nonce);
+});
+
+test('3. decryptChapter restores multi-block Vietnamese UTF-8 text accurately', () => {
+  const text = 'Chương 1: Hệ thống Truyen24h bảo mật nội dung bằng ma trận hoán vị 4 vòng và máy ảo Obscura VM. '.repeat(3);
+  const { encrypted, metadata } = encodeT24C(101, text);
+  const restored = vmCore.decryptChapter(encrypted, metadata);
+  assert.equal(restored, text);
+});
+
+test('4. decryptChapter handles empty, 1-byte, exact 64-byte, and 65-byte boundaries cleanly', () => {
+  const cases = ['', 'A', 'x'.repeat(64), 'y'.repeat(65)];
+  for (let i = 0; i < cases.length; i++) {
+    const { encrypted, metadata } = encodeT24C(200 + i, cases[i]);
+    assert.equal(vmCore.decryptChapter(encrypted, metadata), cases[i]);
+  }
+});
+
+test('5. decryptChapter rejects tampered ciphertext and mismatched chapterId', () => {
+  const { encrypted, metadata } = encodeT24C(303, 'Nội dung thử nghiệm kiểm tra toàn vẹn checksum.');
+
+  const tampered = Buffer.from(encrypted);
+  tampered[tampered.length - 1] ^= 0xff;
+  assert.throws(() => vmCore.decryptChapter(tampered, metadata), /Checksum nội dung không khớp/);
+
+  assert.throws(
+    () => vmCore.decryptChapter(encrypted, { ...metadata, chapterId: 999 }),
+    /Phiên bản hoặc thông tin chương không tương thích/
+  );
+});

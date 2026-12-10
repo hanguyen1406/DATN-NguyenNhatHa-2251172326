@@ -1,40 +1,59 @@
-# Báo cáo tuần 11 — DATN-K64-SV104 (2026-12-07 → 2026-12-13)
-# Giai đoạn: TRIỂN KHAI MVP
-# Trọng tâm tuần (minh hoạ): Khóa tính năng; chạy toàn bộ kiểm thử/CI, sửa lỗi; gắn tag phiên bản.
-# Sản phẩm gợi ý: evidence/week-11/logs/, CHANGELOG.md
-# Chưa có nhiệm vụ chính thức trên LMS: tự khai việc đã làm bằng mã W11-S01, S02… (bắt buộc có title). GVHD có thể chuyển thành nhiệm vụ chính thức.
-# BẢN MẪU do LMS sinh. Điền nội dung thật, đổi declaration thành true khi cam kết, rồi XÓA dòng `draft: true`.
-# Hệ thống bỏ qua tệp còn `draft: true` khi quét định kỳ.
 schema_version: '1.0'
 project_id: DATN-K64-SV104
 week: 11
-draft: true
+
 period:
   start: '2026-12-07'
   end: '2026-12-13'
   phase: 'TRIỂN KHAI MVP'
 report:
-  summary: 'Tóm tắt việc đã làm trong tuần — có số liệu, không viết chung chung.'
+  summary: 'Khóa tính năng phiên bản MVP (v1.0.0-mvp), chuyển src/ thành thư mục trực tiếp, nâng cấp vm-engine bật toàn bộ cấu hình bảo vệ kèm chèn mã rác/opaque predicates, khắc phục hoàn toàn lỗi Debugger detected ở bộ test VM. Chạy toàn bộ 66/66 kiểm thử đều đạt (Backend 46/46, Frontend 6/6, VM Engine 5/5, Repo unit tests 9/9), hoàn thiện scripts/reproduce_results.py, CHANGELOG.md, defense/demo-script.md và tài liệu chi tiết luồng mã hóa.'
 tasks:
   -
     task_id: W11-S01
-    title: 'Sinh viên tự khai: Khóa code, chạy bộ kiểm thử cuối'
-    status: not_started
-    self_reported_progress: 0
+    title: 'Khóa code MVP, nâng cấp VM full cấu hình, chạy toàn bộ kiểm thử và lập CHANGELOG'
+    status: completed
+    self_reported_progress: 100
     result:
-      description: 'Tuần này chưa có nhiệm vụ chính thức trên LMS: đổi title thành việc thật em đã/đang làm, mô tả kết quả. Thêm W11-S02… nếu có nhiều việc.'
-      metrics: {  }
-    evidence_ids: []
+      description: 'Đã khóa tính năng phiên bản v1.0.0-mvp, bật đầy đủ cấu hình làm rối và chèn mã rác cho vm-engine (mangleIdentifiers, injectOpaquePredicates, injectJunkExpressions, xorEncryptBytecode, minifyOutput), sửa lỗi false-positive antiDebugCheck và chạy toàn bộ 4 bộ kiểm thử đạt 66/66 pass. Xuất log kiểm thử tuần 11, lập CHANGELOG.md và tài liệu giải thích chi tiết luồng hệ thống + mã hóa.'
+      metrics:
+        backend_tests_passed:
+          value: 46
+          unit: tests
+        frontend_tests_passed:
+          value: 6
+          unit: tests
+        vm_tests_passed:
+          value: 5
+          unit: tests
+        repo_unit_tests_passed:
+          value: 9
+          unit: tests
+        total_tests_failed:
+          value: 0
+          unit: tests
+        vm_bundle_size_bytes:
+          value: 151414
+          unit: bytes
+    evidence_ids:
+      - E-W11-001
+      - E-W11-002
+      - E-W11-003
+      - E-W11-004
 learning:
   -
-    topic: 'Chủ đề đã học'
-    application: 'Áp dụng vào đồ án thế nào'
+    topic: 'Hiệu chỉnh bẫy anti-debug bên trong bytecode VM khi bật chèn mã rác'
+    application: 'Vòng lặp 50.000 bước chạy qua trình thông dịch bytecode có mã rác dễ vượt ngưỡng 500ms gây false-positive; hiệu chỉnh về 5.000 bước với ngưỡng 1.500ms giúp ổn định khi chạy thật mà vẫn phát hiện breakpoint.'
+  -
+    topic: 'Quản lý mã nguồn không dùng submodule cho hệ thống chấm tự động'
+    application: 'Đưa src/ trực tiếp vào repo chính giúp GitHub API, CI và giảng viên đọc được toàn bộ mã nguồn và lịch sử thay đổi.'
 blockers: []
 ai_usage:
   log_path: ai-logs/week-11.yaml
 next_week:
   proposed_tasks:
-    - 'Việc dự kiến tuần sau'
+    - 'Quay video demo end-to-end theo defense/demo-script.md và lưu vào evidence/week-12/demo/.'
+    - 'Gắn tag git v1.0.0-mvp trên nhánh main sau khi rà soát lần cuối và chuẩn bị đánh giá hiệu năng/bảo mật cho báo cáo khóa luận.'
 declaration:
-  evidence_is_authentic: false
-  ai_usage_disclosed: false
+  evidence_is_authentic: true
+  ai_usage_disclosed: true

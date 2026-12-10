@@ -34,9 +34,10 @@ async function main() {
 
   const result = ObfuscateSource(configuredSource, {
     mangleIdentifiers: true,
+    injectOpaquePredicates: true,
+    injectJunkExpressions: true,
     xorEncryptBytecode: true,
     minifyOutput: true,
-    injectJunkExpressions: false,
     debugMode: false
   });
 

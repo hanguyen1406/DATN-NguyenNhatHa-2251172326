@@ -1,9 +1,23 @@
-# Minh chứng tuần 11. Mỗi mục: id E-W11-NNN, task_id, criterion_id (nếu có), type, path HOẶC url.
-# Ví dụ:
-#  - id: "E-W11-001"
-#    task_id: "W11-S01"
-#    type: "experiment_result"
-#    path: "experiments/results/ket-qua.csv"
 schema_version: '1.0'
 week: 11
-evidence: []
+evidence:
+  - id: E-W11-001
+    task_id: W11-S01
+    type: test_report
+    path: evidence/week-11/logs/validation-summary.md
+    description: 'Tổng hợp kết quả chạy toàn bộ 4 bộ kiểm thử tuần 11 (Backend 46/46, Frontend 6/6, VM Engine 5/5, Repo unit tests 9/9 — 66/66 PASS) và GPRS validation OK.'
+  - id: E-W11-002
+    task_id: W11-S01
+    type: research_note
+    path: CHANGELOG.md
+    description: 'Nhật ký thay đổi và khóa phiên bản v1.0.0-mvp cho mốc tuần 11.'
+  - id: E-W11-003
+    task_id: W11-S01
+    type: research_note
+    path: docs/system-flows-and-encryption-guide.md
+    description: 'Tài liệu giải thích chi tiết các chức năng hoạt động, luồng thực thi hệ thống, cơ chế biên dịch/chèn mã rác của vm-engine và từng hàm mã hóa/giải mã.'
+  - id: E-W11-004
+    task_id: W11-S01
+    type: source_code
+    path: src/vm-engine/compile-secure-vm.ts
+    description: 'Cấu hình biên dịch Obscura VM bật toàn bộ tùy chọn làm rối, opaque predicates, chèn mã rác và mã hóa XOR bytecode.'

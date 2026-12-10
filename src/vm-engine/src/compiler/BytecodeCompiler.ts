@@ -172,11 +172,17 @@ export class BytecodeCompiler {
     }
   }
 
-  Compile(source: string, preserve?: Set<string>, injectJunkExpressions?: boolean): CompileResult {
+  Compile(
+    source: string,
+    preserve?: Set<string>,
+    injectJunkExpressions?: boolean,
+    mangleIdentifiers: boolean = true,
+    injectOpaquePredicates: boolean = false
+  ): CompileResult {
     var ast = acorn.parse(source, { ecmaVersion: 2022, sourceType: 'module', locations: true }) as any;
     preObfuscateAST(ast, {
-      mangleIdentifiers: true,
-      injectOpaquePredicates: false,
+      mangleIdentifiers: mangleIdentifiers,
+      injectOpaquePredicates: injectOpaquePredicates,
       injectJunkExpressions: injectJunkExpressions || false,
       preserve: preserve,
     });
@@ -185,7 +191,8 @@ export class BytecodeCompiler {
     this.emitPoly('HALT');
     this.patch();
 
-    for (var _ji = 0; _ji < 10; _ji++) { this.constants.push({ __junk: Math.random().toString(36) }); }
+    var junkCount = injectJunkExpressions ? 25 : 10;
+    for (var _ji = 0; _ji < junkCount; _ji++) { this.constants.push({ __junk: Math.random().toString(36) }); }
     return { bytecode: this.code, constants: this.constants, externalAPIs: this.externalAPIs, warnings: this.warnings };
   }
 

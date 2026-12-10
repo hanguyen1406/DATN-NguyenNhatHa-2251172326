@@ -10,6 +10,7 @@ dist/
 !src/runtime/dispatch-gen.js
 !src/runtime/vm-template.js
 !src-client/**
+!tests/secure-reader.test.js
 
 # TypeScript declaration maps
 *.d.ts
