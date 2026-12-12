@@ -7,7 +7,7 @@ period:
   end: '2026-12-13'
   phase: 'TRIỂN KHAI MVP'
 report:
-  summary: 'Khóa tính năng phiên bản MVP (v1.0.0-mvp), chuyển src/ thành thư mục trực tiếp, nâng cấp vm-engine bật toàn bộ cấu hình bảo vệ kèm chèn mã rác/opaque predicates, khắc phục hoàn toàn lỗi Debugger detected ở bộ test VM. Chạy toàn bộ 66/66 kiểm thử đều đạt (Backend 46/46, Frontend 6/6, VM Engine 5/5, Repo unit tests 9/9), hoàn thiện scripts/reproduce_results.py, CHANGELOG.md, defense/demo-script.md và tài liệu chi tiết luồng mã hóa.'
+  summary: 'Khóa tính năng phiên bản MVP (v1.0.0-mvp), chuyển src/ thành thư mục trực tiếp, nâng cấp vm-engine bật toàn bộ cấu hình bảo vệ kèm chèn mã rác/opaque predicates, khắc phục lỗi Debugger detected. Bổ sung unit test MatrixCipherServiceTest & AntiBotSecurityServiceTest, nâng cấp CI chạy đủ 4 bộ kiểm thử đạt 75/75 pass (Backend 55/55, Frontend 6/6, VM Engine 5/5, Repo unit tests 9/9) và xác thực chạy thành công toàn bộ stack Docker Compose (PostgreSQL 16 + MinIO + Backend + Frontend).'
 tasks:
   -
     task_id: W11-S01
@@ -18,7 +18,7 @@ tasks:
       description: 'Đã khóa tính năng phiên bản v1.0.0-mvp, bật đầy đủ cấu hình làm rối và chèn mã rác cho vm-engine (mangleIdentifiers, injectOpaquePredicates, injectJunkExpressions, xorEncryptBytecode, minifyOutput), sửa lỗi false-positive antiDebugCheck và chạy toàn bộ 4 bộ kiểm thử đạt 66/66 pass. Xuất log kiểm thử tuần 11, lập CHANGELOG.md và tài liệu giải thích chi tiết luồng hệ thống + mã hóa.'
       metrics:
         backend_tests_passed:
-          value: 46
+          value: 55
           unit: tests
         frontend_tests_passed:
           value: 6

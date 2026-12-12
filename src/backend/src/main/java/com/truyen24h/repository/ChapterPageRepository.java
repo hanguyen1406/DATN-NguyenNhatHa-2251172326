@@ -10,4 +10,6 @@ import java.util.List;
 public interface ChapterPageRepository extends JpaRepository<ChapterPage, Long> {
 
     List<ChapterPage> findByChapterIdOrderByPageNumberAsc(Long chapterId);
+
+    void deleteAllByChapterId(Long chapterId);
 }

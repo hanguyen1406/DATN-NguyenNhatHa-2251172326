@@ -29,7 +29,7 @@ interface StoryFormProps {
 }
 
 const textAreaClass =
-  "block w-full rounded-lg border-2 border-neutral-700 bg-neutral-900 px-3 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-web-title focus:outline-none focus:ring-1 focus:ring-web-title";
+  "block w-full rounded-lg border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 focus:border-web-title focus:outline-none focus:ring-1 focus:ring-web-title [color-scheme:dark]";
 
 function FieldLabel({
   htmlFor,
@@ -194,13 +194,13 @@ export function StoryForm({
   const visibleError = error || serverError;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" noValidate aria-busy={busy || uploading}>
-      <div className="flex items-start justify-between gap-4 border-b border-neutral-800 pb-4">
+    <form onSubmit={handleSubmit} className="space-y-3.5" noValidate aria-busy={busy || uploading}>
+      <div className="flex items-start justify-between gap-4 border-b border-neutral-800 pb-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-web-title">
             Thông tin truyện
           </p>
-          <h2 className="mt-1 text-lg font-extrabold text-white">
+          <h2 className="mt-0.5 text-base font-extrabold text-white">
             {story ? "Chỉnh sửa truyện" : "Tạo truyện mới"}
           </h2>
         </div>
@@ -230,24 +230,22 @@ export function StoryForm({
         </div>
       ) : null}
 
-      <div>
-        <FieldLabel htmlFor={`${id}-title`}>Tên truyện</FieldLabel>
-        <Input
-          id={`${id}-title`}
-          value={values.title}
-          onChange={(event) => update("title", event.target.value)}
-          placeholder="Ví dụ: Hành trình của ánh sáng"
-          maxLength={255}
-          required
-          autoFocus
-          disabled={busy}
-          aria-invalid={Boolean(visibleError && !values.title.trim())}
-          aria-describedby={visibleError ? `${id}-error` : undefined}
-          className="p-5 py-2.5 focus:border-web-title focus:ring-web-title"
-        />
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <FieldLabel htmlFor={`${id}-title`}>Tên truyện</FieldLabel>
+          <Input
+            id={`${id}-title`}
+            value={values.title}
+            onChange={(event) => update("title", event.target.value)}
+            placeholder="Ví dụ: Hành trình của ánh sáng"
+            maxLength={255}
+            required
+            autoFocus
+            disabled={busy}
+            aria-invalid={Boolean(visibleError && !values.title.trim())}
+            aria-describedby={visibleError ? `${id}-error` : undefined}
+          />
+        </div>
         <div>
           <FieldLabel htmlFor={`${id}-slug`} optional>
             Đường dẫn (slug)
@@ -256,33 +254,17 @@ export function StoryForm({
             id={`${id}-slug`}
             value={values.slug}
             onChange={(event) => update("slug", event.target.value)}
-            placeholder={story ? "Để trống để giữ đường dẫn hiện tại" : "Tự tạo nếu để trống"}
+            placeholder={story ? "Để trống để giữ nguyên" : "Tự tạo nếu để trống"}
             autoCapitalize="none"
             spellCheck={false}
             disabled={busy}
             aria-invalid={Boolean(visibleError && visibleError.includes("Đường dẫn"))}
             aria-describedby={visibleError ? `${id}-error` : undefined}
-            className="p-5 py-2.5 focus:border-web-title focus:ring-web-title"
-          />
-        </div>
-        <div>
-          <FieldLabel htmlFor={`${id}-status`}>Trạng thái truyện</FieldLabel>
-          <DashboardSelect
-            id={`${id}-status`}
-            value={values.status}
-            onChange={(value) =>
-              update("status", value === "COMPLETED" ? "COMPLETED" : "ONGOING")
-            }
-            disabled={busy}
-            items={[
-              { value: "ONGOING", label: "Đang phát hành" },
-              { value: "COMPLETED", label: "Đã hoàn thành" },
-            ]}
           />
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <FieldLabel htmlFor={`${id}-author`} optional>
             Tác giả
@@ -293,176 +275,180 @@ export function StoryForm({
             onChange={(event) => update("author", event.target.value)}
             placeholder="Tên tác giả"
             disabled={busy}
-            className="p-5 py-2.5 focus:border-web-title focus:ring-web-title"
           />
         </div>
         <div>
           <FieldLabel htmlFor={`${id}-artist`} optional>
-            Họa sĩ / biên dịch
+            Họa sĩ / dịch
           </FieldLabel>
           <Input
             id={`${id}-artist`}
             value={values.artist}
             onChange={(event) => update("artist", event.target.value)}
-            placeholder="Tên họa sĩ hoặc biên dịch"
+            placeholder="Tên họa sĩ"
             disabled={busy}
-            className="p-5 py-2.5 focus:border-web-title focus:ring-web-title"
+          />
+        </div>
+        <div>
+          <FieldLabel htmlFor={`${id}-status`}>Trạng thái</FieldLabel>
+          <DashboardSelect
+            id={`${id}-status`}
+            value={values.status}
+            onChange={(value) =>
+              update("status", value === "COMPLETED" ? "COMPLETED" : "ONGOING")
+            }
+            disabled={busy}
+            className="h-[38px]"
+            items={[
+              { value: "ONGOING", label: "Đang phát hành" },
+              { value: "COMPLETED", label: "Đã hoàn thành" },
+            ]}
+          />
+        </div>
+        <div>
+          <FieldLabel htmlFor={`${id}-visibility`}>Hiển thị</FieldLabel>
+          <DashboardSelect
+            id={`${id}-visibility`}
+            value={values.visibility}
+            onChange={(value) => update("visibility", value as StoryVisibility)}
+            disabled={busy || (mode === "author" && !story)}
+            className="h-[38px]"
+            items={
+              mode === "author" && !story
+                ? [{ value: "DRAFT", label: "Bản nháp" }]
+                : [
+                    { value: "PUBLISHED", label: "Công khai" },
+                    { value: "DRAFT", label: "Bản nháp" },
+                    { value: "HIDDEN", label: "Ẩn truyện" },
+                  ]
+            }
           />
         </div>
       </div>
 
-      <div>
-        <FieldLabel htmlFor={`${id}-description`} optional>
-          Mô tả truyện
-        </FieldLabel>
-        <textarea
-          id={`${id}-description`}
-          value={values.description}
-          onChange={(event) => update("description", event.target.value)}
-          rows={4}
-          placeholder="Tóm tắt nội dung bộ truyện..."
-          disabled={busy}
-          className={textAreaClass}
-        />
-      </div>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <div>
+          <FieldLabel htmlFor={`${id}-description`} optional>
+            Mô tả truyện
+          </FieldLabel>
+          <textarea
+            id={`${id}-description`}
+            value={values.description}
+            onChange={(event) => update("description", event.target.value)}
+            rows={3}
+            placeholder="Tóm tắt nội dung bộ truyện..."
+            disabled={busy}
+            className={textAreaClass}
+          />
+        </div>
 
-      <div>
-        <FieldLabel htmlFor={`${id}-genres`} optional>
-          {mode === "author" && categories.length > 0
-            ? "Thể loại bổ sung (ngăn cách bằng dấu phẩy)"
-            : "Thể loại (ngăn cách bằng dấu phẩy)"}
-        </FieldLabel>
-        <Input
-          id={`${id}-genres`}
-          value={values.genres}
-          onChange={(event) => update("genres", event.target.value)}
-          placeholder="Hành động, Phiêu lưu, Kỳ ảo"
-          disabled={busy}
-          className="p-5 py-2.5 focus:border-web-title focus:ring-web-title"
-        />
-        <p className="mt-1.5 text-xs leading-5 text-neutral-500">
-          {categoriesLoading
-            ? "Đang tải danh mục thể loại..."
-            : categories.length > 0
-              ? "Có thể chọn thêm thể loại từ danh mục bên dưới."
-              : "Danh mục chưa khả dụng; bạn vẫn có thể lưu thể loại dạng văn bản."}
-        </p>
-      </div>
-
-      {categories.length > 0 ? (
-        <fieldset>
-          <legend className="mb-2 text-xs font-semibold text-neutral-300">
-            Chọn thể loại từ danh mục
-          </legend>
-          <div className="grid max-h-52 gap-2 overflow-y-auto rounded-xl border border-neutral-800 bg-neutral-900/60 p-3 sm:grid-cols-2">
-            {categories.map((category) => {
-              const checked = values.categoryIds.includes(category.id);
-              return (
-                <label
-                  key={category.id}
-                  className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800"
-                >
+        <div className="space-y-2">
+          <FieldLabel htmlFor={`${id}-cover`} optional>
+            Ảnh bìa (URL hoặc tải lên MinIO)
+          </FieldLabel>
+          <div className="flex items-start gap-2.5">
+            {values.coverUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={values.coverUrl}
+                alt="Bìa"
+                className="h-[76px] w-14 shrink-0 rounded-lg border border-neutral-700 object-cover"
+              />
+            ) : null}
+            <div className="min-w-0 flex-1 space-y-2">
+              <Input
+                id={`${id}-cover`}
+                type="url"
+                value={values.coverUrl}
+                onChange={(event) => update("coverUrl", event.target.value)}
+                placeholder="https://... hoặc /api/images/cover/..."
+                disabled={busy || uploading}
+                aria-invalid={Boolean(visibleError && visibleError.includes("URL ảnh bìa"))}
+                aria-describedby={visibleError ? `${id}-error` : undefined}
+              />
+              {onUploadCover ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <label
+                    htmlFor={`${id}-cover-file`}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-600 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-neutral-200 transition-colors hover:border-web-title hover:text-web-title ${busy || uploading ? "pointer-events-none opacity-50" : ""}`}
+                  >
+                    {uploading ? (
+                      <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    {uploading ? "Đang tải..." : "Tải ảnh bìa"}
+                  </label>
                   <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() =>
-                      update(
-                        "categoryIds",
-                        checked
-                          ? values.categoryIds.filter((categoryId) => categoryId !== category.id)
-                          : [...values.categoryIds, category.id],
-                      )
-                    }
-                    disabled={busy}
-                    className="h-4 w-4 rounded border-neutral-600 bg-neutral-800 text-web-title focus:ring-web-title"
+                    id={`${id}-cover-file`}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleCoverUpload}
+                    disabled={busy || uploading}
+                    className="sr-only"
                   />
-                  {category.name}
-                </label>
-              );
-            })}
+                  <span className="text-[11px] text-neutral-400">JPG/PNG/WEBP ≤ 5 MB</span>
+                </div>
+              ) : null}
+            </div>
           </div>
-        </fieldset>
-      ) : null}
+        </div>
+      </div>
 
-      <div>
-        <FieldLabel htmlFor={`${id}-cover`} optional>
-          URL ảnh bìa
-        </FieldLabel>
-        <Input
-          id={`${id}-cover`}
-          type="url"
-          value={values.coverUrl}
-          onChange={(event) => update("coverUrl", event.target.value)}
-          placeholder="https://... hoặc /api/images/cover/..."
-          disabled={busy || uploading}
-          aria-invalid={Boolean(visibleError && visibleError.includes("URL ảnh bìa"))}
-          aria-describedby={visibleError ? `${id}-error` : undefined}
-          className="p-5 py-2.5 focus:border-web-title focus:ring-web-title"
-        />
-        {onUploadCover ? (
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <label
-              htmlFor={`${id}-cover-file`}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs font-semibold text-neutral-200 transition-colors hover:border-web-title hover:text-web-title focus-within:ring-2 focus-within:ring-web-title ${busy || uploading ? "pointer-events-none opacity-50" : ""}`}
-            >
-              {uploading ? (
-                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Upload className="h-4 w-4" aria-hidden="true" />
-              )}
-              {uploading ? "Đang tải ảnh lên..." : "Tải ảnh bìa lên"}
-            </label>
-            <input
-              id={`${id}-cover-file`}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handleCoverUpload}
-              disabled={busy || uploading}
-              className="sr-only"
-            />
-            <span className="text-xs text-neutral-500">JPG, PNG, WEBP; tối đa 5 MB.</span>
-          </div>
-        ) : null}
-        {values.coverUrl ? (
-          <div className="mt-3 flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-900/50 p-3">
-            {/* Native img supports both uploaded same-origin paths and user-provided cover URLs. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={values.coverUrl}
-              alt="Xem trước ảnh bìa"
-              className="h-20 w-14 rounded-md object-cover"
-            />
-            <p className="text-xs text-neutral-500">Xem trước ảnh bìa đã chọn.</p>
-          </div>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <div>
+          <FieldLabel htmlFor={`${id}-genres`} optional>
+            Thể loại (phân cách dấu phẩy)
+          </FieldLabel>
+          <Input
+            id={`${id}-genres`}
+            value={values.genres}
+            onChange={(event) => update("genres", event.target.value)}
+            placeholder="Hành động, Phiêu lưu, Kỳ ảo"
+            disabled={busy}
+          />
+          {categoriesLoading ? (
+            <p className="mt-1 text-[11px] text-neutral-400">Đang tải danh mục...</p>
+          ) : null}
+        </div>
+
+        {categories.length > 0 ? (
+          <fieldset>
+            <legend className="mb-1.5 text-xs font-semibold text-neutral-300">
+              Chọn nhanh từ danh mục ({values.categoryIds.length})
+            </legend>
+            <div className="grid max-h-24 grid-cols-2 gap-1 overflow-y-auto rounded-lg border border-neutral-700 bg-neutral-900 p-2 sm:grid-cols-3">
+              {categories.map((category) => {
+                const checked = values.categoryIds.includes(category.id);
+                return (
+                  <label
+                    key={category.id}
+                    className="flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-1 text-xs text-neutral-200 hover:bg-neutral-800"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        update(
+                          "categoryIds",
+                          checked
+                            ? values.categoryIds.filter((categoryId) => categoryId !== category.id)
+                            : [...values.categoryIds, category.id],
+                        )
+                      }
+                      disabled={busy}
+                      className="h-3.5 w-3.5 rounded border-neutral-500 bg-neutral-800 text-web-title focus:ring-web-title"
+                    />
+                    <span className="truncate">{category.name}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
         ) : null}
       </div>
 
-      <div>
-        <FieldLabel htmlFor={`${id}-visibility`}>Trạng thái hiển thị</FieldLabel>
-        <DashboardSelect
-          id={`${id}-visibility`}
-          value={values.visibility}
-          onChange={(value) => update("visibility", value as StoryVisibility)}
-          disabled={busy || (mode === "author" && !story)}
-          aria-describedby={mode === "author" && !story ? `${id}-visibility-note` : undefined}
-          items={
-            mode === "author" && !story
-              ? [{ value: "DRAFT", label: "Bản nháp" }]
-              : [
-                  { value: "DRAFT", label: "Bản nháp" },
-                  { value: "PUBLISHED", label: "Công khai" },
-                  { value: "HIDDEN", label: "Ẩn truyện" },
-                ]
-          }
-        />
-        {mode === "author" && !story ? (
-          <p id={`${id}-visibility-note`} className="mt-1.5 text-xs leading-5 text-neutral-500">
-            Truyện mới luôn được lưu ở trạng thái bản nháp. Bạn có thể công bố sau khi tạo truyện.
-          </p>
-        ) : null}
-      </div>
-
-      <div className="flex flex-col-reverse gap-2 border-t border-neutral-800 pt-4 sm:flex-row sm:justify-end">
+      <div className="flex flex-col-reverse gap-2 border-t border-neutral-800 pt-3 sm:flex-row sm:justify-end">
         <Button type="button" variant="outline" onClick={onCancel} disabled={busy || uploading}>
           Hủy
         </Button>

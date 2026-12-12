@@ -6,7 +6,9 @@ import {
   Ban,
   Eye,
   EyeOff,
+  KeyRound,
   LoaderCircle,
+  LogOut,
   MessageSquare,
   Pencil,
   Plus,
@@ -14,6 +16,7 @@ import {
   RotateCcw,
   Save,
   ScrollText,
+  Search,
   ShieldCheck,
   Tags,
   Trash2,
@@ -33,13 +36,18 @@ import {
   getAdminUsers,
   getDashboardErrorMessage,
   moderateAdminComment,
+  resetAdminAntiBotCache,
+  resetAdminUserPassword,
+  resetAdminUserSession,
   updateAdminCategory,
   updateAdminUserRole,
   updateAdminUserStatus,
 } from "./client";
 import {
   DashboardError,
+  DashboardModal,
   DashboardNotice,
+  DashboardPagination,
   DashboardPanel,
   DashboardSelect,
   EmptyState,
@@ -76,6 +84,12 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busyAction, setBusyAction] = useState("");
+  const [userQuery, setUserQuery] = useState("");
+  const [userPage, setUserPage] = useState(1);
+  const [passwordModalUser, setPasswordModalUser] = useState<AdminUser | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const USERS_PER_PAGE = 10;
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -145,6 +159,62 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
     }
   };
 
+  const handleResetSession = async (user: AdminUser) => {
+    if (!window.confirm(`Thu hồi toàn bộ phiên đăng nhập và khóa phiên đọc của “${user.username}”?`)) {
+      return;
+    }
+    setBusyAction(`session-${user.id}`);
+    setError("");
+    setNotice("");
+    try {
+      const result = await resetAdminUserSession(user.id);
+      setNotice(result.message || `Đã reset phiên đăng nhập của ${user.username}.`);
+    } catch (resetError) {
+      setError(getDashboardErrorMessage(resetError, "Không thể reset phiên người dùng."));
+    } finally {
+      setBusyAction("");
+    }
+  };
+
+  const handleResetPasswordSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!passwordModalUser) return;
+    setPasswordError("");
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      setPasswordError("Mật khẩu mới phải từ 8 đến 128 ký tự.");
+      return;
+    }
+    setBusyAction(`password-${passwordModalUser.id}`);
+    setError("");
+    setNotice("");
+    try {
+      const result = await resetAdminUserPassword(passwordModalUser.id, newPassword);
+      setNotice(result.message || `Đã đặt lại mật khẩu cho ${passwordModalUser.username}.`);
+      setPasswordModalUser(null);
+      setNewPassword("");
+    } catch (resetError) {
+      setPasswordError(getDashboardErrorMessage(resetError, "Không thể đặt lại mật khẩu."));
+    } finally {
+      setBusyAction("");
+    }
+  };
+
+  const filteredUsers = users.filter((item) => {
+    const q = userQuery.trim().toLocaleLowerCase();
+    if (!q) return true;
+    return (
+      item.username.toLocaleLowerCase().includes(q) ||
+      (item.displayName || "").toLocaleLowerCase().includes(q) ||
+      (item.email || "").toLocaleLowerCase().includes(q) ||
+      item.role.toLocaleLowerCase().includes(q)
+    );
+  });
+  const safeUserPage = Math.min(userPage, Math.max(1, Math.ceil(filteredUsers.length / USERS_PER_PAGE)));
+  const paginatedUsers = filteredUsers.slice(
+    (safeUserPage - 1) * USERS_PER_PAGE,
+    safeUserPage * USERS_PER_PAGE,
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -154,10 +224,24 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
             Phân quyền tác giả, quản trị viên và khóa tài khoản vi phạm.
           </p>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => void loadUsers()} disabled={loading}>
-          <RefreshCw className={loading ? "animate-spin" : ""} aria-hidden="true" />
-          Làm mới
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500" aria-hidden="true" />
+            <Input
+              value={userQuery}
+              onChange={(event) => {
+                setUserQuery(event.target.value);
+                setUserPage(1);
+              }}
+              placeholder="Tìm tài khoản, email..."
+              className="h-9 w-56 pl-8 pr-3 text-xs"
+            />
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => void loadUsers()} disabled={loading}>
+            <RefreshCw className={loading ? "animate-spin" : ""} aria-hidden="true" />
+            Làm mới
+          </Button>
+        </div>
       </div>
 
       {notice ? <DashboardNotice message={notice} /> : null}
@@ -187,11 +271,13 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-800">
-                {users.map((user) => {
+                {paginatedUsers.map((user) => {
                   const self = user.id === currentUserId;
                   const roleBusy = busyAction === `role-${user.id}`;
                   const statusBusy = busyAction === `status-${user.id}`;
                   const deleteBusy = busyAction === `delete-${user.id}`;
+                  const sessionBusy = busyAction === `session-${user.id}`;
+                  const rowBusy = roleBusy || statusBusy || deleteBusy || sessionBusy;
                   return (
                     <tr key={user.id} className="align-middle hover:bg-neutral-900/50">
                       <td className="px-3 py-4">
@@ -240,14 +326,45 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
                         {formatDashboardDate(user.createdAt)}
                       </td>
                       <td className="px-3 py-4 text-right">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => void handleDelete(user)}
-                          disabled={self || roleBusy || statusBusy || deleteBusy}
-                          aria-label={`Xóa tài khoản ${user.username}`}
-                          title={self ? "Không thể xóa tài khoản này" : "Xóa tài khoản"}
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void handleResetSession(user)}
+                            disabled={rowBusy}
+                            title="Thu hồi toàn bộ JWT & phiên đọc"
+                          >
+                            {sessionBusy ? (
+                              <LoaderCircle className="animate-spin" aria-hidden="true" />
+                            ) : (
+                              <LogOut aria-hidden="true" />
+                            )}
+                            Reset phiên
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setPasswordModalUser(user);
+                              setNewPassword("");
+                              setPasswordError("");
+                            }}
+                            disabled={rowBusy}
+                            title="Đặt lại mật khẩu mới"
+                          >
+                            <KeyRound aria-hidden="true" />
+                            Đổi MK
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => void handleDelete(user)}
+                            disabled={self || rowBusy}
+                            aria-label={`Xóa tài khoản ${user.username}`}
+                            title={self ? "Không thể xóa tài khoản này" : "Xóa tài khoản"}
                           className="text-rose-400 hover:text-rose-300"
                         >
                           {deleteBusy ? (
@@ -255,7 +372,8 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
                           ) : (
                             <Trash2 aria-hidden="true" />
                           )}
-                        </Button>
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -264,7 +382,82 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
             </table>
           </div>
         )}
+        <DashboardPagination
+          page={safeUserPage}
+          pageSize={USERS_PER_PAGE}
+          totalItems={filteredUsers.length}
+          onPageChange={setUserPage}
+        />
       </DashboardPanel>
+
+      <DashboardModal
+        open={Boolean(passwordModalUser)}
+        onClose={() => {
+          if (busyAction.startsWith("password-")) return;
+          setPasswordModalUser(null);
+          setNewPassword("");
+          setPasswordError("");
+        }}
+        maxWidthClass="max-w-md"
+      >
+        {passwordModalUser ? (
+          <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
+            <div className="flex items-start justify-between gap-3 border-b border-neutral-800 pb-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-web-title">
+                  Bảo mật tài khoản
+                </p>
+                <h3 className="mt-1 text-base font-extrabold text-white">
+                  Đặt lại mật khẩu · @{passwordModalUser.username}
+                </h3>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setPasswordModalUser(null)}
+                aria-label="Đóng"
+              >
+                <X aria-hidden="true" />
+              </Button>
+            </div>
+            {passwordError ? <DashboardError message={passwordError} /> : null}
+            <div>
+              <label htmlFor="admin-reset-password" className="mb-1.5 block text-xs font-semibold text-neutral-300">
+                Mật khẩu mới (tối thiểu 8 ký tự)
+              </label>
+              <Input
+                id="admin-reset-password"
+                type="password"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                placeholder="Nhập mật khẩu mới..."
+                minLength={8}
+                maxLength={128}
+                required
+                autoFocus
+                className="p-5 py-2.5 focus:border-web-title focus:ring-web-title"
+              />
+              <p className="mt-1.5 text-xs text-neutral-500">
+                Hệ thống sẽ tự động tăng authVersion và thu hồi mọi phiên đăng nhập cũ của tài khoản này.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-neutral-800 pt-3">
+              <Button type="button" variant="ghost" onClick={() => setPasswordModalUser(null)}>
+                Hủy
+              </Button>
+              <Button type="submit" disabled={busyAction.startsWith("password-")}>
+                {busyAction.startsWith("password-") ? (
+                  <LoaderCircle className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Save aria-hidden="true" />
+                )}
+                Lưu mật khẩu mới
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </DashboardModal>
     </div>
   );
 }
@@ -282,12 +475,15 @@ export function CommentsPanel() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [commentPage, setCommentPage] = useState(1);
+  const COMMENTS_PER_PAGE = 8;
 
   const loadComments = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       setComments(await getAdminComments(filter));
+      setCommentPage(1);
     } catch (loadError) {
       setError(getDashboardErrorMessage(loadError, "Không thể tải bình luận."));
     } finally {
@@ -360,7 +556,12 @@ export function CommentsPanel() {
           />
         ) : (
           <ul className="space-y-3">
-            {comments.map((comment) => {
+            {comments
+              .slice(
+                (Math.min(commentPage, Math.max(1, Math.ceil(comments.length / COMMENTS_PER_PAGE))) - 1) * COMMENTS_PER_PAGE,
+                Math.min(commentPage, Math.max(1, Math.ceil(comments.length / COMMENTS_PER_PAGE))) * COMMENTS_PER_PAGE,
+              )
+              .map((comment) => {
               const busy = busyId === comment.id;
               return (
                 <li key={comment.id} className="rounded-xl border border-neutral-800 bg-neutral-900/50 p-4">
@@ -403,6 +604,12 @@ export function CommentsPanel() {
             })}
           </ul>
         )}
+        <DashboardPagination
+          page={commentPage}
+          pageSize={COMMENTS_PER_PAGE}
+          totalItems={comments.length}
+          onPageChange={setCommentPage}
+        />
       </DashboardPanel>
     </div>
   );
@@ -420,7 +627,7 @@ interface CategoryFormValues {
 }
 
 const categoryTextAreaClass =
-  "block w-full rounded-lg border-2 border-neutral-700 bg-neutral-900 px-3 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-web-title focus:outline-none focus:ring-1 focus:ring-web-title";
+  "block w-full rounded-lg border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 focus:border-web-title focus:outline-none focus:ring-1 focus:ring-web-title [color-scheme:dark]";
 
 function CategoryForm({
   category,
@@ -614,6 +821,8 @@ export function CategoriesPanel({
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [busyAction, setBusyAction] = useState("");
+  const [categoryPage, setCategoryPage] = useState(1);
+  const CATEGORIES_PER_PAGE = 10;
 
   const loadCategories = useCallback(async () => {
     setLoading(true);
@@ -764,8 +973,16 @@ export function CategoriesPanel({
       {notice ? <DashboardNotice message={notice} /> : null}
       {error && categories.length > 0 ? <DashboardError message={error} /> : null}
 
-      {panel ? (
-        <DashboardPanel>
+      <DashboardModal
+        open={Boolean(panel)}
+        onClose={() => {
+          if (saving) return;
+          setPanel(null);
+          setFormError("");
+        }}
+        maxWidthClass="max-w-xl"
+      >
+        {panel ? (
           <CategoryForm
             key={panel.kind === "edit" ? `edit-${panel.category.id}` : "new"}
             category={panel.kind === "edit" ? panel.category : undefined}
@@ -777,8 +994,8 @@ export function CategoriesPanel({
             }}
             onSubmit={handleSave}
           />
-        </DashboardPanel>
-      ) : null}
+        ) : null}
+      </DashboardModal>
 
       <DashboardPanel>
         {loading && categories.length === 0 ? (
@@ -816,7 +1033,12 @@ export function CategoriesPanel({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-800">
-                  {categories.map((category) => {
+                  {categories
+                    .slice(
+                      (Math.min(categoryPage, Math.max(1, Math.ceil(categories.length / CATEGORIES_PER_PAGE))) - 1) * CATEGORIES_PER_PAGE,
+                      Math.min(categoryPage, Math.max(1, Math.ceil(categories.length / CATEGORIES_PER_PAGE))) * CATEGORIES_PER_PAGE,
+                    )
+                    .map((category) => {
                     const deleting = busyAction === `delete-${category.id}`;
                     return (
                       <tr key={category.id} className="align-middle hover:bg-neutral-900/50">
@@ -881,6 +1103,12 @@ export function CategoriesPanel({
             <p className="mt-3 text-xs leading-5 text-neutral-500">
               Số truyện chỉ thống kê truyện đã công bố. Khi xóa, máy chủ có thể gỡ danh mục khỏi các truyện còn liên kết.
             </p>
+            <DashboardPagination
+              page={categoryPage}
+              pageSize={CATEGORIES_PER_PAGE}
+              totalItems={categories.length}
+              onPageChange={setCategoryPage}
+            />
           </>
         )}
       </DashboardPanel>
@@ -892,6 +1120,11 @@ export function ActivityPanel() {
   const [activity, setActivity] = useState<AdminActivity | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [resettingCache, setResettingCache] = useState(false);
+  const [auditPage, setAuditPage] = useState(1);
+  const [botPage, setBotPage] = useState(1);
+  const LOGS_PER_PAGE = 10;
 
   const loadActivity = useCallback(async () => {
     setLoading(true);
@@ -908,6 +1141,21 @@ export function ActivityPanel() {
   useEffect(() => {
     void loadActivity();
   }, [loadActivity]);
+
+  const handleResetCache = async () => {
+    setResettingCache(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await resetAdminAntiBotCache();
+      setNotice(result.message || "Đã làm mới bộ nhớ đệm chống replay.");
+      await loadActivity();
+    } catch (resetError) {
+      setError(getDashboardErrorMessage(resetError, "Không thể xóa cache chống bot."));
+    } finally {
+      setResettingCache(false);
+    }
+  };
 
   if (loading && !activity) return <LoadingState label="Đang tải nhật ký và thống kê..." />;
   if (error && !activity) {
@@ -935,12 +1183,25 @@ export function ActivityPanel() {
           <h2 className="text-lg font-extrabold text-white">Nhật ký & an ninh</h2>
           <p className="mt-1 text-sm text-neutral-500">Dữ liệu audit và thống kê chống bot do máy chủ trả về.</p>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => void loadActivity()} disabled={loading}>
-          <RefreshCw className={loading ? "animate-spin" : ""} aria-hidden="true" />
-          Làm mới
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void handleResetCache()}
+            disabled={resettingCache || loading}
+          >
+            <RotateCcw className={resettingCache ? "animate-spin" : ""} aria-hidden="true" />
+            Reset cache Anti-Bot
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => void loadActivity()} disabled={loading}>
+            <RefreshCw className={loading ? "animate-spin" : ""} aria-hidden="true" />
+            Làm mới
+          </Button>
+        </div>
       </div>
 
+      {notice ? <DashboardNotice message={notice} /> : null}
       {error ? <DashboardError message={error} /> : null}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -978,7 +1239,12 @@ export function ActivityPanel() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-800">
-                {activity.auditLogs.map((log) => (
+                {activity.auditLogs
+                  .slice(
+                    (Math.min(auditPage, Math.max(1, Math.ceil(activity.auditLogs.length / LOGS_PER_PAGE))) - 1) * LOGS_PER_PAGE,
+                    Math.min(auditPage, Math.max(1, Math.ceil(activity.auditLogs.length / LOGS_PER_PAGE))) * LOGS_PER_PAGE,
+                  )
+                  .map((log) => (
                   <tr key={log.id} className="align-top hover:bg-neutral-900/50">
                     <td className="whitespace-nowrap px-3 py-3 text-neutral-400">{formatDashboardDate(log.createdAt)}</td>
                     <td className="px-3 py-3 text-neutral-300">{log.username || (log.userId ? `#${log.userId}` : "Hệ thống")}</td>
@@ -996,6 +1262,14 @@ export function ActivityPanel() {
         ) : (
           <EmptyState icon={ScrollText} title="Chưa có nhật ký" description="Các thao tác quản trị mới sẽ xuất hiện tại đây." />
         )}
+        {activity && activity.auditLogs.length > 0 ? (
+          <DashboardPagination
+            page={auditPage}
+            pageSize={LOGS_PER_PAGE}
+            totalItems={activity.auditLogs.length}
+            onPageChange={setAuditPage}
+          />
+        ) : null}
       </DashboardPanel>
 
       <DashboardPanel>
@@ -1017,7 +1291,12 @@ export function ActivityPanel() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-800">
-                {recentLogs.map((log) => (
+                {recentLogs
+                  .slice(
+                    (Math.min(botPage, Math.max(1, Math.ceil(recentLogs.length / LOGS_PER_PAGE))) - 1) * LOGS_PER_PAGE,
+                    Math.min(botPage, Math.max(1, Math.ceil(recentLogs.length / LOGS_PER_PAGE))) * LOGS_PER_PAGE,
+                  )
+                  .map((log) => (
                   <tr key={log.id} className="hover:bg-neutral-900/50">
                     <td className="whitespace-nowrap px-3 py-3 text-neutral-400">{formatDashboardDate(log.createdAt)}</td>
                     <td className="px-3 py-3 font-mono text-neutral-400">{log.ipAddress || "—"}</td>
@@ -1040,6 +1319,14 @@ export function ActivityPanel() {
         ) : (
           <EmptyState icon={ShieldCheck} title="Chưa có dữ liệu chống bot" description="Chưa có yêu cầu nào được ghi nhận." />
         )}
+        {recentLogs.length > 0 ? (
+          <DashboardPagination
+            page={botPage}
+            pageSize={LOGS_PER_PAGE}
+            totalItems={recentLogs.length}
+            onPageChange={setBotPage}
+          />
+        ) : null}
       </DashboardPanel>
     </div>
   );

@@ -119,10 +119,12 @@ public class ChapterController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("message", "Chương chưa được công bố hoặc bạn không có quyền truy cập"));
         }
-        if (chapter.getCiphertextPath() == null || chapter.getCiphertextPath().isBlank()
-                || chapter.getCipherVersion() == null
-                || chapter.getCipherVersion() != ContentProtectionService.VERSION
-                || chapter.getContentLength() == null) {
+        boolean hasImages = chapter.getPages() != null && !chapter.getPages().isEmpty() && chapter.getMatrixSeed() != null;
+        boolean hasTextCipher = chapter.getCiphertextPath() != null && !chapter.getCiphertextPath().isBlank()
+                && chapter.getCipherVersion() != null
+                && chapter.getCipherVersion() == ContentProtectionService.VERSION
+                && chapter.getContentLength() != null;
+        if (!hasImages && !hasTextCipher) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("message", "Chương chưa có nội dung mã hóa tương thích"));
         }
@@ -131,9 +133,6 @@ public class ChapterController {
                     .body(Map.of("message", "Bạn yêu cầu phiên đọc quá nhanh, vui lòng thử lại"));
         }
 
-        int blockCount = (int) Math.max(1, (chapter.getContentLength() + ContentProtectionService.BLOCK_SIZE - 1)
-                / ContentProtectionService.BLOCK_SIZE);
-        List<Long> blockSeeds = contentProtectionService.deriveBlockSeeds(id, blockCount);
         String safeFingerprint = request.getFingerprint();
         String sessionToken = jwtService.generateSessionToken(id, user.getId(), safeFingerprint, user.getAuthVersion());
         long expiresAt = System.currentTimeMillis() + 300_000L;
@@ -147,14 +146,41 @@ public class ChapterController {
         response.put("chapterTitle", chapter.getTitle());
         response.put("mangaTitle", chapter.getManga().getTitle());
         response.put("mangaSlug", chapter.getManga().getSlug());
-        response.put("cipherVersion", chapter.getCipherVersion());
-        response.put("blockSize", ContentProtectionService.BLOCK_SIZE);
-        response.put("rounds", ContentProtectionService.ROUNDS);
-        response.put("blockCount", blockCount);
-        response.put("contentLength", chapter.getContentLength());
-        response.put("blockSeeds", blockSeeds);
+        response.put("cipherVersion", chapter.getCipherVersion() == null ? ContentProtectionService.VERSION : chapter.getCipherVersion());
         response.put("expiresAt", expiresAt);
-        response.put("downloadUrl", buildDownloadUrl(id));
+
+        if (hasImages) {
+            List<ChapterPageDto> pageDtos = chapter.getPages().stream().map(page -> ChapterPageDto.builder()
+                    .id(page.getId())
+                    .pageNumber(page.getPageNumber())
+                    .scrambledImageUrl("/api/images/page/" + page.getId())
+                    .origWidth(page.getOrigWidth())
+                    .origHeight(page.getOrigHeight())
+                    .scrambledWidth(page.getScrambledWidth())
+                    .scrambledHeight(page.getScrambledHeight())
+                    .build()).toList();
+            response.put("contentType", "IMAGES");
+            response.put("matrixSeed", chapter.getMatrixSeed());
+            response.put("totalPages", pageDtos.size());
+            response.put("pages", pageDtos);
+            response.put("blockSize", 0);
+            response.put("rounds", 3);
+            response.put("blockCount", pageDtos.size());
+            response.put("contentLength", chapter.getContentLength() == null ? 0L : chapter.getContentLength());
+            response.put("blockSeeds", List.of());
+            response.put("downloadUrl", "");
+        } else {
+            int blockCount = (int) Math.max(1, (chapter.getContentLength() + ContentProtectionService.BLOCK_SIZE - 1)
+                    / ContentProtectionService.BLOCK_SIZE);
+            List<Long> blockSeeds = contentProtectionService.deriveBlockSeeds(id, blockCount);
+            response.put("contentType", "TEXT");
+            response.put("blockSize", ContentProtectionService.BLOCK_SIZE);
+            response.put("rounds", ContentProtectionService.ROUNDS);
+            response.put("blockCount", blockCount);
+            response.put("contentLength", chapter.getContentLength());
+            response.put("blockSeeds", blockSeeds);
+            response.put("downloadUrl", buildDownloadUrl(id));
+        }
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore().cachePrivate())
                 .body(response);

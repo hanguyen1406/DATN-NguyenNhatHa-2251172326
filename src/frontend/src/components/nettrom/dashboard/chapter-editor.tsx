@@ -1,30 +1,31 @@
 "use client";
 
-import { useId, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import {
-  ExternalLink,
-  Eye,
+  ArrowDown,
+  ArrowUp,
+  ImagePlus,
   LoaderCircle,
   LockKeyhole,
   Save,
+  Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { Alert } from "@/components/nettrom/Alert";
 import { Button } from "@/components/nettrom/Button";
 import Input from "@/components/nettrom/input";
-import { fetchAndDecryptReaderChapter } from "@/lib/api";
 import {
-  getChapterPreview,
   getDashboardErrorMessage,
-  saveDashboardChapter,
+  saveDashboardImageChapter,
 } from "./client";
 import { DashboardSelect } from "./ui";
-import type {
-  ChapterFormValues,
-  ChapterStatus,
-  DashboardChapter,
-  DashboardMode,
-  DashboardStory,
+import {
+  formatBytes,
+  type ChapterStatus,
+  type DashboardChapter,
+  type DashboardMode,
+  type DashboardStory,
 } from "./types";
 
 interface ChapterEditorProps {
@@ -36,12 +37,14 @@ interface ChapterEditorProps {
   onSaved: (chapter: DashboardChapter) => Promise<void>;
 }
 
-const textAreaClass =
-  "block w-full resize-y rounded-lg border-2 border-neutral-700 bg-neutral-900 px-4 py-3 font-mono text-sm leading-7 text-white placeholder-neutral-500 focus:border-web-title focus:outline-none focus:ring-1 focus:ring-web-title";
-
-function utf8Length(value: string): number {
-  return new TextEncoder().encode(value).length;
+interface QueuedPage {
+  id: string;
+  file: File;
+  previewUrl: string;
 }
+
+const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_PAGE_SIZE = 10 * 1024 * 1024;
 
 export function ChapterEditor({
   mode,
@@ -52,370 +55,377 @@ export function ChapterEditor({
   onSaved,
 }: ChapterEditorProps) {
   const id = useId();
-  const [values, setValues] = useState<ChapterFormValues>({
-    chapterNumber: chapter
-      ? String(chapter.chapterNumber)
-      : String(initialChapterNumber ?? ""),
-    title: chapter?.title || "",
-    slug: chapter?.slug || "",
-    content: "",
-    status: chapter?.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
-  });
+  const [chapterNumber, setChapterNumber] = useState(
+    chapter ? String(chapter.chapterNumber) : String(initialChapterNumber ?? ""),
+  );
+  const [title, setTitle] = useState(chapter?.title || "");
+  const [slug, setSlug] = useState(chapter?.slug || "");
+  const [status, setStatus] = useState<ChapterStatus>(
+    chapter?.status === "PUBLISHED" ? "PUBLISHED" : mode === "admin" ? "PUBLISHED" : "DRAFT",
+  );
+  const [pages, setPages] = useState<QueuedPage[]>([]);
+  const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [previewing, setPreviewing] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState("");
-  const [localPreview, setLocalPreview] = useState(false);
-  const [loadingContent, setLoadingContent] = useState(Boolean(chapter));
-  const [contentLoadError, setContentLoadError] = useState("");
-  const [contentDirty, setContentDirty] = useState(false);
 
   useEffect(() => {
-    if (!chapter) return;
-    let cancelled = false;
-    setLoadingContent(true);
-    setContentLoadError("");
-    void fetchAndDecryptReaderChapter(String(chapter.id), { preview: true })
-      .then(({ content }) => {
-        if (cancelled) return;
-        setValues((current) => ({ ...current, content }));
-        setContentDirty(false);
-      })
-      .catch((loadError) => {
-        if (!cancelled) {
-          setContentLoadError(
-            getDashboardErrorMessage(loadError, "Không thể tải nội dung đã mã hóa."),
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingContent(false);
-      });
     return () => {
-      cancelled = true;
+      pages.forEach((p) => URL.revokeObjectURL(p.previewUrl));
     };
-  }, [chapter?.id]);
+  }, [pages]);
 
-  const update = <K extends keyof ChapterFormValues>(
-    key: K,
-    value: ChapterFormValues[K],
-  ) => setValues((current) => ({ ...current, [key]: value }));
-
-  const handlePreview = async () => {
+  const appendFiles = (fileList: FileList | File[]) => {
     setError("");
-    setPreviewUrl("");
-    if (contentDirty || !chapter) {
-      if (!values.content.trim()) {
-        setError("Nhập nội dung chương trước khi xem trước.");
+    const incoming = Array.from(fileList);
+    const nextPages: QueuedPage[] = [];
+    for (const file of incoming) {
+      if (!ALLOWED_TYPES.has(file.type)) {
+        setError(`Tệp “${file.name}” không hợp lệ. Chỉ chấp nhận ảnh JPG, PNG hoặc WEBP.`);
         return;
       }
-      setLocalPreview(true);
-      return;
-    }
-    setPreviewing(true);
-    try {
-      const preview = await getChapterPreview(chapter.id);
-      if (!preview.encrypted) {
-        throw new Error("Chương chưa có nội dung mã hóa để xem trước.");
+      if (file.size > MAX_PAGE_SIZE) {
+        setError(`Tệp “${file.name}” vượt quá giới hạn 10 MB mỗi trang.`);
+        return;
       }
-      setPreviewUrl(preview.previewUrl);
-    } catch (previewError) {
-      setError(getDashboardErrorMessage(previewError, "Không thể tạo liên kết xem trước."));
-    } finally {
-      setPreviewing(false);
+      nextPages.push({
+        id: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+      });
     }
+    setPages((current) => [...current, ...nextPages]);
+  };
+
+  const handleFileInput = (event: ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files && event.target.files.length > 0) {
+      appendFiles(event.target.files);
+    }
+    event.target.value = "";
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragActive(false);
+    if (event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+      appendFiles(event.dataTransfer.files);
+    }
+  };
+
+  const movePage = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= pages.length) return;
+    setPages((current) => {
+      const copy = [...current];
+      const [item] = copy.splice(index, 1);
+      copy.splice(target, 0, item);
+      return copy;
+    });
+  };
+
+  const removePage = (index: number) => {
+    setPages((current) => {
+      const removed = current[index];
+      if (removed) URL.revokeObjectURL(removed.previewUrl);
+      return current.filter((_, i) => i !== index);
+    });
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (loadingContent) return;
     setError("");
-    const chapterNumber = Number(values.chapterNumber);
-    const slug = values.slug.trim();
-    const hasContent = values.content.trim().length > 0;
+    const parsedNumber = Number(chapterNumber);
+    const trimmedSlug = slug.trim();
 
-    if (!values.chapterNumber.trim() || !Number.isFinite(chapterNumber) || chapterNumber <= 0) {
+    if (!chapterNumber.trim() || !Number.isFinite(parsedNumber) || parsedNumber <= 0) {
       setError("Số chương phải là số lớn hơn 0.");
       return;
     }
     if (
       story.chapters?.some(
-        (item) => item.id !== chapter?.id && Number(item.chapterNumber) === chapterNumber,
+        (item) => item.id !== chapter?.id && Number(item.chapterNumber) === parsedNumber,
       )
     ) {
-      setError(`Chương ${chapterNumber} đã tồn tại trong truyện này.`);
+      setError(`Chương ${parsedNumber} đã tồn tại trong truyện này.`);
       return;
     }
-    if (slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    if (trimmedSlug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(trimmedSlug)) {
       setError("Đường dẫn chương chỉ được chứa chữ thường, số và dấu gạch ngang.");
       return;
     }
-    if (!chapter && !hasContent) {
-      setError("Nội dung văn bản là bắt buộc khi tạo chương mới.");
-      return;
-    }
-    if (chapter && contentDirty && !hasContent) {
-      setError("Nội dung chương không được để trống.");
-      return;
-    }
-    if (hasContent && utf8Length(values.content) > 1_000_000) {
-      setError("Nội dung chương vượt quá giới hạn 1 MB của máy chủ.");
+    if (!chapter && pages.length === 0) {
+      setError("Vui lòng chọn ít nhất 1 ảnh trang truyện để tạo chương mới.");
       return;
     }
 
-    const payload = {
-      chapterNumber,
-      ...(values.title.trim() ? { title: values.title.trim() } : {}),
-      ...(slug ? { slug } : {}),
-      status: values.status,
-      ...(!chapter || contentDirty ? { content: values.content } : {}),
-    };
+    const formData = new FormData();
+    formData.append("chapterNumber", String(parsedNumber));
+    if (title.trim()) formData.append("title", title.trim());
+    if (trimmedSlug) formData.append("slug", trimmedSlug);
+    formData.append("status", status);
+    pages.forEach((p) => formData.append("files", p.file));
 
     setSaving(true);
     try {
-      const savedChapter = await saveDashboardChapter(
+      const savedChapter = await saveDashboardImageChapter(
         mode,
         story.id,
         chapter?.id,
-        payload,
+        formData,
       );
       await onSaved(savedChapter);
     } catch (saveError) {
-      setError(getDashboardErrorMessage(saveError, "Không thể lưu chương."));
+      setError(getDashboardErrorMessage(saveError, "Không thể tải lên và mã hóa chương ảnh."));
     } finally {
       setSaving(false);
     }
   };
 
-  const contentBytes = utf8Length(values.content);
+  const totalBytes = pages.reduce((sum, item) => sum + item.file.size, 0);
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" noValidate aria-busy={saving || previewing}>
-      <div className="flex items-start justify-between gap-4 border-b border-neutral-800 pb-4">
+    <form onSubmit={handleSubmit} className="space-y-3.5" noValidate aria-busy={saving}>
+      <div className="flex items-start justify-between gap-4 border-b border-neutral-800 pb-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-web-title">
-            Nội dung văn bản
+            Chương truyện tranh · Mã hóa Ma trận 2D
           </p>
-          <h2 className="mt-1 text-lg font-extrabold text-white">
-            {chapter ? `Sửa chương ${chapter.chapterNumber}` : "Tạo chương mới"}
+          <h2 className="mt-0.5 text-base font-extrabold text-white">
+            {chapter ? `Cập nhật chương ${chapter.chapterNumber}` : "Thêm chương ảnh mới"} — <span className="font-normal text-neutral-400">{story.title}</span>
           </h2>
-          <p className="mt-1 truncate text-xs text-neutral-500">{story.title}</p>
         </div>
         <Button
           type="button"
           variant="ghost"
           size="icon"
           onClick={onCancel}
-          disabled={saving || previewing}
-          aria-label="Đóng biểu mẫu chương"
+          disabled={saving}
+          aria-label="Đóng hộp thoại chương"
         >
           <X aria-hidden="true" />
         </Button>
       </div>
 
       {error ? (
-        <div id={`${id}-error`}>
-          <Alert
-            title="Kiểm tra nội dung chương"
-            description={error}
-            classNames={{
-              alert: "border-rose-500/30 bg-rose-950/20",
-              title: "text-white",
-              description: "text-neutral-300",
-            }}
-          />
-        </div>
-      ) : null}
-
-      {chapter ? (
         <Alert
-          title={loadingContent ? "Đang tải nội dung đã mã hóa" : "Nội dung đã được giải mã an toàn"}
-          description={
-            loadingContent
-              ? "Máy chủ xác thực quyền sở hữu, tải ciphertext và VM kiểm tra checksum cùng seed trước khi đưa nội dung vào biểu mẫu."
-              : contentLoadError ||
-                "Nội dung chỉ nằm trong bộ nhớ của trang này. Nếu không chỉnh sửa ô nội dung, máy chủ sẽ giữ nguyên bản mã hóa hiện tại."
-          }
-          icon={<LockKeyhole className="text-web-title" aria-hidden="true" />}
+          title="Kiểm tra dữ liệu chương"
+          description={error}
           classNames={{
-            alert: "border-web-title/20 bg-web-title/5",
-            title: "text-neutral-200",
-            description: "text-neutral-400",
+            alert: "border-rose-500/30 bg-rose-950/20",
+            title: "text-white",
+            description: "text-neutral-300",
           }}
         />
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="flex items-center gap-2.5 rounded-lg border border-web-title/25 bg-web-title/5 px-3 py-2 text-xs text-neutral-300">
+        <LockKeyhole className="h-4 w-4 shrink-0 text-web-title" aria-hidden="true" />
+        <span>
+          {chapter
+            ? `Hiện có ${chapter.totalPages ?? 0} trang ảnh đã mã hóa trên MinIO. Chỉ chọn ảnh mới nếu muốn thay thế.`
+            : "Ảnh tải lên sẽ tự động mã hóa Ma trận Hoán vị 2D trước khi lưu MinIO và giải mã trên Canvas bằng Obscura VM."}
+        </span>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <label htmlFor={`${id}-number`} className="mb-1.5 block text-xs font-semibold text-neutral-300">
+          <label htmlFor={`${id}-number`} className="mb-1 block text-xs font-semibold text-neutral-300">
             Số chương
           </label>
           <Input
             id={`${id}-number`}
             type="number"
-            min="0.1"
             step="any"
-            inputMode="decimal"
-            value={values.chapterNumber}
-            onChange={(event) => update("chapterNumber", event.target.value)}
-            placeholder="Ví dụ: 1 hoặc 1.5"
+            min="0.1"
+            value={chapterNumber}
+            onChange={(event) => setChapterNumber(event.target.value)}
+            placeholder="Ví dụ: 1"
             required
             disabled={saving}
-            aria-invalid={Boolean(error && (error.includes("Số chương") || error.includes("đã tồn tại")))}
-            aria-describedby={error ? `${id}-error` : undefined}
-            className="p-5 py-2.5 focus:border-web-title focus:ring-web-title"
           />
         </div>
         <div>
-          <label htmlFor={`${id}-status`} className="mb-1.5 block text-xs font-semibold text-neutral-300">
-            Trạng thái chương
+          <label htmlFor={`${id}-title`} className="mb-1 block text-xs font-semibold text-neutral-300">
+            Tên chương
+          </label>
+          <Input
+            id={`${id}-title`}
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Chương 1: Khởi đầu"
+            maxLength={255}
+            disabled={saving}
+          />
+        </div>
+        <div>
+          <label htmlFor={`${id}-slug`} className="mb-1 block text-xs font-semibold text-neutral-300">
+            Slug <span className="font-normal text-neutral-500">(tùy chọn)</span>
+          </label>
+          <Input
+            id={`${id}-slug`}
+            value={slug}
+            onChange={(event) => setSlug(event.target.value)}
+            placeholder="tu-dong-tao"
+            maxLength={255}
+            disabled={saving}
+          />
+        </div>
+        <div>
+          <label htmlFor={`${id}-status`} className="mb-1 block text-xs font-semibold text-neutral-300">
+            Trạng thái
           </label>
           <DashboardSelect
             id={`${id}-status`}
-            value={values.status}
-            onChange={(value) => update("status", value as ChapterStatus)}
-            disabled={saving || previewing}
-            aria-describedby={error ? `${id}-error` : undefined}
+            value={status}
+            onChange={(value) => {
+              if (value === "DRAFT" || value === "PUBLISHED") setStatus(value);
+            }}
+            disabled={saving}
+            className="h-[38px]"
             items={[
-              { value: "DRAFT", label: "Lưu bản nháp" },
-              { value: "PUBLISHED", label: "Công bố" },
+              { value: "PUBLISHED", label: "Công bố ngay" },
+              { value: "DRAFT", label: "Bản nháp" },
             ]}
           />
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor={`${id}-title`} className="mb-1.5 block text-xs font-semibold text-neutral-300">
-            Tiêu đề chương <span className="font-normal text-neutral-500">(tùy chọn)</span>
-          </label>
-          <Input
-            id={`${id}-title`}
-            value={values.title}
-            onChange={(event) => update("title", event.target.value)}
-            placeholder={chapter ? "Để trống để giữ tiêu đề hiện tại" : "Tự tạo theo số chương nếu để trống"}
-            maxLength={255}
-            disabled={saving}
-            aria-describedby={error ? `${id}-error` : undefined}
-            className="p-5 py-2.5 focus:border-web-title focus:ring-web-title"
-          />
-        </div>
-        <div>
-          <label htmlFor={`${id}-slug`} className="mb-1.5 block text-xs font-semibold text-neutral-300">
-            Đường dẫn chương <span className="font-normal text-neutral-500">(tùy chọn)</span>
-          </label>
-          <Input
-            id={`${id}-slug`}
-            value={values.slug}
-            onChange={(event) => update("slug", event.target.value)}
-            placeholder={chapter ? "Để trống để giữ đường dẫn hiện tại" : "Tự tạo nếu để trống"}
-            autoCapitalize="none"
-            spellCheck={false}
-            disabled={saving}
-            aria-invalid={Boolean(error && error.includes("Đường dẫn"))}
-            aria-describedby={error ? `${id}-error` : undefined}
-            className="p-5 py-2.5 focus:border-web-title focus:ring-web-title"
-          />
-        </div>
-      </div>
-
       <div>
-        <div className="mb-1.5 flex flex-wrap items-end justify-between gap-2">
-          <label htmlFor={`${id}-content`} className="text-xs font-semibold text-neutral-300">
-            Nội dung văn bản
-            {!chapter ? <span className="ml-1 text-web-title">*</span> : null}
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <label htmlFor={`${id}-files`} className="text-xs font-semibold text-neutral-300">
+            Ảnh trang truyện ({pages.length} trang · {formatBytes(totalBytes)})
           </label>
-          <span className="text-[11px] text-neutral-500">
-            {contentBytes.toLocaleString("vi-VN")} / 1.000.000 byte
-          </span>
+          {pages.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                pages.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+                setPages([]);
+              }}
+              disabled={saving}
+              className="text-xs font-semibold text-rose-400 hover:text-rose-300"
+            >
+              Xóa hết ảnh
+            </button>
+          ) : null}
         </div>
-        <textarea
-          id={`${id}-content`}
-          value={values.content}
-          onChange={(event) => {
-            setContentDirty(true);
-            setLocalPreview(false);
-            update("content", event.target.value);
+
+        <div
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragActive(true);
           }}
-          rows={16}
-          required={!chapter}
-          placeholder={
-            loadingContent
-              ? "Đang giải mã nội dung đã lưu..."
-              : chapter
-                ? "Chỉnh sửa nội dung tại đây..."
-                : "Nhập nội dung chương tại đây. Mỗi đoạn văn được phân cách bằng dòng trống..."
-          }
-          disabled={saving || loadingContent}
-          aria-invalid={Boolean(error && (error.includes("Nội dung") || error.includes("1 MB")))}
-          aria-describedby={error ? `${id}-error` : undefined}
-          className={textAreaClass}
-        />
-        <p className="mt-1.5 text-xs leading-5 text-neutral-500">
-          Nội dung được hiển thị dưới dạng văn bản thuần; không hỗ trợ HTML.
-        </p>
+          onDragLeave={() => setDragActive(false)}
+          onDrop={handleDrop}
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-dashed px-4 py-3.5 transition ${
+            dragActive
+              ? "border-web-title bg-web-title/10"
+              : "border-neutral-700 bg-neutral-900/60 hover:border-neutral-500"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <span className="rounded-lg bg-neutral-800 p-2 text-web-title">
+              <ImagePlus className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-white">
+                Kéo thả nhiều ảnh vào đây hoặc chọn từ máy
+              </p>
+              <p className="text-xs text-neutral-400">
+                JPG, PNG, WEBP · Tối đa 10 MB/ảnh · Tự động mã hóa lưu MinIO
+              </p>
+            </div>
+          </div>
+          <label
+            htmlFor={`${id}-files`}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-web-title px-3.5 py-2 text-xs font-bold text-white transition hover:bg-web-titleLighter"
+          >
+            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            Chọn ảnh
+          </label>
+          <input
+            id={`${id}-files`}
+            type="file"
+            multiple
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleFileInput}
+            disabled={saving}
+            className="sr-only"
+          />
+        </div>
+
+        {pages.length > 0 ? (
+          <div className="mt-3 grid max-h-60 grid-cols-3 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4 md:grid-cols-5">
+            {pages.map((page, index) => (
+              <div
+                key={page.id}
+                className="group relative overflow-hidden rounded-lg border border-neutral-800 bg-neutral-900"
+              >
+                <div className="relative aspect-[3/4] w-full overflow-hidden bg-black">
+                  <img
+                    src={page.previewUrl}
+                    alt={`Trang ${index + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute left-1.5 top-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    #{index + 1}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-1 border-t border-neutral-800 px-1.5 py-1">
+                  <span className="truncate text-[10px] text-neutral-400" title={page.file.name}>
+                    {formatBytes(page.file.size)}
+                  </span>
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => movePage(index, -1)}
+                      disabled={saving || index === 0}
+                      title="Đưa lên trước"
+                      className="rounded p-0.5 text-neutral-400 hover:bg-neutral-800 hover:text-white disabled:opacity-30"
+                    >
+                      <ArrowUp className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => movePage(index, 1)}
+                      disabled={saving || index === pages.length - 1}
+                      title="Đưa xuống sau"
+                      className="rounded p-0.5 text-neutral-400 hover:bg-neutral-800 hover:text-white disabled:opacity-30"
+                    >
+                      <ArrowDown className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removePage(index)}
+                      disabled={saving}
+                      title="Xóa trang này"
+                      className="rounded p-0.5 text-rose-400 hover:bg-rose-950/50 hover:text-rose-300"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
 
-      {localPreview ? (
-        <section className="rounded-xl border border-web-title/30 bg-neutral-950 p-4" aria-label="Xem trước nội dung chưa lưu">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold text-web-title">Xem trước nội dung chưa lưu</p>
-              <p className="mt-1 text-xs text-neutral-500">Bản xem trước này chưa được mã hóa hoặc lưu lên máy chủ.</p>
-            </div>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setLocalPreview(false)}>
-              Đóng
-            </Button>
-          </div>
-          <div className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-neutral-800 bg-neutral-900 p-4 font-serif leading-7 text-neutral-200">
-            {values.content}
-          </div>
-        </section>
-      ) : null}
-
-      {previewUrl ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-web-title/30 bg-web-title/5 p-3">
-          <div>
-            <p className="text-xs font-semibold text-web-title">Liên kết xem trước đã sẵn sàng</p>
-            <p className="mt-1 break-all text-xs text-neutral-400">{previewUrl}</p>
-          </div>
-          <Button asChild size="sm" variant="outline">
-            <a href={previewUrl} target="_blank" rel="noopener noreferrer">
-              Mở xem trước
-              <ExternalLink aria-hidden="true" />
-            </a>
-          </Button>
-        </div>
-      ) : null}
-
-      <div className="flex flex-col-reverse gap-2 border-t border-neutral-800 pt-4 sm:flex-row sm:flex-wrap sm:justify-end">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={saving || previewing}>
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-800 pt-3">
+        <Button type="button" variant="ghost" onClick={onCancel} disabled={saving}>
           Hủy
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={handlePreview}
-          disabled={saving || previewing || loadingContent || (!chapter && !values.content.trim())}
-        >
-          {previewing ? (
-            <LoaderCircle className="animate-spin" aria-hidden="true" />
-          ) : (
-            <Eye aria-hidden="true" />
-          )}
-          {previewing ? "Đang tạo liên kết..." : "Xem trước"}
-        </Button>
-        <Button type="submit" disabled={saving || previewing || loadingContent}>
+        <Button type="submit" disabled={saving}>
           {saving ? (
-            <LoaderCircle className="animate-spin" aria-hidden="true" />
+            <>
+              <LoaderCircle className="animate-spin" aria-hidden="true" />
+              Đang mã hóa & tải lên MinIO...
+            </>
           ) : (
-            <Save aria-hidden="true" />
+            <>
+              <Save aria-hidden="true" />
+              {chapter ? "Lưu thay đổi chương" : "Tải lên & mã hóa chương"}
+            </>
           )}
-          {saving
-            ? "Đang lưu..."
-            : values.status === "PUBLISHED"
-              ? "Lưu và công bố"
-              : "Lưu bản nháp"}
         </Button>
       </div>
     </form>

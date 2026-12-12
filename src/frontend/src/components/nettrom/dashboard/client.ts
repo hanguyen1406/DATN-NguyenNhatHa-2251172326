@@ -197,6 +197,25 @@ export async function saveDashboardChapter(
   return unwrapObject(data);
 }
 
+export async function saveDashboardImageChapter(
+  mode: DashboardMode,
+  storyId: number,
+  chapterId: number | undefined,
+  formData: FormData,
+): Promise<DashboardChapter> {
+  const storyPath =
+    mode === "author"
+      ? `/api/author/stories/${storyId}/chapters/images`
+      : `/api/admin/manga/${storyId}/chapters/images`;
+  const chapterPath = `/api/${mode}/chapters/${chapterId}/images`;
+  const { data } = await axios({
+    method: chapterId == null ? "POST" : "PUT",
+    url: chapterId == null ? storyPath : chapterPath,
+    data: formData,
+  });
+  return unwrapObject(data);
+}
+
 export async function deleteDashboardChapter(
   mode: DashboardMode,
   id: number,
@@ -259,6 +278,23 @@ export async function updateAdminUserStatus(
 
 export async function deleteAdminUser(id: number): Promise<void> {
   await axios.delete(`/api/admin/users/${id}`);
+}
+
+export async function resetAdminUserSession(id: number): Promise<{ message: string; authVersion: number }> {
+  const { data } = await axios.post<unknown>(`/api/admin/users/${id}/reset-session`);
+  return unwrapObject<{ message: string; authVersion: number }>(data);
+}
+
+export async function resetAdminUserPassword(id: number, newPassword: string): Promise<{ message: string }> {
+  const { data } = await axios.post<unknown>(`/api/admin/users/${id}/reset-password`, {
+    newPassword,
+  });
+  return unwrapObject<{ message: string }>(data);
+}
+
+export async function resetAdminAntiBotCache(): Promise<{ message: string; clearedEntries: number }> {
+  const { data } = await axios.post<unknown>("/api/admin/antibot/reset-cache");
+  return unwrapObject<{ message: string; clearedEntries: number }>(data);
 }
 
 export async function getAdminComments(

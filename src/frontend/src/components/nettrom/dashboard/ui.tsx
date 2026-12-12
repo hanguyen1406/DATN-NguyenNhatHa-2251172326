@@ -1,12 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Home,
   Inbox,
   LoaderCircle,
@@ -424,6 +426,150 @@ export function DashboardSelect({
         className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
         aria-hidden="true"
       />
+    </div>
+  );
+}
+
+interface DashboardModalProps {
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+  maxWidthClass?: string;
+}
+
+export function DashboardModal({
+  open,
+  onClose,
+  children,
+  maxWidthClass = "max-w-3xl",
+}: DashboardModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        className={twMerge(
+          "relative max-h-[92vh] w-full overflow-y-auto rounded-2xl border border-neutral-700 bg-neutral-950 p-4 shadow-2xl sm:p-5",
+          maxWidthClass,
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+interface DashboardPaginationProps {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  onPageChange: (page: number) => void;
+  className?: string;
+}
+
+export function DashboardPagination({
+  page,
+  pageSize,
+  totalItems,
+  onPageChange,
+  className = "",
+}: DashboardPaginationProps) {
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  if (totalItems === 0) return null;
+
+  const start = (safePage - 1) * pageSize + 1;
+  const end = Math.min(totalItems, safePage * pageSize);
+
+  const pageNumbers: (number | "...")[] = [];
+  if (totalPages <= 7) {
+    for (let i = 1; i <= totalPages; i++) pageNumbers.push(i);
+  } else {
+    pageNumbers.push(1);
+    if (safePage > 3) pageNumbers.push("...");
+    const from = Math.max(2, safePage - 1);
+    const to = Math.min(totalPages - 1, safePage + 1);
+    for (let i = from; i <= to; i++) pageNumbers.push(i);
+    if (safePage < totalPages - 2) pageNumbers.push("...");
+    pageNumbers.push(totalPages);
+  }
+
+  return (
+    <div
+      className={twMerge(
+        "mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800 pt-3 text-xs text-neutral-400",
+        className,
+      )}
+    >
+      <span>
+        Hiển thị <strong className="text-neutral-200">{start}–{end}</strong> /{" "}
+        <strong className="text-neutral-200">{totalItems}</strong>
+      </span>
+      {totalPages > 1 ? (
+        <nav aria-label="Phân trang" className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onPageChange(safePage - 1)}
+            disabled={safePage <= 1}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-200 transition hover:border-web-title hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label="Trang trước"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          {pageNumbers.map((item, idx) =>
+            item === "..." ? (
+              <span key={`ellipsis-${idx}`} className="px-1.5 text-neutral-500">
+                …
+              </span>
+            ) : (
+              <button
+                key={item}
+                type="button"
+                onClick={() => onPageChange(item)}
+                aria-current={item === safePage ? "page" : undefined}
+                className={twMerge(
+                  "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 font-semibold transition",
+                  item === safePage
+                    ? "border-web-title bg-web-title text-white"
+                    : "border-neutral-700 bg-neutral-900 text-neutral-300 hover:border-neutral-500 hover:text-white",
+                )}
+              >
+                {item}
+              </button>
+            ),
+          )}
+          <button
+            type="button"
+            onClick={() => onPageChange(safePage + 1)}
+            disabled={safePage >= totalPages}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-200 transition hover:border-web-title hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label="Trang sau"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </nav>
+      ) : null}
     </div>
   );
 }

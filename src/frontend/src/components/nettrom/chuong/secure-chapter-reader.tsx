@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import { axios } from "@/api/core/axios";
 import CommentSection from "@/components/nettrom/binh-luan/comment-section";
 import { Constants } from "@/constants";
 import useSecureChapterReader, {
@@ -26,7 +27,7 @@ import {
   fetchReadingProgress,
   normalizeReaderError,
 } from "@/lib/api";
-import { ReaderChapterDetail } from "@/types/reader";
+import { ReaderChapterDetail, ReaderEncryptedPage } from "@/types/reader";
 
 interface SecureChapterReaderProps {
   chapterId: string;
@@ -208,9 +209,18 @@ export default function SecureChapterReader({
             <ShieldCheck size={15} className="text-emerald-600" />
             Đã xác thực phiên đọc
           </span>
-          <span>T24C v{reader.data.session.cipherVersion}</span>
-          <span>{reader.data.session.rounds} vòng mã hóa</span>
-          <span>{reader.data.session.blockCount} khối nội dung</span>
+          {reader.data.session.contentType === "IMAGES" ? (
+            <>
+              <span>Ma trận Hoán vị 2D · Obscura VM</span>
+              <span>{reader.data.pages?.length ?? 0} trang ảnh mã hóa</span>
+            </>
+          ) : (
+            <>
+              <span>T24C v{reader.data.session.cipherVersion}</span>
+              <span>{reader.data.session.rounds} vòng mã hóa</span>
+              <span>{reader.data.session.blockCount} khối nội dung</span>
+            </>
+          )}
         </div>
       </header>
 
@@ -240,12 +250,28 @@ export default function SecureChapterReader({
 
       <article
         ref={articleRef}
-        className="reader-content mx-auto max-w-4xl rounded-xl border border-border bg-card px-5 py-8 shadow-sm sm:px-10 sm:py-12"
+        className="reader-content mx-auto max-w-4xl rounded-xl border border-border bg-card px-3 py-6 shadow-sm sm:px-6 sm:py-8"
         aria-label={`Nội dung ${title}`}
+        onContextMenu={(event) => event.preventDefault()}
       >
-        <div className="whitespace-pre-wrap break-words font-serif text-[18px] leading-[2] text-foreground sm:text-[19px]">
-          {reader.data.content}
-        </div>
+        {reader.data.session.contentType === "IMAGES" &&
+        reader.data.pages &&
+        reader.data.pages.length > 0 &&
+        reader.data.session.matrixSeed != null ? (
+          <div className="flex flex-col items-center gap-3">
+            {reader.data.pages.map((page) => (
+              <EncryptedCanvasPage
+                key={page.id}
+                page={page}
+                matrixSeed={reader.data?.session.matrixSeed ?? 0}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="whitespace-pre-wrap break-words px-2 font-serif text-[18px] leading-[2] text-foreground sm:px-4 sm:text-[19px]">
+            {reader.data.content}
+          </div>
+        )}
       </article>
 
       <nav
@@ -281,6 +307,82 @@ export default function SecureChapterReader({
           <CommentSection type="chapter" typeId={chapterId} />
         </section>
       )}
+    </div>
+  );
+}
+
+function EncryptedCanvasPage({
+  page,
+  matrixSeed,
+}: {
+  page: ReaderEncryptedPage;
+  matrixSeed: number;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl = "";
+    setStatus("loading");
+
+    void axios
+      .get<Blob>(page.scrambledImageUrl, { responseType: "blob" })
+      .then(({ data }) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(data);
+        const img = new Image();
+        img.onload = () => {
+          if (cancelled) return;
+          const canvas = canvasRef.current;
+          const vmCore = typeof window !== "undefined" ? window.__TRUYEN24H_VM_CORE__ : undefined;
+          if (!canvas || !vmCore || typeof vmCore.decryptToCanvas !== "function") {
+            setStatus("error");
+            return;
+          }
+          try {
+            vmCore.decryptToCanvas(canvas, img, page.origHeight, page.origWidth, matrixSeed);
+            setStatus("ready");
+          } catch {
+            setStatus("error");
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+            objectUrl = "";
+          }
+        };
+        img.onerror = () => {
+          if (!cancelled) setStatus("error");
+        };
+        img.src = objectUrl;
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("error");
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [page.id, page.scrambledImageUrl, page.origHeight, page.origWidth, matrixSeed]);
+
+  return (
+    <div className="relative w-full overflow-hidden rounded-lg bg-neutral-950">
+      {status === "loading" ? (
+        <div className="flex min-h-[260px] flex-col items-center justify-center gap-2 text-xs text-neutral-400">
+          <LoaderCircle className="h-6 w-6 animate-spin text-web-title" />
+          <span>Đang giải mã trang {page.pageNumber} bằng VM...</span>
+        </div>
+      ) : null}
+      {status === "error" ? (
+        <div className="flex min-h-[180px] items-center justify-center text-xs text-rose-400">
+          Không thể giải mã trang {page.pageNumber}.
+        </div>
+      ) : null}
+      <canvas
+        ref={canvasRef}
+        aria-label={`Trang ${page.pageNumber}`}
+        className={`mx-auto block h-auto max-w-full select-none ${status === "ready" ? "" : "hidden"}`}
+      />
     </div>
   );
 }
