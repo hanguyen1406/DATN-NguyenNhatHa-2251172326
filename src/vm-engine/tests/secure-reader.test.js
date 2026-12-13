@@ -204,3 +204,79 @@ test('5. decryptChapter rejects tampered ciphertext and mismatched chapterId', (
     /Phiên bản hoặc thông tin chương không tương thích/
   );
 });
+
+test('6. decryptToCanvas restores 2D matrix-encrypted non-square image pixels 100% identically inside VM', () => {
+  const origW = 320;
+  const origH = 240;
+  const seed = 987654321;
+
+  // Original ARGB/RGBA pixels
+  const origPixels = new Uint32Array(origW * origH);
+  for (let i = 0; i < origPixels.length; i++) {
+    origPixels[i] = (0xff000000 | ((i * 2654435761) >>> 8)) >>> 0;
+  }
+
+  // Encrypt identically to Java MatrixCipherService.encryptImage (Row -> Transpose -> Col)
+  const prng = createMulberry32(seed);
+  const pRow = new Int32Array(origH);
+  const pCol = new Int32Array(origH);
+  for (let i = 0; i < origH; i++) { pRow[i] = i; pCol[i] = i; }
+  for (let i = origH - 1; i > 0; i--) {
+    const j = prng.nextInt(i + 1);
+    const t = pRow[i]; pRow[i] = pRow[j]; pRow[j] = t;
+  }
+  for (let i = origH - 1; i > 0; i--) {
+    const j = prng.nextInt(i + 1);
+    const t = pCol[i]; pCol[i] = pCol[j]; pCol[j] = t;
+  }
+
+  const A1 = new Uint32Array(origH * origW);
+  for (let i = 0; i < origH; i++) {
+    const srcRow = pRow[i];
+    for (let j = 0; j < origW; j++) A1[i * origW + j] = origPixels[srcRow * origW + j];
+  }
+  const A2 = new Uint32Array(origW * origH);
+  for (let i = 0; i < origH; i++) {
+    for (let j = 0; j < origW; j++) A2[j * origH + i] = A1[i * origW + j];
+  }
+  const C = new Uint32Array(origW * origH);
+  for (let i = 0; i < origW; i++) {
+    for (let j = 0; j < origH; j++) C[i * origH + j] = A2[i * origH + pCol[j]];
+  }
+
+  const scrambledImageData = {
+    data: new Uint8ClampedArray(C.buffer.slice(0)),
+    width: origH,
+    height: origW,
+  };
+
+  let rendered = null;
+  const mockCanvas = {
+    width: 0,
+    height: 0,
+    getContext() {
+      return {
+        createImageData(w, h) {
+          return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h };
+        },
+        putImageData(imgData) {
+          rendered = imgData;
+        },
+      };
+    },
+  };
+
+  const ok = vmCore.decryptToCanvas(mockCanvas, scrambledImageData, origH, origW, seed);
+  assert.equal(ok, true);
+  assert.equal(mockCanvas.width, origW);
+  assert.equal(mockCanvas.height, origH);
+  assert.ok(rendered);
+
+  const restoredPixels = new Uint32Array(rendered.data.buffer);
+  assert.equal(restoredPixels.length, origPixels.length);
+  for (let i = 0; i < origPixels.length; i++) {
+    if (restoredPixels[i] !== origPixels[i]) {
+      assert.fail(`Pixel mismatch at index ${i}: expected ${origPixels[i]}, got ${restoredPixels[i]}`);
+    }
+  }
+});

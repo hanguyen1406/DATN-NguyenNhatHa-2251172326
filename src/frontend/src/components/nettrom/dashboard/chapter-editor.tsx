@@ -74,7 +74,7 @@ export function ChapterEditor({
     };
   }, [pages]);
 
-  const appendFiles = (fileList: FileList | File[]) => {
+  const appendFiles = async (fileList: FileList | File[]) => {
     setError("");
     const incoming = Array.from(fileList);
     const nextPages: QueuedPage[] = [];
@@ -87,10 +87,36 @@ export function ChapterEditor({
         setError(`Tệp “${file.name}” vượt quá giới hạn 10 MB mỗi trang.`);
         return;
       }
+      // The backend's standard ImageIO readers accept JPEG and PNG, but not
+      // WEBP. Convert WEBP in the browser so it follows the same PNG pipeline.
+      let uploadFile = file;
+      if (file.type === "image/webp") {
+        try {
+          const bitmap = await createImageBitmap(file);
+          const canvas = document.createElement("canvas");
+          canvas.width = bitmap.width;
+          canvas.height = bitmap.height;
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("Canvas không khả dụng");
+          context.drawImage(bitmap, 0, 0);
+          bitmap.close();
+          const png = await new Promise<Blob>((resolve, reject) => {
+            canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Không thể chuyển WEBP")), "image/png");
+          });
+          uploadFile = new File([png], file.name.replace(/\.webp$/i, ".png"), { type: "image/png" });
+        } catch {
+          setError(`Không thể đọc ảnh WEBP “${file.name}”. Hãy thử lưu ảnh dưới dạng PNG hoặc JPG.`);
+          return;
+        }
+        if (uploadFile.size > MAX_PAGE_SIZE) {
+          setError(`Ảnh “${file.name}” sau khi chuyển sang PNG vượt quá giới hạn 10 MB.`);
+          return;
+        }
+      }
       nextPages.push({
-        id: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        file,
-        previewUrl: URL.createObjectURL(file),
+        id: `${uploadFile.name}-${uploadFile.size}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        file: uploadFile,
+        previewUrl: URL.createObjectURL(uploadFile),
       });
     }
     setPages((current) => [...current, ...nextPages]);

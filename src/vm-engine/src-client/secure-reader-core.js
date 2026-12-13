@@ -271,6 +271,18 @@
     };
   }
 
+  // @no-vm
+  function __novm_blitPermutedPixels(scrambledData, outputData, origRowMap, M, N) {
+    var C = new Uint32Array(scrambledData.buffer, scrambledData.byteOffset, scrambledData.byteLength >>> 2);
+    var A = new Uint32Array(outputData.buffer, outputData.byteOffset, outputData.byteLength >>> 2);
+    for (var c = 0; c < N; c++) {
+      var srcRowOffset = c * M;
+      for (var k = 0; k < M; k++) {
+        A[origRowMap[k] * N + c] = C[srcRowOffset + k];
+      }
+    }
+  }
+
   // 5. 2D Permutation Matrix Decryptor matching Backend
   // Decrypts directly into an HTML5 Canvas element
   function decryptToCanvas(targetCanvas, scrambledImgOrData, origHeight, origWidth, seed) {
@@ -281,69 +293,32 @@
     var pRow = generatePermutation(M, prng);
     var pCol = generatePermutation(M, prng);
 
-    // Extract scrambled pixel buffer
-    var scrambledData;
-    var ctx = targetCanvas.getContext('2d');
+    // Precompute combined inverse row mapping inside VM: origRowMap[k] = pRow[pCol[k]]
+    var origRowMap = new Int32Array(M);
+    for (var k = 0; k < M; k++) {
+      origRowMap[k] = pRow[pCol[k]];
+    }
 
-    if (scrambledImgOrData instanceof ImageData) {
-      scrambledData = scrambledImgOrData.data;
-    } else {
+    // Extract scrambled pixel buffer
+    var ctx = targetCanvas.getContext('2d');
+    var scrambledData = (scrambledImgOrData && scrambledImgOrData.data) ? scrambledImgOrData.data : null;
+    if (!scrambledData) {
       // It is an HTMLImageElement
       var offscreen = document.createElement('canvas');
       offscreen.width = M; // Scrambled cols
       offscreen.height = N; // Scrambled rows
       var offCtx = offscreen.getContext('2d');
       offCtx.drawImage(scrambledImgOrData, 0, 0);
-      var imgData = offCtx.getImageData(0, 0, M, N);
-      scrambledData = imgData.data;
-    }
-
-    // Convert to 32-bit pixel array for high performance
-    var C = new Uint32Array(scrambledData.buffer);
-
-    // Step 1': Invert Column Permutation A2 = C * P_col^T
-    // In encryption: C[i][j] = A2[i][pCol[j]]
-    // Therefore: A2[i][pCol[j]] = C[i][j]
-    var A2 = new Uint32Array(N * M);
-    for (var i = 0; i < N; i++) {
-      var rowOffset = i * M;
-      for (var j = 0; j < M; j++) {
-        var origCol = pCol[j];
-        A2[rowOffset + origCol] = C[rowOffset + j];
-      }
-    }
-
-    // Step 2': Invert Transpose A1 = A2^T
-    // In encryption: A2[j][i] = A1[i][j]
-    // Therefore: A1[i][j] = A2[j][i]
-    var A1 = new Uint32Array(M * N);
-    for (var j = 0; j < N; j++) {
-      for (var i = 0; i < M; i++) {
-        A1[i * N + j] = A2[j * M + i];
-      }
-    }
-
-    // Step 3': Invert Row Permutation A = P_row^T * A1
-    // In encryption: A1[i][j] = A[pRow[i]][j]
-    // Therefore: A[pRow[i]][j] = A1[i][j]
-    var A = new Uint32Array(M * N);
-    for (var i = 0; i < M; i++) {
-      var origRow = pRow[i];
-      var destOffset = origRow * N;
-      var srcOffset = i * N;
-      for (var j = 0; j < N; j++) {
-        A[destOffset + j] = A1[srcOffset + j];
-      }
+      scrambledData = offCtx.getImageData(0, 0, M, N).data;
     }
 
     // Resize target canvas to original dimensions
     targetCanvas.width = N;
     targetCanvas.height = M;
 
-    // Render original image into target canvas
+    // Render original image into target canvas in a single inverse permutation pass
     var outputImgData = ctx.createImageData(N, M);
-    var outputBuf = new Uint32Array(outputImgData.data.buffer);
-    outputBuf.set(A);
+    __novm_blitPermutedPixels(scrambledData, outputImgData.data, origRowMap, M, N);
     ctx.putImageData(outputImgData, 0, 0);
 
     return true;

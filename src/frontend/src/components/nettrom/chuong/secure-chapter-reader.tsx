@@ -343,7 +343,8 @@ function EncryptedCanvasPage({
           try {
             vmCore.decryptToCanvas(canvas, img, page.origHeight, page.origWidth, matrixSeed);
             setStatus("ready");
-          } catch {
+          } catch (decryptErr) {
+            console.error("[SecureReader] decryptToCanvas failed for page", page.pageNumber, decryptErr);
             setStatus("error");
           } finally {
             URL.revokeObjectURL(objectUrl);
