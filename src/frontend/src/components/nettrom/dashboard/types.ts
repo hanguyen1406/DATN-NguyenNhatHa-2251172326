@@ -52,6 +52,21 @@ export interface DashboardChapter {
   publishedAt?: string;
 }
 
+export interface ChapterPageItem {
+  id: number;
+  pageNumber: number;
+  scrambledImageUrl: string;
+  origWidth: number;
+  origHeight: number;
+  fileSize: number;
+}
+
+export interface ChapterPagesResponse {
+  chapterId: number;
+  matrixSeed: number;
+  pages: ChapterPageItem[];
+}
+
 export interface DashboardStory {
   id: number;
   title: string;

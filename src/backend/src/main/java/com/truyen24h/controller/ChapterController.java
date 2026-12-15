@@ -150,16 +150,31 @@ public class ChapterController {
         response.put("expiresAt", expiresAt);
 
         if (hasImages) {
-            List<ChapterPageDto> pageDtos = chapter.getPages().stream().map(page -> ChapterPageDto.builder()
-                    .id(page.getId())
-                    .pageNumber(page.getPageNumber())
-                    .scrambledImageUrl("/api/images/page/" + page.getId())
-                    .origWidth(page.getOrigWidth())
-                    .origHeight(page.getOrigHeight())
-                    .scrambledWidth(page.getScrambledWidth())
-                    .scrambledHeight(page.getScrambledHeight())
-                    .build()).toList();
+            boolean usePresigned = storageService.hasRemoteStorage();
+            List<ChapterPageDto> pageDtos;
+            try {
+                pageDtos = new java.util.ArrayList<>(chapter.getPages().size());
+                for (var page : chapter.getPages()) {
+                    String imageUrl = usePresigned
+                            ? storageService.createPresignedUrl(page.getScrambledStoragePath())
+                            : "/api/images/page/" + page.getId();
+                    pageDtos.add(ChapterPageDto.builder()
+                            .id(page.getId())
+                            .pageNumber(page.getPageNumber())
+                            .scrambledImageUrl(imageUrl)
+                            .origWidth(page.getOrigWidth())
+                            .origHeight(page.getOrigHeight())
+                            .scrambledWidth(page.getScrambledWidth())
+                            .scrambledHeight(page.getScrambledHeight())
+                            .build());
+                }
+            } catch (IOException e) {
+                log.error("Failed to create MinIO presigned URLs for chapter {}", id, e);
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .body(Map.of("message", "Không thể tạo liên kết MinIO ngắn hạn cho chương"));
+            }
             response.put("contentType", "IMAGES");
+            response.put("storageMode", usePresigned ? "MINIO_PRESIGNED" : "BACKEND_PROXY");
             response.put("matrixSeed", chapter.getMatrixSeed());
             response.put("totalPages", pageDtos.size());
             response.put("pages", pageDtos);
@@ -253,15 +268,28 @@ public class ChapterController {
         Chapter chapter = chapterRepository.findById(id).orElseThrow(() -> new ChapterNotFoundException(id));
         User user = (User) authentication.getPrincipal();
         if (!canAccess(chapter, user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        List<ChapterPageDto> pages = chapter.getPages().stream().map(page -> ChapterPageDto.builder()
-                .id(page.getId())
-                .pageNumber(page.getPageNumber())
-                .scrambledImageUrl("/api/images/page/" + page.getId())
-                .origWidth(page.getOrigWidth())
-                .origHeight(page.getOrigHeight())
-                .scrambledWidth(page.getScrambledWidth())
-                .scrambledHeight(page.getScrambledHeight())
-                .build()).toList();
+        boolean usePresigned = storageService.hasRemoteStorage();
+        List<ChapterPageDto> pages = new java.util.ArrayList<>(chapter.getPages().size());
+        try {
+            for (var page : chapter.getPages()) {
+                String imageUrl = usePresigned
+                        ? storageService.createPresignedUrl(page.getScrambledStoragePath())
+                        : "/api/images/page/" + page.getId();
+                pages.add(ChapterPageDto.builder()
+                        .id(page.getId())
+                        .pageNumber(page.getPageNumber())
+                        .scrambledImageUrl(imageUrl)
+                        .origWidth(page.getOrigWidth())
+                        .origHeight(page.getOrigHeight())
+                        .scrambledWidth(page.getScrambledWidth())
+                        .scrambledHeight(page.getScrambledHeight())
+                        .build());
+            }
+        } catch (IOException e) {
+            log.error("Failed to create MinIO presigned URLs for chapter {}", id, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", "Không thể tạo liên kết MinIO ngắn hạn cho chương"));
+        }
         return ResponseEntity.ok(pages);
     }
 

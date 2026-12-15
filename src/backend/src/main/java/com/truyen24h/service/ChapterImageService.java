@@ -59,32 +59,49 @@ public class ChapterImageService {
     }
 
     public List<ChapterPage> storeEncryptedPages(Chapter chapter, List<MultipartFile> files) throws IOException {
-        List<ChapterPage> existingPages = chapterPageRepository.findByChapterIdOrderByPageNumberAsc(chapter.getId());
-        List<String> oldPaths = existingPages.stream()
-                .map(ChapterPage::getScrambledStoragePath)
-                .filter(p -> p != null && !p.isBlank())
-                .toList();
+        return storeEncryptedPages(chapter, files, true);
+    }
 
-        if (!existingPages.isEmpty()) {
-            chapterPageRepository.deleteAllByChapterId(chapter.getId());
-            chapterPageRepository.flush();
+    public List<ChapterPage> storeEncryptedPages(Chapter chapter, List<MultipartFile> files, boolean replaceExisting) throws IOException {
+        List<ChapterPage> existingPages = chapterPageRepository.findByChapterIdOrderByPageNumberAsc(chapter.getId());
+        List<String> oldPaths = List.of();
+        int startingPageNumber = 1;
+        long matrixSeed;
+
+        if (replaceExisting) {
+            oldPaths = existingPages.stream()
+                    .map(ChapterPage::getScrambledStoragePath)
+                    .filter(p -> p != null && !p.isBlank())
+                    .toList();
+            if (!existingPages.isEmpty()) {
+                chapterPageRepository.deleteAllByChapterId(chapter.getId());
+                chapterPageRepository.flush();
+                if (org.hibernate.Hibernate.isInitialized(chapter.getPages()) && chapter.getPages() != null) {
+                    chapter.getPages().clear();
+                }
+            }
+            matrixSeed = Integer.toUnsignedLong(secureRandom.nextInt(Integer.MAX_VALUE - 1) + 1);
+        } else {
+            startingPageNumber = existingPages.size() + 1;
+            matrixSeed = (chapter.getMatrixSeed() != null && chapter.getMatrixSeed() > 0)
+                    ? chapter.getMatrixSeed()
+                    : Integer.toUnsignedLong(secureRandom.nextInt(Integer.MAX_VALUE - 1) + 1);
         }
 
-        long matrixSeed = Integer.toUnsignedLong(secureRandom.nextInt(Integer.MAX_VALUE - 1) + 1);
         List<ChapterPage> savedPages = new ArrayList<>(files.size());
-        long totalOriginalSize = 0L;
-        long totalCipherSize = 0L;
+        long addedOriginalSize = 0L;
+        long addedCipherSize = 0L;
 
         for (int idx = 0; idx < files.size(); idx++) {
             MultipartFile file = files.get(idx);
             byte[] rawBytes = file.getBytes();
             BufferedImage original = ImageIO.read(new ByteArrayInputStream(rawBytes));
             if (original == null || original.getWidth() <= 0 || original.getHeight() <= 0) {
-                throw new IllegalArgumentException("Không thể đọc dữ liệu ảnh tại trang " + (idx + 1));
+                throw new IllegalArgumentException("Không thể đọc dữ liệu ảnh tại trang " + (idx + 1) + " (hãy dùng JPG hoặc PNG)");
             }
 
             MatrixCipherService.ScrambledResult scrambled = matrixCipherService.encryptImage(original, matrixSeed);
-            int pageNumber = idx + 1;
+            int pageNumber = startingPageNumber + idx;
             String objectName = "chapters/" + chapter.getId() + "/page-" + pageNumber + "-" + UUID.randomUUID() + ".png";
 
             try {
@@ -108,24 +125,89 @@ public class ChapterImageService {
                     .build();
             savedPages.add(chapterPageRepository.save(page));
 
-            totalOriginalSize += rawBytes.length;
-            totalCipherSize += scrambled.imageBytes.length;
+            addedOriginalSize += rawBytes.length;
+            addedCipherSize += scrambled.imageBytes.length;
         }
 
         for (String oldPath : oldPaths) {
             storageService.deleteFileAfterCommit(oldPath);
         }
 
+        int totalPages = replaceExisting ? savedPages.size() : (existingPages.size() + savedPages.size());
+        long totalOrig = replaceExisting ? addedOriginalSize : ((chapter.getOriginalSize() == null ? 0L : chapter.getOriginalSize()) + addedOriginalSize);
+        long totalCipher = replaceExisting ? addedCipherSize : ((chapter.getCiphertextSize() == null ? 0L : chapter.getCiphertextSize()) + addedCipherSize);
+
         chapter.setMatrixSeed(matrixSeed);
-        chapter.setTotalPages(savedPages.size());
-        chapter.setOriginalSize(totalOriginalSize);
-        chapter.setCiphertextSize(totalCipherSize);
-        chapter.setContentLength(totalCipherSize);
+        chapter.setTotalPages(totalPages);
+        chapter.setOriginalSize(totalOrig);
+        chapter.setCiphertextSize(totalCipher);
+        chapter.setContentLength(totalCipher);
         chapter.setCipherVersion(ContentProtectionService.VERSION);
         chapter.setCryptoAlgorithm("2D-PERMUTATION-MATRIX-VM");
         chapter.setCryptoVersion(1);
         chapter.setEncryptionGeneration((chapter.getEncryptionGeneration() == null ? 0 : chapter.getEncryptionGeneration()) + 1);
         return savedPages;
+    }
+
+    public boolean deleteSinglePage(Chapter chapter, Long pageId) {
+        List<ChapterPage> pages = chapterPageRepository.findByChapterIdOrderByPageNumberAsc(chapter.getId());
+        ChapterPage target = pages.stream().filter(p -> p.getId().equals(pageId)).findFirst().orElse(null);
+        if (target == null) return false;
+
+        if (target.getScrambledStoragePath() != null && !target.getScrambledStoragePath().isBlank()) {
+            storageService.deleteFileAfterCommit(target.getScrambledStoragePath());
+        }
+        chapterPageRepository.delete(target);
+        chapterPageRepository.flush();
+        if (org.hibernate.Hibernate.isInitialized(chapter.getPages()) && chapter.getPages() != null) {
+            chapter.getPages().removeIf(p -> p.getId() != null && p.getId().equals(pageId));
+        }
+
+        List<ChapterPage> remaining = chapterPageRepository.findByChapterIdOrderByPageNumberAsc(chapter.getId());
+        long totalCipher = 0L;
+        for (int i = 0; i < remaining.size(); i++) {
+            ChapterPage p = remaining.get(i);
+            p.setPageNumber(i + 1);
+            totalCipher += (p.getFileSize() == null ? 0L : p.getFileSize());
+            chapterPageRepository.save(p);
+        }
+        chapter.setTotalPages(remaining.size());
+        chapter.setCiphertextSize(totalCipher);
+        chapter.setContentLength(totalCipher);
+        return true;
+    }
+
+    public List<ChapterPage> reorderPages(Chapter chapter, List<Long> orderedPageIds) {
+        List<ChapterPage> pages = chapterPageRepository.findByChapterIdOrderByPageNumberAsc(chapter.getId());
+        if (orderedPageIds == null || orderedPageIds.size() != pages.size()) {
+            throw new IllegalArgumentException("Danh sách thứ tự trang không khớp số trang hiện có");
+        }
+        java.util.Map<Long, ChapterPage> byId = new java.util.HashMap<>();
+        for (ChapterPage p : pages) byId.put(p.getId(), p);
+        for (Long id : orderedPageIds) {
+            if (!byId.containsKey(id)) {
+                throw new IllegalArgumentException("Mã trang không thuộc chương này");
+            }
+        }
+        // Shift temporarily to avoid unique constraint collision on (chapter_id, page_number)
+        int offset = pages.size() + 1000;
+        for (int i = 0; i < pages.size(); i++) {
+            pages.get(i).setPageNumber(offset + i);
+            chapterPageRepository.save(pages.get(i));
+        }
+        chapterPageRepository.flush();
+
+        List<ChapterPage> result = new ArrayList<>(orderedPageIds.size());
+        for (int i = 0; i < orderedPageIds.size(); i++) {
+            ChapterPage p = byId.get(orderedPageIds.get(i));
+            p.setPageNumber(i + 1);
+            result.add(chapterPageRepository.save(p));
+        }
+        return result;
+    }
+
+    public List<ChapterPage> listPages(Long chapterId) {
+        return chapterPageRepository.findByChapterIdOrderByPageNumberAsc(chapterId);
     }
 
     public void deleteChapterPages(Chapter chapter) {

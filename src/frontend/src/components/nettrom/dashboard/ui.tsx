@@ -480,6 +480,84 @@ export function DashboardModal({
   );
 }
 
+interface DashboardConfirmModalProps {
+  open: boolean;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  variant?: "danger" | "warning";
+  busy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export function DashboardConfirmModal({
+  open,
+  title,
+  description,
+  confirmLabel = "Xác nhận xóa",
+  cancelLabel = "Hủy",
+  variant = "danger",
+  busy = false,
+  onConfirm,
+  onCancel,
+}: DashboardConfirmModalProps) {
+  const isDanger = variant === "danger";
+  return (
+    <DashboardModal
+      open={open}
+      onClose={() => {
+        if (!busy) onCancel();
+      }}
+      maxWidthClass="max-w-md"
+    >
+      <div className="space-y-4">
+        <div className="flex items-start gap-3">
+          <span
+            className={twMerge(
+              "mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border",
+              isDanger
+                ? "border-rose-500/30 bg-rose-950/50 text-rose-400"
+                : "border-amber-500/30 bg-amber-950/50 text-amber-400",
+            )}
+          >
+            <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-extrabold text-white">{title}</h3>
+            <p className="mt-1.5 text-sm leading-6 text-neutral-300">{description}</p>
+          </div>
+        </div>
+        <div className="flex items-center justify-end gap-2 border-t border-neutral-800 pt-3">
+          <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
+            {cancelLabel}
+          </Button>
+          <Button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className={
+              isDanger
+                ? "bg-rose-600 text-white hover:bg-rose-500"
+                : "bg-amber-600 text-white hover:bg-amber-500"
+            }
+          >
+            {busy ? (
+              <>
+                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Đang xử lý...
+              </>
+            ) : (
+              confirmLabel
+            )}
+          </Button>
+        </div>
+      </div>
+    </DashboardModal>
+  );
+}
+
 interface DashboardPaginationProps {
   page: number;
   pageSize: number;

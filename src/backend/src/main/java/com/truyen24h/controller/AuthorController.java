@@ -312,7 +312,7 @@ public class AuthorController {
         return ResponseEntity.status(HttpStatus.CREATED).body(toChapterDto(chapter));
     }
 
-    @PutMapping("/chapters/{id}/images")
+    @RequestMapping(value = "/chapters/{id}/images", method = {RequestMethod.PUT, RequestMethod.POST})
     @Transactional
     public ResponseEntity<?> updateImageChapter(
             @PathVariable Long id,
@@ -320,6 +320,7 @@ public class AuthorController {
             @RequestParam(value = "title", required = false) String title,
             @RequestParam(value = "slug", required = false) String slug,
             @RequestParam(value = "status", required = false) String statusRaw,
+            @RequestParam(value = "replaceMode", required = false, defaultValue = "append") String replaceMode,
             @RequestParam(value = "files", required = false) List<MultipartFile> files,
             Authentication authentication) throws Exception {
         User user = (User) authentication.getPrincipal();
@@ -355,7 +356,8 @@ public class AuthorController {
         boolean statusChanged = !status.equals(chapter.getStatus());
         chapter.setStatus(status);
         if (hasNewFiles) {
-            chapterImageService.storeEncryptedPages(chapter, files);
+            boolean replaceExisting = "replace".equalsIgnoreCase(replaceMode);
+            chapterImageService.storeEncryptedPages(chapter, files, replaceExisting);
         }
         if ("PUBLISHED".equals(status) && (statusChanged || hasNewFiles)) {
             chapter.setPublishedAt(LocalDateTime.now());
@@ -364,6 +366,69 @@ public class AuthorController {
         chapter.getManga().setUpdatedAt(LocalDateTime.now());
         mangaRepository.save(chapter.getManga());
         return ResponseEntity.ok(toChapterDto(chapter));
+    }
+
+    @GetMapping("/chapters/{id}/pages")
+    public ResponseEntity<?> getChapterPagesForAuthor(@PathVariable Long id, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        Chapter chapter = getPreviewableChapter(id, user).orElse(null);
+        if (chapter == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        boolean usePresigned = storageService.hasRemoteStorage();
+        List<Map<String, Object>> pageItems = new ArrayList<>();
+        for (var page : chapterImageService.listPages(id)) {
+            String url = "/api/images/page/" + page.getId();
+            if (usePresigned) {
+                try {
+                    url = storageService.createPresignedUrl(page.getScrambledStoragePath());
+                } catch (IOException ignored) {
+                    // keep proxy fallback
+                }
+            }
+            pageItems.add(Map.of(
+                    "id", page.getId(),
+                    "pageNumber", page.getPageNumber(),
+                    "scrambledImageUrl", url,
+                    "origWidth", page.getOrigWidth(),
+                    "origHeight", page.getOrigHeight(),
+                    "fileSize", page.getFileSize() == null ? 0L : page.getFileSize()
+            ));
+        }
+        return ResponseEntity.ok(Map.of(
+                "chapterId", chapter.getId(),
+                "matrixSeed", chapter.getMatrixSeed() == null ? 0L : chapter.getMatrixSeed(),
+                "pages", pageItems
+        ));
+    }
+
+    @DeleteMapping("/chapters/{id}/pages/{pageId}")
+    @Transactional
+    public ResponseEntity<?> deleteChapterPageForAuthor(@PathVariable Long id, @PathVariable Long pageId, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        Chapter chapter = getPreviewableChapter(id, user).orElse(null);
+        if (chapter == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        boolean removed = chapterImageService.deleteSinglePage(chapter, pageId);
+        if (!removed) return ResponseEntity.notFound().build();
+        chapterRepository.save(chapter);
+        chapter.getManga().setUpdatedAt(LocalDateTime.now());
+        mangaRepository.save(chapter.getManga());
+        return ResponseEntity.ok(Map.of("success", true, "totalPages", chapter.getTotalPages()));
+    }
+
+    @PutMapping("/chapters/{id}/pages/reorder")
+    @Transactional
+    public ResponseEntity<?> reorderChapterPagesForAuthor(@PathVariable Long id, @RequestBody Map<String, Object> body, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        Chapter chapter = getPreviewableChapter(id, user).orElse(null);
+        if (chapter == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        Object rawIds = body.get("pageIds");
+        if (!(rawIds instanceof List<?> list)) return badRequest("Thiếu danh sách pageIds");
+        List<Long> pageIds = new ArrayList<>();
+        for (Object item : list) {
+            if (item instanceof Number n) pageIds.add(n.longValue());
+            else pageIds.add(Long.parseLong(String.valueOf(item)));
+        }
+        chapterImageService.reorderPages(chapter, pageIds);
+        return ResponseEntity.ok(Map.of("success", true));
     }
 
     @DeleteMapping("/chapters/{id}")

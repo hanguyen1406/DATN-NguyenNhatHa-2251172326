@@ -9,6 +9,7 @@ import type {
   BackendRole,
   CategoryDeletionResult,
   CategoryPayload,
+  ChapterPagesResponse,
   ChapterPayload,
   ChapterPreview,
   CommentStatus,
@@ -209,11 +210,42 @@ export async function saveDashboardImageChapter(
       : `/api/admin/manga/${storyId}/chapters/images`;
   const chapterPath = `/api/${mode}/chapters/${chapterId}/images`;
   const { data } = await axios({
-    method: chapterId == null ? "POST" : "PUT",
+    method: "POST",
     url: chapterId == null ? storyPath : chapterPath,
     data: formData,
   });
   return unwrapObject(data);
+}
+
+export async function getDashboardChapterPages(
+  mode: DashboardMode,
+  chapterId: number,
+): Promise<ChapterPagesResponse> {
+  const { data } = await axios.get<unknown>(`/api/${mode}/chapters/${chapterId}/pages`);
+  return unwrapObject<ChapterPagesResponse>(data);
+}
+
+export async function deleteDashboardChapterPage(
+  mode: DashboardMode,
+  chapterId: number,
+  pageId: number,
+): Promise<{ success: boolean; totalPages: number }> {
+  const { data } = await axios.delete<unknown>(
+    `/api/${mode}/chapters/${chapterId}/pages/${pageId}`,
+  );
+  return unwrapObject<{ success: boolean; totalPages: number }>(data);
+}
+
+export async function reorderDashboardChapterPages(
+  mode: DashboardMode,
+  chapterId: number,
+  pageIds: number[],
+): Promise<{ success: boolean; totalPages: number }> {
+  const { data } = await axios.put<unknown>(
+    `/api/${mode}/chapters/${chapterId}/pages/reorder`,
+    { pageIds },
+  );
+  return unwrapObject<{ success: boolean; totalPages: number }>(data);
 }
 
 export async function deleteDashboardChapter(

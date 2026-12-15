@@ -211,7 +211,7 @@ export default function SecureChapterReader({
           </span>
           {reader.data.session.contentType === "IMAGES" ? (
             <>
-              <span>Ma trận Hoán vị 2D · Obscura VM</span>
+              <span>MinIO Presigned URL · Ma trận Hoán vị 2D · Obscura VM</span>
               <span>{reader.data.pages?.length ?? 0} trang ảnh mã hóa</span>
             </>
           ) : (
@@ -326,11 +326,20 @@ function EncryptedCanvasPage({
     let objectUrl = "";
     setStatus("loading");
 
-    void axios
-      .get<Blob>(page.scrambledImageUrl, { responseType: "blob" })
-      .then(({ data }) => {
+    const isDirectPresignedUrl = /^https?:\/\//i.test(page.scrambledImageUrl);
+    const loadBlob: Promise<Blob> = isDirectPresignedUrl
+      ? fetch(page.scrambledImageUrl, { mode: "cors", credentials: "omit" }).then((res) => {
+          if (!res.ok) throw new Error(`MinIO HTTP ${res.status}`);
+          return res.blob();
+        })
+      : axios
+          .get<Blob>(page.scrambledImageUrl, { responseType: "blob" })
+          .then(({ data }) => data);
+
+    void loadBlob
+      .then((blob) => {
         if (cancelled) return;
-        objectUrl = URL.createObjectURL(data);
+        objectUrl = URL.createObjectURL(blob);
         const img = new Image();
         img.onload = () => {
           if (cancelled) return;
