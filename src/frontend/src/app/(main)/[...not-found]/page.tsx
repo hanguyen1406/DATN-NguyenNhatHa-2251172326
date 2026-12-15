@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import Iconify from "@/components/iconify";
+import { Truyen24hLogo } from "@/components/brand/truyen24h-logo";
 import { Constants } from "@/constants";
 
 export default function NotFound() {
@@ -11,13 +12,8 @@ export default function NotFound() {
           <div className="grid grid-cols-1">
             <div className="flex min-h-screen flex-col justify-center px-4 py-10 md:px-10">
               <div className="text-center">
-                <Link href="/">
-                  <img
-                    src={"/images/logo.png"}
-                    className="mx-auto"
-                    alt="ruyendex logo"
-                    height={64}
-                  />
+                <Link href="/" className="inline-flex justify-center">
+                  <Truyen24hLogo size="lg" />
                 </Link>
               </div>
               <div className="title-heading my-auto text-center">

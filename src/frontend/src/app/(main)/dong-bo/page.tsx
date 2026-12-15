@@ -9,7 +9,7 @@ export default function SyncPage() {
             <div className="lg:w-2/5">
               <SyncView />
               <div className="border-t border-gray-100 p-6 text-center dark:border-gray-700">
-                <p className="mb-0 text-slate-400">© TruyenDex</p>
+                <p className="mb-0 text-slate-400">© 2026 Truyen24h</p>
               </div>
             </div>
           </div>

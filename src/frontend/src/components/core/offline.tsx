@@ -86,7 +86,7 @@ export default function OfflineView() {
               </div>
             </div>
             <div className="text-center">
-              <p className="mb-0 text-slate-400">© TruyenDex</p>
+              <p className="mb-0 text-slate-400">© 2026 Truyen24h</p>
             </div>
           </div>
         </div>

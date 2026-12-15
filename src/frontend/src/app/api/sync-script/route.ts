@@ -12,7 +12,7 @@ export async function GET(req: Request) {
 
   if (!source)
     return new NextResponse(
-      `alert("TruyenDex hiện chỉ hỗ trợ đồng bộ từ các nguồn MangaDex, CManga, CuuTruyen!")`,
+      `alert("Truyen24h hiện chỉ hỗ trợ đồng bộ từ các nguồn được hỗ trợ!")`,
       {
         headers: noCorsHeaders,
       },

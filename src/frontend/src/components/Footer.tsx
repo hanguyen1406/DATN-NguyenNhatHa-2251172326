@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ShieldAlert, Cpu, Lock, GraduationCap, Github } from 'lucide-react';
+import { Cpu, Lock, GraduationCap } from 'lucide-react';
 
 export default function Footer() {
   return (

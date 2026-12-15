@@ -6,9 +6,7 @@ import {
   FaBook,
   FaBug,
   FaCaretDown,
-  FaCat,
   FaCog,
-  FaGithub,
   FaHistory,
   FaHome,
   FaLock,
@@ -38,6 +36,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Constants } from "@/constants";
 import { useSettingsContext } from "@/contexts/settings";
 
+import { Truyen24hLogo } from "@/components/brand/truyen24h-logo";
 import MainNav from "./main-nav";
 import SearchInput from "../common/search-input";
 
@@ -69,14 +68,10 @@ export default function Header() {
         <div className="flex items-center gap-6 md:gap-10">
           <Link
             className="flex items-center space-x-2"
-            title="Truyện tranh online"
-            href={Constants.Routes.nettrom.index}
+            title="Truyen24h — Truyện tranh trực tuyến bảo mật"
+            href="/"
           >
-            <img
-              alt="Logo NetTrom"
-              src={"/images/logo.png"}
-              className="w-[120px] md:w-[150px]"
-            />
+            <Truyen24hLogo size="md" />
           </Link>
         </div>
 
@@ -94,16 +89,6 @@ export default function Header() {
             <FaSearch className="h-5 w-5" />
           </button>
 
-          <a
-            title="MangaDex"
-            className="flex h-9 w-9 items-center justify-center rounded-md text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-white"
-            href="https://mangadex.org/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <FaCat className="h-5 w-5 text-[#FF6740]" />
-          </a>
-
           <AuthDropdown desktop />
 
           <Sheet open={openMenu} onOpenChange={setOpenMenu}>
@@ -120,19 +105,15 @@ export default function Header() {
               side="left"
               className="flex w-[300px] flex-col border-neutral-800 bg-neutral-900 p-0 text-neutral-200 sm:w-[400px]"
             >
-              <SheetTitle className="sr-only">Menu Của NetTrom</SheetTitle>
+              <SheetTitle className="sr-only">Menu Truyen24h</SheetTitle>
               <div className="border-b border-neutral-800 p-4">
                 <Link
                   className="flex items-center space-x-2"
-                  title="Truyện tranh online"
-                  href={Constants.Routes.nettrom.index}
+                  title="Truyen24h"
+                  href="/"
                   onClick={() => setOpenMenu(false)}
                 >
-                  <img
-                    alt="Logo NetTrom"
-                    src={"/images/logo.png"}
-                    className="w-[120px]"
-                  />
+                  <Truyen24hLogo size="md" />
                 </Link>
               </div>
               <div className="px-4 py-2">
@@ -263,26 +244,6 @@ function AuthDropdown({ desktop }: { desktop?: boolean }) {
             >
               <FaHistory />
               Lịch sử
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link
-              className={menuItemClassName}
-              href={Constants.Routes.report}
-              target="_blank"
-            >
-              <FaBug />
-              Báo lỗi
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link
-              className={menuItemClassName}
-              href={Constants.Routes.github}
-              target="_blank"
-            >
-              <FaGithub />
-              GitHub
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>

@@ -7,19 +7,17 @@ import NextTopLoader from "nextjs-toploader";
 import { Constants } from "@/constants";
 
 export const metadata: Metadata = {
-  title: `${Constants.APP_NAME} - Truyện tranh chất lượng cao không quảng cáo`,
-  description: `Đọc truyện miễn phí, chất lượng cao và tham gia ủng hộ nhóm dịch trên ${Constants.APP_NAME}`,
+  title: `${Constants.APP_NAME} - Website đọc truyện tranh trực tuyến bảo mật`,
+  description: `Đọc truyện tranh trực tuyến chất lượng cao, bảo mật nội dung bằng Ma trận hoán vị 2D và Obscura VM trên ${Constants.APP_NAME}`,
   applicationName: Constants.APP_NAME,
-  authors: [{ name: "TruyenDex", url: "https://github.com/zennomi/truyendex" }],
+  authors: [{ name: "Truyen24h" }],
   keywords: [
+    "truyen24h",
     "truyện tranh",
     "manga",
     "manhwa",
     "manhua",
-    "nettruyen",
-    "nettrom",
-    "blogtruyen",
-    "truyendex",
+    "bảo mật nội dung",
   ],
   metadataBase: new URL(Constants.APP_URL),
   other: {

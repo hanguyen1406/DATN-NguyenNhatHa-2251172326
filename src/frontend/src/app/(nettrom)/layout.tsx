@@ -10,24 +10,22 @@ import { Metadata } from "next";
 import { Suspense } from "react";
 import { Alert } from "@/components/nettrom/Alert";
 import NextTopLoader from "nextjs-toploader";
+import { Truyen24hLogo } from "@/components/brand/truyen24h-logo";
 import SettingsDialog from "@/components/nettrom/settings-dialog";
 import VerifyMailAlert from "@/components/nettrom/verify-mail-alert";
 
 export const metadata: Metadata = {
-  title: `${Constants.APP_NAME} - Truyện tranh chất lượng cao không quảng cáo`,
-  description: `Đọc truyện miễn phí, chất lượng cao và tham gia ủng hộ nhóm dịch trên ${Constants.APP_NAME}`,
+  title: `${Constants.APP_NAME} - Truyện tranh trực tuyến bảo mật`,
+  description: `Đọc truyện tranh trực tuyến chất lượng cao, bảo mật nội dung trên ${Constants.APP_NAME}`,
   applicationName: Constants.APP_NAME,
-  authors: [{ name: "TruyenDex", url: "https://github.com/zennomi/truyendex" }],
+  authors: [{ name: "Truyen24h" }],
   keywords: [
+    "truyen24h",
     "truyện tranh",
-    "truyendex",
     "manga",
     "manhwa",
     "manhua",
-    "nettruyen",
-    "nettrom",
-    "blogtruyen",
-    "cuutruyen",
+    "bảo mật nội dung",
   ],
   metadataBase: new URL(Constants.APP_URL),
   other: {
@@ -95,13 +93,8 @@ export default function NettromLayout({
               className="col-sm-4 copyright"
               itemType="http://schema.org/Organization"
             >
-              <Link itemProp="url" href="/">
-                <img
-                  itemProp="logo"
-                  src={"/images/logo.png"}
-                  alt={`${Constants.APP_NAME} - Truyện tranh Online`}
-                  className="max-w-[200px]"
-                />
+              <Link itemProp="url" href="/" className="inline-flex">
+                <Truyen24hLogo size="lg" />
               </Link>
               <div className="mrt10 row">
                 <div className="col-xs-6">
@@ -113,14 +106,12 @@ export default function NettromLayout({
                   </Link>
                 </div>
                 <div className="col-xs-6">
-                  <a
-                    href="https://mangadex.org/about"
-                    rel="nofollow noopener"
-                    target="_blank"
+                  <Link
+                    href={Constants.Routes.security}
                     className="text-web-title transition hover:!bg-transparent hover:bg-web-titleLighter hover:underline"
                   >
-                    MangaDex
-                  </a>
+                    Bảo mật VM
+                  </Link>
                 </div>
               </div>
               <p></p>

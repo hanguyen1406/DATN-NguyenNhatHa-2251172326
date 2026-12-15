@@ -162,14 +162,11 @@ export default function MainNav() {
           </Link>
         </NavigationMenuItem>
         <NavigationMenuItem>
-          <a
-            href={Constants.Routes.hako}
-            target="_blank"
-            rel="noreferrer"
-            className={navLinkClass}
-          >
-            Light Novel
-          </a>
+          <Link href={Constants.Routes.security} legacyBehavior passHref>
+            <NavigationMenuLink className={navLinkClass}>
+              Bảo mật VM
+            </NavigationMenuLink>
+          </Link>
         </NavigationMenuItem>
       </NavigationMenuList>
     </NavigationMenu>

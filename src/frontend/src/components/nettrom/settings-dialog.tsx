@@ -86,7 +86,7 @@ export default function SettingsDialog() {
           <div>
             <div className="font-bold">Lọc nội dung:</div>
             <div className="mb-2 text-sm text-muted-foreground">
-              Nội dung này được lọc dựa trên đánh giá của MangaDex. TruyenDex
+              Nội dung này được lọc theo mức độ nhạy cảm. Truyen24h
               không chịu trách nhiệm với nội dung của các truyện được lọc.
             </div>
             <MultiSelectDropdown
