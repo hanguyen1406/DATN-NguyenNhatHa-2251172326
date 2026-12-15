@@ -190,15 +190,6 @@ function AuthDropdown({ desktop }: { desktop?: boolean }) {
                       Quản trị
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link
-                      className={menuItemClassName}
-                      href={Constants.Routes.security}
-                    >
-                      <FaLock />
-                      Bảo mật & VM
-                    </Link>
-                  </DropdownMenuItem>
                 </>
               )}
               {isAuthor && (

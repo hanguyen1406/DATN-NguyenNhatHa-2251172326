@@ -12,12 +12,7 @@ const ALERTS = [
     classNames={{
       alert: "[&>svg]:text-emerald-400 text-emerald-300 bg-emerald-950/40 border-emerald-500/30",
     }}
-    title="Truyen24h bảo vệ nội dung bằng Mã hóa Ma trận Hoán vị 2D, MinIO Presigned URL ngắn hạn và giải mã trên Canvas qua Obscura VM."
-    action={
-      <Link className="no-underline hover:no-underline" href={Constants.Routes.security}>
-        <Button className="bg-emerald-600 hover:bg-emerald-500">Xem bảo mật VM</Button>
-      </Link>
-    }
+    title="Truyen24h bảo vệ nội dung truyện tranh trực tuyến tốc độ cao, không quảng cáo."
     icon={<FaShieldAlt className="inline text-[18px]" />}
   />,
   <Alert

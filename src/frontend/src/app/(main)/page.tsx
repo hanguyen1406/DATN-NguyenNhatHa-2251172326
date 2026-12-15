@@ -124,14 +124,6 @@ export default async function Home() {
                   <Search className="h-4 w-4 text-amber-400" aria-hidden="true" />
                   Tìm truyện nâng cao
                 </Link>
-
-                <Link
-                  href={Constants.Routes.security}
-                  className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-950/40 px-5 py-3.5 text-sm font-bold text-emerald-300 transition hover:bg-emerald-900/50"
-                >
-                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                  Giám sát Anti-Bot &amp; VM
-                </Link>
               </div>
 
               <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">

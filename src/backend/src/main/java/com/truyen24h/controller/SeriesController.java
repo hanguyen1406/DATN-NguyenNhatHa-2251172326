@@ -30,8 +30,16 @@ public class SeriesController {
     private final BookmarkRepository bookmarkRepository;
 
     @GetMapping("/homepage")
-    public ResponseEntity<?> getHomepageSeries() {
-        List<Manga> mangas = mangaRepository.findByVisibilityOrderByUpdatedAtDesc("PUBLISHED").stream().limit(10).toList();
+    public ResponseEntity<?> getHomepageSeries(
+            @RequestParam(defaultValue = "28") int limit,
+            @RequestParam(defaultValue = "1") int page) {
+        int safeLimit = Math.max(1, Math.min(limit, 100));
+        int safePage = Math.max(1, page);
+        List<Manga> allPublished = mangaRepository.findByVisibilityOrderByUpdatedAtDesc("PUBLISHED");
+        int total = allPublished.size();
+        int fromIndex = Math.min((safePage - 1) * safeLimit, total);
+        int toIndex = Math.min(fromIndex + safeLimit, total);
+        List<Manga> mangas = allPublished.subList(fromIndex, toIndex);
         List<Map<String, Object>> data = new ArrayList<>();
         for (Manga manga : mangas) {
             Map<String, Object> item = new HashMap<>();
@@ -47,13 +55,20 @@ public class SeriesController {
                         Map<String, Object> chapterMap = new HashMap<>();
                         chapterMap.put("uuid", String.valueOf(chapter.getId()));
                         chapterMap.put("title", chapter.getTitle());
-                        chapterMap.put("md_updated_at", chapter.getCreatedAt().format(DateTimeFormatter.ISO_DATE_TIME));
+                        var ts = chapter.getPublishedAt() != null ? chapter.getPublishedAt() : chapter.getCreatedAt();
+                        chapterMap.put("md_updated_at", ts.format(DateTimeFormatter.ISO_DATE_TIME));
                         return chapterMap;
                     }).toList();
             item.put("chapters", chapters);
             data.add(item);
         }
-        return ResponseEntity.ok(Map.of("data", data));
+        int lastPage = Math.max(1, (int) Math.ceil((double) total / safeLimit));
+        return ResponseEntity.ok(Map.of(
+                "data", data,
+                "total", total,
+                "current_page", safePage,
+                "last_page", lastPage
+        ));
     }
 
     @PostMapping("/check-info")

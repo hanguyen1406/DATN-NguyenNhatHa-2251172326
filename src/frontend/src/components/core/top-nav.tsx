@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, LogIn, Menu, Search, Shield, User, X } from "lucide-react";
+import { BookOpen, LogIn, Menu, Search, User, X } from "lucide-react";
 
 import { Truyen24hLogo } from "@/components/brand/truyen24h-logo";
 import { Constants } from "@/constants";
@@ -33,13 +33,6 @@ export default function TopNav() {
           >
             <Search className="h-4 w-4 text-neutral-400" aria-hidden="true" />
             Tìm truyện
-          </Link>
-          <Link
-            href={Constants.Routes.security}
-            className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold text-neutral-200 transition hover:bg-neutral-800/80 hover:text-emerald-400"
-          >
-            <Shield className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-            Bảo mật VM
           </Link>
           <Link
             href={Constants.Routes.termsOfService}
@@ -120,13 +113,6 @@ export default function TopNav() {
               className="rounded-lg px-3 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-900"
             >
               Tìm truyện
-            </Link>
-            <Link
-              href={Constants.Routes.security}
-              onClick={toggleMenu}
-              className="rounded-lg px-3 py-2 text-sm font-semibold text-emerald-400 hover:bg-neutral-900"
-            >
-              Bảo mật VM
             </Link>
             <Link
               href={Constants.Routes.termsOfService}

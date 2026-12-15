@@ -6,6 +6,7 @@ import com.truyen24h.model.Chapter;
 import com.truyen24h.model.Manga;
 import com.truyen24h.model.User;
 import com.truyen24h.repository.ChapterRepository;
+import com.truyen24h.repository.MangaRepository;
 import com.truyen24h.repository.UserRepository;
 import com.truyen24h.service.AntiBotSecurityService;
 import com.truyen24h.service.ContentProtectionService;
@@ -37,6 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ChapterController {
 
     private final ChapterRepository chapterRepository;
+    private final MangaRepository mangaRepository;
     private final UserRepository userRepository;
     private final ContentProtectionService contentProtectionService;
     private final JwtService jwtService;
@@ -136,6 +138,15 @@ public class ChapterController {
         String safeFingerprint = request.getFingerprint();
         String sessionToken = jwtService.generateSessionToken(id, user.getId(), safeFingerprint, user.getAuthVersion());
         long expiresAt = System.currentTimeMillis() + 300_000L;
+
+        // Track real chapter & manga view counts for Hot rankings
+        chapter.setViewCount((chapter.getViewCount() == null ? 0L : chapter.getViewCount()) + 1L);
+        chapterRepository.save(chapter);
+        var parentManga = chapter.getManga();
+        if (parentManga != null) {
+            parentManga.setViews((parentManga.getViews() == null ? 0L : parentManga.getViews()) + 1L);
+            mangaRepository.save(parentManga);
+        }
 
         Map<String, Object> response = new HashMap<>();
         response.put("verified", true);

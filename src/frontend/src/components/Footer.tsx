@@ -43,19 +43,19 @@ export default function Footer() {
             </h4>
             <ul className="space-y-1.5 text-xs">
               <li>
-                <Link href="/" className="hover:text-rose-400 transition-colors">
-                  Trang chủ đọc truyện
+                <Link href="/nettrom" className="hover:text-rose-400 transition-colors">
+                  Đọc truyện
                 </Link>
               </li>
               <li>
-                <Link href="/bao-mat" className="hover:text-rose-400 transition-colors">
-                  Kiểm tra Vân tay & Chống Bot
+                <Link href="/nettrom/tim-truyen-nang-cao" className="hover:text-rose-400 transition-colors">
+                  Tìm truyện nâng cao
                 </Link>
               </li>
               <li>
-                <a href="http://localhost:8080/h2-console" target="_blank" rel="noreferrer" className="hover:text-rose-400 transition-colors">
-                  H2 Database Console
-                </a>
+                <Link href="/dieu-khoan" className="hover:text-rose-400 transition-colors">
+                  Điều khoản dịch vụ
+                </Link>
               </li>
             </ul>
           </div>

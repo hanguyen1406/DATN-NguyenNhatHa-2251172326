@@ -6,6 +6,9 @@ import { isAxiosError } from 'axios';
 import { axios } from '@/api/core/axios';
 import { fetchAntiBotStats } from '@/lib/api';
 import { AntiBotStats } from '@/types';
+import { useAuth } from '@/hooks/useAuth';
+import { RoleGuard } from '@/components/nettrom/dashboard/ui';
+import { Constants } from '@/constants';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -30,6 +33,7 @@ function getRequestError(error: unknown, fallback: string): string {
 }
 
 export default function AntiBotMonitorPage() {
+  const { user, isAdmin } = useAuth();
   const [stats, setStats] = useState<AntiBotStats | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -37,8 +41,9 @@ export default function AntiBotMonitorPage() {
   const [botTestResult, setBotTestResult] = useState<string | null>(null);
   const [simulatingBot, setSimulatingBot] = useState(false);
 
-  // Load client fingerprint and server stats
+  // Load client fingerprint and server stats (Admin only)
   const refreshData = useCallback(async () => {
+    if (!isAdmin) return;
     setLoading(true);
     setStatsError(null);
     try {
@@ -61,11 +66,13 @@ export default function AntiBotMonitorPage() {
     } catch (error) {
       console.error('Failed to load client fingerprint:', error);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
-    void refreshData();
-  }, [refreshData]);
+    if (isAdmin) {
+      void refreshData();
+    }
+  }, [isAdmin, refreshData]);
 
   // Simulate a Bot Request (Missing VM signature or fake webdriver)
   const simulateBotRequest = async (type: 'bot_flags' | 'bad_sig' | 'expired_time') => {
@@ -113,6 +120,7 @@ export default function AntiBotMonitorPage() {
   };
 
   return (
+    <RoleGuard user={user} allowedRoles={["ADMIN"]} path={Constants.Routes.security}>
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-dark-700 pb-6">
@@ -366,5 +374,6 @@ export default function AntiBotMonitorPage() {
         </div>
       </div>
     </div>
+    </RoleGuard>
   );
 }

@@ -37,6 +37,7 @@ import {
   DashboardNotice,
   DashboardPagination,
   DashboardPanel,
+  DashboardSelect,
   EmptyState,
   LoadingState,
   StatusBadge,
@@ -73,6 +74,10 @@ export function StoryWorkspace({
   const [stories, setStories] = useState<DashboardStory[]>([]);
   const [selectedStoryId, setSelectedStoryId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
+  const [visibilityFilter, setVisibilityFilter] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [sortBy, setSortBy] = useState<string>("updated_desc");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [listError, setListError] = useState("");
@@ -136,19 +141,73 @@ export function StoryWorkspace({
     [selectedStoryId, stories],
   );
 
+  const hasActiveFilters =
+    Boolean(query.trim()) ||
+    visibilityFilter !== "ALL" ||
+    statusFilter !== "ALL" ||
+    categoryFilter !== "ALL" ||
+    sortBy !== "updated_desc";
+
+  const resetFilters = () => {
+    setQuery("");
+    setVisibilityFilter("ALL");
+    setStatusFilter("ALL");
+    setCategoryFilter("ALL");
+    setSortBy("updated_desc");
+  };
+
   const filteredStories = useMemo(() => {
     const keyword = query.trim().toLocaleLowerCase();
-    if (!keyword) return stories;
-    return stories.filter((story) =>
-      [story.title, story.slug, story.author, story.genres]
-        .filter(Boolean)
-        .some((value) => String(value).toLocaleLowerCase().includes(keyword)),
-    );
-  }, [query, stories]);
+    const list = stories.filter((story) => {
+      if (keyword) {
+        const matchesKeyword = [story.title, story.slug, story.author, story.genres]
+          .filter(Boolean)
+          .some((value) => String(value).toLocaleLowerCase().includes(keyword));
+        if (!matchesKeyword) return false;
+      }
+      if (
+        visibilityFilter !== "ALL" &&
+        String(story.visibility || "").toUpperCase() !== visibilityFilter
+      ) {
+        return false;
+      }
+      if (
+        statusFilter !== "ALL" &&
+        String(story.status || "").toUpperCase() !== statusFilter
+      ) {
+        return false;
+      }
+      if (categoryFilter !== "ALL") {
+        const targetId = Number(categoryFilter);
+        const matchesCategory = (story.categories || []).some(
+          (cat) => Number(cat.id) === targetId,
+        );
+        if (!matchesCategory) return false;
+      }
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "views_desc") {
+        return (b.views ?? 0) - (a.views ?? 0);
+      }
+      if (sortBy === "chapters_desc") {
+        const aCh = a.chapters?.length ?? a.totalChapters ?? 0;
+        const bCh = b.chapters?.length ?? b.totalChapters ?? 0;
+        return bCh - aCh;
+      }
+      if (sortBy === "title_asc") {
+        return (a.title || "").localeCompare(b.title || "", "vi");
+      }
+      const aTime = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+      const bTime = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+      return bTime - aTime;
+    });
+  }, [query, visibilityFilter, statusFilter, categoryFilter, sortBy, stories]);
 
   useEffect(() => {
     setStoryPage(1);
-  }, [query]);
+  }, [query, visibilityFilter, statusFilter, categoryFilter, sortBy]);
 
   useEffect(() => {
     setChapterPage(1);
@@ -409,10 +468,76 @@ export function StoryWorkspace({
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Tìm truyện..."
+                placeholder="Tìm theo tên truyện, tác giả, slug..."
                 className="pl-10 focus:border-web-title focus:ring-web-title"
               />
             </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <DashboardSelect
+                id="dashboard-filter-visibility"
+                value={visibilityFilter}
+                onChange={setVisibilityFilter}
+                className="h-9 text-xs"
+                items={[
+                  { value: "ALL", label: "Hiển thị: Tất cả" },
+                  { value: "PUBLISHED", label: "Đã công bố" },
+                  { value: "DRAFT", label: "Bản nháp" },
+                  { value: "HIDDEN", label: "Đã ẩn" },
+                ]}
+              />
+              <DashboardSelect
+                id="dashboard-filter-status"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                className="h-9 text-xs"
+                items={[
+                  { value: "ALL", label: "Tiến độ: Tất cả" },
+                  { value: "ONGOING", label: "Đang phát hành" },
+                  { value: "COMPLETED", label: "Hoàn thành" },
+                ]}
+              />
+              <DashboardSelect
+                id="dashboard-filter-category"
+                value={categoryFilter}
+                onChange={setCategoryFilter}
+                className="h-9 text-xs"
+                items={[
+                  { value: "ALL", label: "Danh mục: Tất cả" },
+                  ...categories.map((cat) => ({
+                    value: String(cat.id),
+                    label: cat.name,
+                  })),
+                ]}
+              />
+              <DashboardSelect
+                id="dashboard-filter-sort"
+                value={sortBy}
+                onChange={setSortBy}
+                className="h-9 text-xs"
+                items={[
+                  { value: "updated_desc", label: "Mới cập nhật" },
+                  { value: "views_desc", label: "Lượt xem cao" },
+                  { value: "chapters_desc", label: "Nhiều chương" },
+                  { value: "title_asc", label: "Tên A → Z" },
+                ]}
+              />
+            </div>
+
+            {hasActiveFilters ? (
+              <div className="mt-2 flex items-center justify-between text-xs text-neutral-400">
+                <span>
+                  Khớp <strong className="text-white">{filteredStories.length}</strong> / {stories.length} truyện
+                </span>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="font-semibold text-web-title hover:underline"
+                >
+                  Xóa bộ lọc
+                </button>
+              </div>
+            ) : null}
           </div>
 
           {listError ? <div className="mt-4"><DashboardError message={listError} onRetry={() => void loadStories()} /></div> : null}
@@ -423,18 +548,18 @@ export function StoryWorkspace({
             ) : filteredStories.length === 0 ? (
               <EmptyState
                 icon={BookOpen}
-                title={query ? "Không tìm thấy truyện" : "Chưa có truyện nào"}
+                title={hasActiveFilters ? "Không tìm thấy truyện phù hợp" : "Chưa có truyện nào"}
                 description={
-                  query
-                    ? "Thử từ khóa khác hoặc xóa bộ lọc tìm kiếm."
+                  hasActiveFilters
+                    ? "Thử điều chỉnh từ khóa hoặc tiêu chí lọc danh sách."
                     : mode === "author"
                       ? "Tạo truyện đầu tiên để bắt đầu viết và công bố chương."
                       : "Tạo truyện mới để bắt đầu quản lý nội dung."
                 }
                 action={
-                  query ? (
-                    <Button type="button" variant="outline" size="sm" onClick={() => setQuery("")}>
-                      Xóa tìm kiếm
+                  hasActiveFilters ? (
+                    <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
+                      Xóa bộ lọc
                     </Button>
                   ) : (
                     <Button type="button" size="sm" onClick={openNewStory}>

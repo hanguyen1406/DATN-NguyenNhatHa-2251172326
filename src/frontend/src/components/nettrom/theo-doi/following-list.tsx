@@ -11,6 +11,7 @@ import { AppApi } from "@/api";
 import { getFollows } from "@/api/core/user";
 import { Constants } from "@/constants";
 import { useAuth } from "@/hooks/useAuth";
+import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
 import { FollowsResponse, SeriesFollowResponse } from "@/types";
 import Iconify from "@/components/iconify";
 import { DataLoader } from "@/components/DataLoader";
@@ -21,6 +22,13 @@ import { ErrorDisplay } from "../error-display";
 
 const FALLBACK_COVER = "/images/truyendex-loading.jpg";
 const FOLLOWS_CACHE_KEY = "truyen24h-follows";
+
+function resolveCoverUrl(url?: string | null): string {
+  if (!url) return FALLBACK_COVER;
+  if (/^https?:\/\//i.test(url)) return url;
+  if (url.startsWith("/api/")) return `${getBackendBaseUrl()}${url}`;
+  return url;
+}
 
 function getErrorMessage(error: unknown) {
   if (isAxiosError(error)) {
@@ -161,7 +169,7 @@ export default function FollowingList() {
                               className="overflow-hidden rounded-lg transition-shadow group-hover:shadow-lg"
                             >
                               <img
-                                src={series.cover_url || FALLBACK_COVER}
+                                src={resolveCoverUrl(series.cover_url)}
                                 alt={series.title}
                                 className="h-full w-full object-cover transition duration-500 group-hover:scale-[102%]"
                                 loading="lazy"

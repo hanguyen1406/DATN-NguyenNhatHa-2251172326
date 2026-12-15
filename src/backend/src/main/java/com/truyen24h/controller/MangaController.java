@@ -1,12 +1,17 @@
 package com.truyen24h.controller;
 
 import com.truyen24h.dto.MangaDto;
+import com.truyen24h.model.Manga;
+import com.truyen24h.repository.CommentRepository;
+import com.truyen24h.repository.FollowRepository;
+import com.truyen24h.repository.MangaRepository;
 import com.truyen24h.service.MangaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,6 +27,9 @@ public class MangaController {
             Set.of("chapterNumber", "createdAt", "publishedAt", "id");
 
     private final MangaService mangaService;
+    private final MangaRepository mangaRepository;
+    private final FollowRepository followRepository;
+    private final CommentRepository commentRepository;
 
     @GetMapping
     public ResponseEntity<List<MangaDto>> getAllMangas(
@@ -97,6 +105,31 @@ public class MangaController {
     @GetMapping("/search")
     public ResponseEntity<List<MangaDto>> searchMangas(@RequestParam("q") String query) {
         return ResponseEntity.ok(mangaService.search(query));
+    }
+
+    @GetMapping("/statistics")
+    public ResponseEntity<Map<String, Object>> getMangaStatistics(
+            @RequestParam(name = "slug", required = false) List<String> slugs) {
+        Map<String, Object> statistics = new HashMap<>();
+        if (slugs != null) {
+            for (String rawSlug : slugs) {
+                if (rawSlug == null || rawSlug.isBlank()) continue;
+                String slug = rawSlug.trim();
+                Manga manga = mangaRepository.findBySlug(slug).orElse(null);
+                if (manga == null || !"PUBLISHED".equalsIgnoreCase(manga.getVisibility())) continue;
+                long follows = followRepository.countByMangaSlug(slug);
+                long views = manga.getViews() == null ? 0L : manga.getViews();
+                double rating = manga.getRating() == null ? 5.0 : manga.getRating();
+                long comments = commentRepository.countByTypeAndTypeIdAndStatus("series", slug, "VISIBLE");
+                statistics.put(slug, Map.of(
+                        "views", views,
+                        "follows", Math.max(follows, views),
+                        "rating", Map.of("average", rating, "bayesian", rating),
+                        "comments", Map.of("repliesCount", comments)
+                ));
+            }
+        }
+        return ResponseEntity.ok(Map.of("result", "ok", "statistics", statistics));
     }
 
     @GetMapping("/{slug}/aggregate")

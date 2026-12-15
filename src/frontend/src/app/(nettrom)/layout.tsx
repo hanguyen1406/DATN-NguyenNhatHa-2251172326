@@ -107,10 +107,10 @@ export default function NettromLayout({
                 </div>
                 <div className="col-xs-6">
                   <Link
-                    href={Constants.Routes.security}
+                    href={Constants.Routes.nettrom.search}
                     className="text-web-title transition hover:!bg-transparent hover:bg-web-titleLighter hover:underline"
                   >
-                    Bảo mật VM
+                    Tìm truyện
                   </Link>
                 </div>
               </div>
