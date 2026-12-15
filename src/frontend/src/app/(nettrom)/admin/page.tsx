@@ -74,7 +74,7 @@ function AdminDashboard({
     <DashboardShell
       eyebrow="Trung tâm quản trị"
       title="Quản lý nội dung Truyen24h"
-      description="Quản lý truyện, danh mục, chương văn bản, ảnh bìa, tài khoản, bình luận cùng dữ liệu kiểm toán và chống bot."
+      description="Quản lý truyện tranh, danh mục, chương ảnh mã hóa Ma trận Hoán vị 2D, ảnh bìa MinIO, tài khoản, thu hồi phiên/mật khẩu và kiểm toán chống bot."
       role={role}
       userName={userName}
       tabs={adminTabs}

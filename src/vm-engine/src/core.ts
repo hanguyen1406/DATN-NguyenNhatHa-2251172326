@@ -58,6 +58,11 @@ function findFunctionsToExclude(ast: any): Set<any> {
       }
     }
   }
+  for (var fi2 = 0; fi2 < functions.length; fi2++) {
+    if (functions[fi2].id && typeof functions[fi2].id.name === 'string' && functions[fi2].id.name.startsWith('__novm_')) {
+      excludeSet.add(functions[fi2]);
+    }
+  }
   return excludeSet;
 }
 
@@ -345,7 +350,7 @@ export function ObfuscateSource(source: string, options?: Partial<ObfuscatorOpti
     if (fn.body && typeof fn.body === 'object') collectFreeVariablesInBody(fn.body, declared, freeVars);
 
     excludedNames.forEach(function(en) { freeVars.delete(en); });
-    var builtins = new Set(['undefined','NaN','Infinity','console','Math','JSON','Promise','Object','Array','String','Number','Boolean','Function','RegExp','Date','Error','Map','Set','Symbol','parseInt','parseFloat','isNaN','isFinite','eval','decodeURI','decodeURIComponent','encodeURI','encodeURIComponent','TypeError','URIError','SyntaxError','RangeError','ReferenceError','EvalError']);
+    var builtins = new Set(['undefined','NaN','Infinity','console','Math','JSON','Promise','Object','Array','String','Number','Boolean','Function','RegExp','Date','Error','Map','Set','Symbol','parseInt','parseFloat','isNaN','isFinite','eval','decodeURI','decodeURIComponent','encodeURI','encodeURIComponent','TypeError','URIError','SyntaxError','RangeError','ReferenceError','EvalError','ArrayBuffer','Uint8Array','Uint8ClampedArray','Int32Array','Uint32Array','Float32Array','Float64Array','DataView','ImageData']);
     builtins.forEach(function(bi) { freeVars.delete(bi); });
 
     freeVars.forEach(function(fv) { allFreeVars.add(fv); });
@@ -372,7 +377,7 @@ export function ObfuscateSource(source: string, options?: Partial<ObfuscatorOpti
   var compiler = new BytecodeCompiler();
   var preserveSet = new Set(functionNames);
   allFreeVars.forEach(function(fv) { preserveSet.add(fv); });
-  var allBuiltins = ['undefined','NaN','Infinity','console','Math','JSON','Promise','Object','Array','String','Number','Boolean','Function','RegExp','Date','Error','Map','Set','Symbol','parseInt','parseFloat','isNaN','isFinite','eval','decodeURI','decodeURIComponent','encodeURI','encodeURIComponent','TypeError','URIError','SyntaxError','RangeError','ReferenceError','EvalError','__h__'];
+  var allBuiltins = ['undefined','NaN','Infinity','console','Math','JSON','Promise','Object','Array','String','Number','Boolean','Function','RegExp','Date','Error','Map','Set','Symbol','parseInt','parseFloat','isNaN','isFinite','eval','decodeURI','decodeURIComponent','encodeURI','encodeURIComponent','TypeError','URIError','SyntaxError','RangeError','ReferenceError','EvalError','ArrayBuffer','Uint8Array','Uint8ClampedArray','Int32Array','Uint32Array','Float32Array','Float64Array','DataView','ImageData','__h__'];
   for (var bi = 0; bi < allBuiltins.length; bi++) preserveSet.add(allBuiltins[bi]);
   var compileResult = compiler.Compile(
     filteredSource,

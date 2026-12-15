@@ -189,6 +189,10 @@ export async function fetchAndDecryptReaderChapter(
     throw new ReaderError("SESSION_EXPIRED", "Phiên đọc đã hết hạn", 401);
   }
 
+  if (session.contentType === "IMAGES" && Array.isArray(session.pages) && session.pages.length > 0) {
+    return { content: "", pages: session.pages, session };
+  }
+
   const encrypted = await downloadEncryptedChapter(
     session.downloadUrl,
     session.sessionToken,
@@ -297,14 +301,46 @@ function validateReaderSession(
   if (!isNonNegativeInteger(value.chapterNumber) && !isFiniteNumber(value.chapterNumber)) {
     return invalid("Số chương trong phiên đọc không hợp lệ");
   }
-  if (!isString(value.sessionToken) || !isString(value.downloadUrl)) {
-    return invalid("Phiên đọc thiếu token hoặc địa chỉ tải nội dung");
+  if (!isString(value.sessionToken)) {
+    return invalid("Phiên đọc thiếu token xác thực");
+  }
+  const pagesList = Array.isArray(value.pages) ? value.pages : [];
+  const isImageChapter = value.contentType === "IMAGES" && pagesList.length > 0;
+  if (!isImageChapter && !isString(value.downloadUrl)) {
+    return invalid("Phiên đọc thiếu địa chỉ tải nội dung");
   }
   if (!isString(value.mangaTitle) || !isString(value.mangaSlug)) {
     return invalid("Phiên đọc thiếu thông tin truyện");
   }
   if (value.chapterTitle !== null && !isString(value.chapterTitle)) {
     return invalid("Tiêu đề chương không hợp lệ");
+  }
+  if (isImageChapter) {
+    if (!isFiniteNumber(value.matrixSeed) || !isFiniteNumber(value.expiresAt)) {
+      return invalid("Thiếu seed giải mã ma trận ảnh");
+    }
+    return {
+      verified: true,
+      message: isString(value.message) ? value.message : undefined,
+      contentType: "IMAGES",
+      sessionToken: value.sessionToken,
+      chapterId: value.chapterId,
+      chapterNumber: value.chapterNumber,
+      chapterTitle: value.chapterTitle,
+      mangaTitle: value.mangaTitle,
+      mangaSlug: value.mangaSlug,
+      cipherVersion: isPositiveInteger(value.cipherVersion) ? value.cipherVersion : 1,
+      blockSize: 0,
+      rounds: isPositiveInteger(value.rounds) ? value.rounds : 3,
+      blockCount: pagesList.length,
+      contentLength: isNonNegativeInteger(value.contentLength) ? value.contentLength : 0,
+      blockSeeds: [],
+      matrixSeed: value.matrixSeed,
+      totalPages: pagesList.length,
+      pages: pagesList as VerifiedReaderSession["pages"],
+      expiresAt: value.expiresAt,
+      downloadUrl: isString(value.downloadUrl) ? value.downloadUrl : "",
+    };
   }
   if (
     !isPositiveInteger(value.cipherVersion) ||
@@ -329,6 +365,7 @@ function validateReaderSession(
   return {
     verified: true,
     message: isString(value.message) ? value.message : undefined,
+    contentType: "TEXT",
     sessionToken: value.sessionToken,
     chapterId: value.chapterId,
     chapterNumber: value.chapterNumber,
@@ -342,7 +379,7 @@ function validateReaderSession(
     contentLength: value.contentLength,
     blockSeeds: value.blockSeeds,
     expiresAt: value.expiresAt,
-    downloadUrl: value.downloadUrl,
+    downloadUrl: value.downloadUrl as string,
   };
 }
 

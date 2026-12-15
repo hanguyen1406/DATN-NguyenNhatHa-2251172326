@@ -4,6 +4,7 @@ import io.minio.*;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -23,6 +24,10 @@ public class MinioStorageService {
     @Autowired(required = false)
     private MinioClient minioClient;
 
+    @Autowired(required = false)
+    @Qualifier("presignMinioClient")
+    private MinioClient presignMinioClient;
+
     @Value("${minio.bucketName:truyen24h}")
     private String bucketName;
 
@@ -32,6 +37,9 @@ public class MinioStorageService {
     @Value("${app.storage.public-minio-url:}")
     private String publicMinioUrl;
 
+    @Value("${app.storage.presigned-expiry-seconds:300}")
+    private int presignedExpirySeconds;
+
     @Value("${minio.enabled:true}")
     private boolean minioEnabled;
 
@@ -39,15 +47,17 @@ public class MinioStorageService {
 
     @PostConstruct
     public void init() {
-        // Prepare the local-only storage directory when MinIO is disabled.
+        if (minioEnabled) {
+            if (minioClient != null) {
+                ensureRemoteStorage();
+            }
+            return;
+        }
+        // Only prepare local directory in explicit offline test mode (minio.enabled=false).
         try {
             Files.createDirectories(Paths.get(localDir));
         } catch (IOException e) {
             log.warn("Could not create local storage dir: {}", e.getMessage());
-        }
-
-        if (minioEnabled && minioClient != null) {
-            ensureRemoteStorage();
         }
     }
 
@@ -166,24 +176,27 @@ public class MinioStorageService {
     }
 
     public String createPresignedUrl(String objectName) throws IOException {
+        return createPresignedUrl(objectName, presignedExpirySeconds);
+    }
+
+    public String createPresignedUrl(String objectName, int expirySeconds) throws IOException {
         if (!hasRemoteStorage()) {
             throw new IOException("MinIO chưa sẵn sàng");
         }
+        MinioClient signer = presignMinioClient != null ? presignMinioClient : minioClient;
+        if (signer == null) {
+            throw new IOException("MinIO presigner chưa sẵn sàng");
+        }
+        int safeExpiry = Math.max(30, Math.min(expirySeconds, 3600));
         try {
             minioClient.statObject(StatObjectArgs.builder().bucket(bucketName).object(objectName).build());
-            String url = minioClient.getPresignedObjectUrl(
+            return signer.getPresignedObjectUrl(
                     GetPresignedObjectUrlArgs.builder()
                             .bucket(bucketName)
                             .object(objectName)
                             .method(io.minio.http.Method.GET)
-                            .expiry(300, TimeUnit.SECONDS)
+                            .expiry(safeExpiry, TimeUnit.SECONDS)
                             .build());
-            if (publicMinioUrl == null || publicMinioUrl.isBlank()) {
-                return url;
-            }
-            URI source = URI.create(url);
-            URI publicBase = URI.create(publicMinioUrl);
-            return new URI(publicBase.getScheme(), publicBase.getAuthority(), source.getPath(), source.getQuery(), null).toString();
         } catch (Exception e) {
             throw new IOException("Không thể tạo URL MinIO ngắn hạn", e);
         }

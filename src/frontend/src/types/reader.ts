@@ -23,6 +23,16 @@ export interface ReaderDecryptMetadata {
   blockSeeds: number[];
 }
 
+export interface ReaderEncryptedPage {
+  id: number;
+  pageNumber: number;
+  scrambledImageUrl: string;
+  origWidth: number;
+  origHeight: number;
+  scrambledWidth: number;
+  scrambledHeight: number;
+}
+
 export interface ReaderVmCore {
   getFingerprint(): ReaderFingerprint;
   signRequest(
@@ -35,11 +45,19 @@ export interface ReaderVmCore {
     encrypted: ArrayBuffer,
     metadata: ReaderDecryptMetadata,
   ): string;
+  decryptToCanvas?(
+    targetCanvas: HTMLCanvasElement,
+    scrambledImgOrData: HTMLImageElement | ImageData,
+    origHeight: number,
+    origWidth: number,
+    seed: number,
+  ): boolean;
 }
 
 export interface VerifiedReaderSession {
   verified: true;
   message?: string;
+  contentType?: "IMAGES" | "TEXT";
   sessionToken: string;
   chapterId: number;
   chapterNumber: number;
@@ -52,6 +70,9 @@ export interface VerifiedReaderSession {
   blockCount: number;
   contentLength: number;
   blockSeeds: number[];
+  matrixSeed?: number;
+  totalPages?: number;
+  pages?: ReaderEncryptedPage[];
   expiresAt: number;
   downloadUrl: string;
 }
@@ -101,6 +122,7 @@ export interface ReadingProgressResponse {
 
 export interface DecryptedReaderChapter {
   content: string;
+  pages?: ReaderEncryptedPage[];
   session: VerifiedReaderSession;
 }
 

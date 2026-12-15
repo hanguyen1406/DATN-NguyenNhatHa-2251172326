@@ -40,7 +40,7 @@ export function SettingsProvider({
     },
   );
 
-  const [openDrawer, setOpenDrawer] = useState(!settings);
+  const [openDrawer, setOpenDrawer] = useState(false);
 
   const onToggleDrawer = useCallback(() => {
     setOpenDrawer((prev) => !prev);

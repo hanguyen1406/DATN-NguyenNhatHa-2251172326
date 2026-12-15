@@ -20,8 +20,10 @@ import com.truyen24h.repository.MangaRepository;
 import com.truyen24h.repository.ReadingHistoryRepository;
 import com.truyen24h.repository.ReadingProgressRepository;
 import com.truyen24h.repository.UserRepository;
+import com.truyen24h.service.AntiBotSecurityService;
 import com.truyen24h.service.AuditService;
 import com.truyen24h.service.CategoryService;
+import com.truyen24h.service.ChapterImageService;
 import com.truyen24h.service.ContentProtectionService;
 import com.truyen24h.service.MangaService;
 import com.truyen24h.service.MinioStorageService;
@@ -30,6 +32,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -69,6 +72,9 @@ public class AdminController {
     private final AuditLogRepository auditLogRepository;
     private final MangaService mangaService;
     private final ContentProtectionService contentProtectionService;
+    private final ChapterImageService chapterImageService;
+    private final AntiBotSecurityService antiBotSecurityService;
+    private final PasswordEncoder passwordEncoder;
     private final CategoryService categoryService;
     private final MinioStorageService storageService;
     private final AuditService auditService;
@@ -280,6 +286,173 @@ public class AdminController {
         return ResponseEntity.ok(toChapterDto(chapter));
     }
 
+    @PostMapping("/manga/{mangaId}/chapters/images")
+    @Transactional
+    public ResponseEntity<?> createImageChapter(
+            @PathVariable Long mangaId,
+            @RequestParam("chapterNumber") String chapterNumberRaw,
+            @RequestParam(value = "title", required = false, defaultValue = "") String title,
+            @RequestParam(value = "slug", required = false, defaultValue = "") String slug,
+            @RequestParam(value = "status", required = false, defaultValue = "PUBLISHED") String statusRaw,
+            @RequestParam("files") List<MultipartFile> files) throws Exception {
+        Manga manga = mangaRepository.findById(mangaId).orElse(null);
+        if (manga == null) return ResponseEntity.notFound().build();
+        String fileError = chapterImageService.validateFiles(files);
+        if (fileError != null) return badRequest(fileError);
+
+        double number;
+        try {
+            number = Double.parseDouble(chapterNumberRaw.trim());
+        } catch (NumberFormatException e) {
+            return badRequest("Số chương không hợp lệ");
+        }
+        if (!Double.isFinite(number) || number <= 0) return badRequest("Số chương phải lớn hơn 0");
+        if (chapterRepository.existsByMangaIdAndChapterNumber(mangaId, number)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Số chương đã tồn tại"));
+        }
+        String resolvedSlug = slug.trim().isEmpty() ? "chuong-" + number : slug.trim();
+        String status = statusRaw.trim().isEmpty() ? "PUBLISHED" : statusRaw.trim().toUpperCase();
+        if (!Set.of("DRAFT", "PUBLISHED").contains(status)) return badRequest("Trạng thái chương không hợp lệ");
+
+        Chapter chapter = Chapter.builder()
+                .manga(manga)
+                .chapterNumber(number)
+                .title(title.trim().isEmpty() ? "Chương " + number : title.trim())
+                .slug(resolvedSlug)
+                .status(status)
+                .publishedAt("PUBLISHED".equals(status) ? LocalDateTime.now() : null)
+                .createdAt(LocalDateTime.now())
+                .build();
+        chapter = chapterRepository.save(chapter);
+        chapterImageService.storeEncryptedPages(chapter, files);
+        chapterRepository.save(chapter);
+        manga.setUpdatedAt(LocalDateTime.now());
+        mangaRepository.save(manga);
+        auditService.record("CHAPTER_IMAGE_CREATE", "CHAPTER", chapter.getId().toString(),
+                Map.of("status", status, "totalPages", chapter.getTotalPages()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(toChapterDto(chapter));
+    }
+
+    @RequestMapping(value = "/chapters/{id}/images", method = {RequestMethod.PUT, RequestMethod.POST})
+    @Transactional
+    public ResponseEntity<?> updateImageChapter(
+            @PathVariable Long id,
+            @RequestParam(value = "chapterNumber", required = false) String chapterNumberRaw,
+            @RequestParam(value = "title", required = false) String title,
+            @RequestParam(value = "slug", required = false) String slug,
+            @RequestParam(value = "status", required = false) String statusRaw,
+            @RequestParam(value = "replaceMode", required = false, defaultValue = "append") String replaceMode,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files) throws Exception {
+        Chapter chapter = chapterRepository.findById(id).orElse(null);
+        if (chapter == null) return ResponseEntity.notFound().build();
+
+        Double chapterNumber = chapter.getChapterNumber();
+        if (chapterNumberRaw != null && !chapterNumberRaw.trim().isEmpty()) {
+            try {
+                chapterNumber = Double.parseDouble(chapterNumberRaw.trim());
+            } catch (NumberFormatException e) {
+                return badRequest("Số chương không hợp lệ");
+            }
+            if (!Double.isFinite(chapterNumber) || chapterNumber <= 0) return badRequest("Số chương phải lớn hơn 0");
+            if (chapterRepository.existsByMangaIdAndChapterNumberAndIdNot(
+                    chapter.getManga().getId(), chapterNumber, id)) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Số chương đã tồn tại"));
+            }
+        }
+        String status = (statusRaw != null && !statusRaw.trim().isEmpty())
+                ? statusRaw.trim().toUpperCase() : chapter.getStatus();
+        if (!Set.of("DRAFT", "PUBLISHED").contains(status)) return badRequest("Trạng thái chương không hợp lệ");
+
+        boolean hasNewFiles = files != null && !files.isEmpty();
+        if (hasNewFiles) {
+            String fileError = chapterImageService.validateFiles(files);
+            if (fileError != null) return badRequest(fileError);
+        }
+
+        if (title != null && !title.trim().isEmpty()) chapter.setTitle(title.trim());
+        if (slug != null && !slug.trim().isEmpty()) chapter.setSlug(slug.trim());
+        chapter.setChapterNumber(chapterNumber);
+        boolean statusChanged = !status.equals(chapter.getStatus());
+        chapter.setStatus(status);
+        if (hasNewFiles) {
+            boolean replaceExisting = "replace".equalsIgnoreCase(replaceMode);
+            chapterImageService.storeEncryptedPages(chapter, files, replaceExisting);
+        }
+        if ("PUBLISHED".equals(status) && (statusChanged || hasNewFiles)) {
+            chapter.setPublishedAt(LocalDateTime.now());
+        }
+        chapterRepository.save(chapter);
+        chapter.getManga().setUpdatedAt(LocalDateTime.now());
+        mangaRepository.save(chapter.getManga());
+        auditService.record("CHAPTER_IMAGE_UPDATE", "CHAPTER", id.toString(),
+                Map.of("status", chapter.getStatus(), "totalPages", chapter.getTotalPages() == null ? 0 : chapter.getTotalPages()));
+        return ResponseEntity.ok(toChapterDto(chapter));
+    }
+
+    @GetMapping("/chapters/{id}/pages")
+    public ResponseEntity<?> getChapterPagesForAdmin(@PathVariable Long id) {
+        Chapter chapter = chapterRepository.findById(id).orElse(null);
+        if (chapter == null) return ResponseEntity.notFound().build();
+        boolean usePresigned = storageService.hasRemoteStorage();
+        List<Map<String, Object>> pageItems = new ArrayList<>();
+        for (var page : chapterImageService.listPages(id)) {
+            String url = "/api/images/page/" + page.getId();
+            if (usePresigned) {
+                try {
+                    url = storageService.createPresignedUrl(page.getScrambledStoragePath());
+                } catch (IOException ignored) {
+                    // keep proxy fallback if stat fails
+                }
+            }
+            pageItems.add(Map.of(
+                    "id", page.getId(),
+                    "pageNumber", page.getPageNumber(),
+                    "scrambledImageUrl", url,
+                    "origWidth", page.getOrigWidth(),
+                    "origHeight", page.getOrigHeight(),
+                    "fileSize", page.getFileSize() == null ? 0L : page.getFileSize()
+            ));
+        }
+        return ResponseEntity.ok(Map.of(
+                "chapterId", chapter.getId(),
+                "matrixSeed", chapter.getMatrixSeed() == null ? 0L : chapter.getMatrixSeed(),
+                "pages", pageItems
+        ));
+    }
+
+    @DeleteMapping("/chapters/{id}/pages/{pageId}")
+    @Transactional
+    public ResponseEntity<?> deleteChapterPageForAdmin(@PathVariable Long id, @PathVariable Long pageId) {
+        Chapter chapter = chapterRepository.findById(id).orElse(null);
+        if (chapter == null) return ResponseEntity.notFound().build();
+        boolean removed = chapterImageService.deleteSinglePage(chapter, pageId);
+        if (!removed) return ResponseEntity.notFound().build();
+        chapterRepository.save(chapter);
+        chapter.getManga().setUpdatedAt(LocalDateTime.now());
+        mangaRepository.save(chapter.getManga());
+        auditService.record("CHAPTER_PAGE_DELETE", "CHAPTER", id.toString(), Map.of("pageId", pageId));
+        return ResponseEntity.ok(Map.of("success", true, "totalPages", chapter.getTotalPages()));
+    }
+
+    @PutMapping("/chapters/{id}/pages/reorder")
+    @Transactional
+    public ResponseEntity<?> reorderChapterPagesForAdmin(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        Chapter chapter = chapterRepository.findById(id).orElse(null);
+        if (chapter == null) return ResponseEntity.notFound().build();
+        Object rawIds = body.get("pageIds");
+        if (!(rawIds instanceof List<?> list)) {
+            return badRequest("Thiếu danh sách pageIds");
+        }
+        List<Long> pageIds = new ArrayList<>();
+        for (Object item : list) {
+            if (item instanceof Number n) pageIds.add(n.longValue());
+            else pageIds.add(Long.parseLong(String.valueOf(item)));
+        }
+        chapterImageService.reorderPages(chapter, pageIds);
+        auditService.record("CHAPTER_PAGE_REORDER", "CHAPTER", id.toString(), Map.of("count", pageIds.size()));
+        return ResponseEntity.ok(Map.of("success", true));
+    }
+
     @DeleteMapping("/chapters/{id}")
     @Transactional
     public ResponseEntity<?> deleteChapter(@PathVariable Long id) {
@@ -287,6 +460,7 @@ public class AdminController {
         if (chapter == null) return ResponseEntity.notFound().build();
         Manga manga = chapter.getManga();
         readingProgressRepository.deleteAllByChapterId(id);
+        chapterImageService.deleteChapterPages(chapter);
         storageService.deleteFileAfterCommit(chapter.getCiphertextPath());
         chapterRepository.delete(chapter);
         manga.setUpdatedAt(LocalDateTime.now());
@@ -346,6 +520,41 @@ public class AdminController {
         userRepository.save(user);
         auditService.record("USER_STATUS_UPDATE", "USER", id.toString(), Map.of("status", status));
         return ResponseEntity.ok(Map.of("success", true, "message", "Đã cập nhật trạng thái", "status", status));
+    }
+
+    @PostMapping("/users/{id}/reset-session")
+    @Transactional
+    public ResponseEntity<?> resetUserSession(@PathVariable Long id) {
+        User user = userRepository.findById(id).orElse(null);
+        if (user == null) return ResponseEntity.notFound().build();
+        user.setAuthVersion(user.getAuthVersion() + 1);
+        userRepository.save(user);
+        auditService.record("USER_SESSION_RESET", "USER", id.toString(),
+                Map.of("username", user.getUsername(), "authVersion", user.getAuthVersion()));
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "message", "Đã thu hồi toàn bộ phiên đăng nhập và khóa phiên đọc của " + user.getUsername(),
+                "authVersion", user.getAuthVersion()
+        ));
+    }
+
+    @PostMapping("/users/{id}/reset-password")
+    @Transactional
+    public ResponseEntity<?> resetUserPassword(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        User user = userRepository.findById(id).orElse(null);
+        if (user == null) return ResponseEntity.notFound().build();
+        String newPassword = string(body, "newPassword");
+        if (newPassword.length() < 8 || newPassword.length() > 128) {
+            return badRequest("Mật khẩu mới phải từ 8 đến 128 ký tự");
+        }
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setAuthVersion(user.getAuthVersion() + 1);
+        userRepository.save(user);
+        auditService.record("USER_PASSWORD_RESET", "USER", id.toString(), Map.of("username", user.getUsername()));
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "message", "Đã đặt lại mật khẩu và hủy toàn bộ phiên cũ của " + user.getUsername()
+        ));
     }
 
     @DeleteMapping("/users/{id}")
@@ -418,6 +627,18 @@ public class AdminController {
         ));
     }
 
+    @PostMapping("/antibot/reset-cache")
+    @Transactional
+    public ResponseEntity<?> resetAntiBotCache() {
+        int cleared = antiBotSecurityService.clearNonceCache();
+        auditService.record("ANTIBOT_CACHE_RESET", "SECURITY", "nonce-cache", Map.of("clearedEntries", cleared));
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "clearedEntries", cleared,
+                "message", "Đã làm mới bộ nhớ đệm chống replay (" + cleared + " nonce)"
+        ));
+    }
+
     private MangaDto toAdminDto(Manga manga) {
         MangaDto dto = mangaService.toSummaryDto(manga);
         List<ChapterDto> chapters = new ArrayList<>(manga.getChapters().stream().map(this::toChapterDto).toList());
@@ -464,6 +685,7 @@ public class AdminController {
         commentRepository.deleteAllByTypeAndTypeId("series", manga.getSlug());
         for (Chapter chapter : manga.getChapters()) {
             commentRepository.deleteAllByTypeAndTypeId("chapter", chapter.getId().toString());
+            chapterImageService.deleteChapterPages(chapter);
             storageService.deleteFileAfterCommit(chapter.getCiphertextPath());
         }
         mangaRepository.delete(manga);

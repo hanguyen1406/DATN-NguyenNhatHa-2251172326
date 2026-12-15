@@ -32,7 +32,9 @@ import {
 import { StoryForm } from "./story-form";
 import {
   DashboardError,
+  DashboardModal,
   DashboardNotice,
+  DashboardPagination,
   DashboardPanel,
   EmptyState,
   LoadingState,
@@ -81,7 +83,11 @@ export function StoryWorkspace({
   const [storyFormError, setStoryFormError] = useState("");
   const [busyAction, setBusyAction] = useState("");
   const [previewLink, setPreviewLink] = useState<{ id: number; url: string } | null>(null);
+  const [storyPage, setStoryPage] = useState(1);
+  const [chapterPage, setChapterPage] = useState(1);
   const loadedOnce = useRef(false);
+  const STORIES_PER_PAGE = 6;
+  const CHAPTERS_PER_PAGE = 8;
 
   const loadStories = useCallback(
     async (preferredId?: number) => {
@@ -131,6 +137,21 @@ export function StoryWorkspace({
         .some((value) => String(value).toLocaleLowerCase().includes(keyword)),
     );
   }, [query, stories]);
+
+  useEffect(() => {
+    setStoryPage(1);
+  }, [query]);
+
+  useEffect(() => {
+    setChapterPage(1);
+  }, [selectedStoryId]);
+
+  const paginatedStories = useMemo(() => {
+    const totalPages = Math.max(1, Math.ceil(filteredStories.length / STORIES_PER_PAGE));
+    const safePage = Math.min(storyPage, totalPages);
+    const start = (safePage - 1) * STORIES_PER_PAGE;
+    return filteredStories.slice(start, start + STORIES_PER_PAGE);
+  }, [filteredStories, storyPage]);
 
   const canDiscardStoryForm = () =>
     !storyPanel ||
@@ -397,7 +418,7 @@ export function StoryWorkspace({
                 }
               />
             ) : (
-              filteredStories.map((story) => {
+              paginatedStories.map((story) => {
                 const selected = story.id === selectedStoryId;
                 const chapterCount = story.chapters?.length ?? story.totalChapters ?? 0;
                 const deleting = busyAction === `story-${story.id}`;
@@ -470,26 +491,16 @@ export function StoryWorkspace({
               })
             )}
           </div>
+          <DashboardPagination
+            page={storyPage}
+            pageSize={STORIES_PER_PAGE}
+            totalItems={filteredStories.length}
+            onPageChange={setStoryPage}
+          />
         </DashboardPanel>
 
         <DashboardPanel className="min-h-[520px]">
-          {storyPanel ? (
-            <StoryForm
-              key={storyPanel.kind === "edit" ? `edit-${storyPanel.story.id}` : "new"}
-              mode={mode}
-              story={storyPanel.kind === "edit" ? storyPanel.story : undefined}
-              categories={categories}
-              categoriesLoading={categoriesLoading}
-              busy={storySaving}
-              serverError={storyFormError}
-              onCancel={() => {
-                setStoryPanel(null);
-                setStoryFormError("");
-              }}
-              onSubmit={handleSaveStory}
-              onUploadCover={(file) => uploadDashboardCover(mode, file)}
-            />
-          ) : selectedStory ? (
+          {selectedStory ? (
             <div className="space-y-5">
               <div className="flex flex-col justify-between gap-3 border-b border-neutral-800 pb-4 sm:flex-row sm:items-start">
                 <div className="min-w-0">
@@ -506,169 +517,155 @@ export function StoryWorkspace({
                 </Button>
               </div>
 
-              {chapterPanel ? (
-                editingChapter || chapterPanel.chapterId == null ? (
-                  <ChapterEditor
-                    key={`${selectedStory.id}-${chapterPanel.chapterId ?? "new"}-${nextChapterNumber}`}
-                    mode={mode}
-                    story={selectedStory}
-                    chapter={editingChapter}
-                    initialChapterNumber={nextChapterNumber}
-                    onCancel={() => setChapterPanel(null)}
-                    onSaved={handleChapterSaved}
-                  />
-                ) : (
-                  <EmptyState
-                    icon={FileText}
-                    title="Không tìm thấy chương"
-                    description="Chương có thể đã bị xóa. Hãy tải lại danh sách truyện."
-                    action={
-                      <Button type="button" variant="outline" size="sm" onClick={() => void loadStories(selectedStory.id)}>
-                        Tải lại
-                      </Button>
-                    }
-                  />
-                )
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div>
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-white">
+                    <Layers className="h-4 w-4 text-web-title" aria-hidden="true" />
+                    Danh sách chương ảnh
+                  </h3>
+                  <p className="mt-1 text-xs text-neutral-500">
+                    {selectedChapters.length} chương · Chương tiếp theo: {nextChapterNumber}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setChapterPanel({});
+                    setActionError("");
+                    setNotice("");
+                  }}
+                >
+                  <Plus aria-hidden="true" />
+                  Thêm chương ảnh
+                </Button>
+              </div>
+
+              {selectedChapters.length === 0 ? (
+                <EmptyState
+                  icon={FileText}
+                  title="Chưa có chương nào"
+                  description="Tải lên các trang ảnh cho chương đầu tiên. Hệ thống tự động mã hóa Ma trận Hoán vị 2D và lưu trên MinIO."
+                  action={
+                    <Button type="button" size="sm" onClick={() => setChapterPanel({})}>
+                      <Plus aria-hidden="true" />
+                      Thêm chương ảnh đầu tiên
+                    </Button>
+                  }
+                />
               ) : (
                 <>
-                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                    <div>
-                      <h3 className="flex items-center gap-2 text-sm font-bold text-white">
-                        <Layers className="h-4 w-4 text-web-title" aria-hidden="true" />
-                        Danh sách chương
-                      </h3>
-                      <p className="mt-1 text-xs text-neutral-500">
-                        {selectedChapters.length} chương · Chương tiếp theo: {nextChapterNumber}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => {
-                        setChapterPanel({});
-                        setActionError("");
-                        setNotice("");
-                      }}
-                    >
-                      <Plus aria-hidden="true" />
-                      Tạo chương
-                    </Button>
-                  </div>
-
-                  {selectedChapters.length === 0 ? (
-                    <EmptyState
-                      icon={FileText}
-                      title="Chưa có chương nào"
-                      description="Tạo chương đầu tiên và nhập nội dung văn bản. Bạn có thể lưu bản nháp trước khi công bố."
-                      action={
-                        <Button type="button" size="sm" onClick={() => setChapterPanel({})}>
-                          <Plus aria-hidden="true" />
-                          Tạo chương đầu tiên
-                        </Button>
-                      }
-                    />
-                  ) : (
-                    <ul className="divide-y divide-neutral-800 overflow-hidden rounded-xl border border-neutral-800">
-                      {selectedChapters.map((chapter) => {
-                        const published = chapter.status === "PUBLISHED";
-                        const statusBusy = busyAction === `chapter-status-${chapter.id}`;
-                        const deleteBusy = busyAction === `chapter-${chapter.id}`;
-                        const previewBusy = busyAction === `preview-${chapter.id}`;
-                        return (
-                          <li key={chapter.id} className="bg-neutral-900/40 px-3 py-3 sm:px-4">
-                            <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
-                              <button
+                  <ul className="divide-y divide-neutral-800 overflow-hidden rounded-xl border border-neutral-800">
+                    {selectedChapters
+                      .slice(
+                        (Math.min(chapterPage, Math.max(1, Math.ceil(selectedChapters.length / CHAPTERS_PER_PAGE))) - 1) * CHAPTERS_PER_PAGE,
+                        Math.min(chapterPage, Math.max(1, Math.ceil(selectedChapters.length / CHAPTERS_PER_PAGE))) * CHAPTERS_PER_PAGE,
+                      )
+                      .map((chapter) => {
+                    const published = chapter.status === "PUBLISHED";
+                    const statusBusy = busyAction === `chapter-status-${chapter.id}`;
+                    const deleteBusy = busyAction === `chapter-${chapter.id}`;
+                    const previewBusy = busyAction === `preview-${chapter.id}`;
+                    return (
+                      <li key={chapter.id} className="bg-neutral-900/40 px-3 py-3 sm:px-4">
+                        <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setChapterPanel({ chapterId: chapter.id });
+                              setPreviewLink(null);
+                              setActionError("");
+                              setNotice("");
+                            }}
+                            className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-web-title"
+                          >
+                            <span className="block truncate text-sm font-bold text-white">
+                              {chapter.title || `Chương ${chapter.chapterNumber}`}
+                            </span>
+                            <span className="mt-1 block text-[11px] text-neutral-500">
+                              {chapter.totalPages ? `${chapter.totalPages} trang ảnh` : formatBytes(chapter.contentLength)} · Cập nhật {formatDashboardDate(chapter.publishedAt || chapter.createdAt)}
+                            </span>
+                          </button>
+                          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                            <StatusBadge status={chapter.status} />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void handlePreview(chapter)}
+                              disabled={previewBusy || statusBusy || deleteBusy}
+                            >
+                              {previewBusy ? (
+                                <LoaderCircle className="animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Eye aria-hidden="true" />
+                              )}
+                              Xem trước
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                void handleChapterStatus(
+                                  chapter,
+                                  published ? "DRAFT" : "PUBLISHED",
+                                )
+                              }
+                              disabled={statusBusy || deleteBusy}
+                            >
+                              {statusBusy ? (
+                                <LoaderCircle className="animate-spin" aria-hidden="true" />
+                              ) : published ? (
+                                <EyeOff aria-hidden="true" />
+                              ) : (
+                                <Eye aria-hidden="true" />
+                              )}
+                              {published ? "Thu hồi" : "Công bố"}
+                            </Button>
+                            {mode === "admin" ? (
+                              <Button
                                 type="button"
-                                onClick={() => {
-                                  setChapterPanel({ chapterId: chapter.id });
-                                  setPreviewLink(null);
-                                  setActionError("");
-                                  setNotice("");
-                                }}
-                                className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-web-title"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => void handleDeleteChapter(chapter)}
+                                disabled={deleteBusy || statusBusy}
+                                aria-label={`Xóa chương ${chapter.chapterNumber}`}
+                                className="text-rose-400 hover:text-rose-300"
                               >
-                                <span className="block truncate text-sm font-bold text-white">
-                                  {chapter.title || `Chương ${chapter.chapterNumber}`}
-                                </span>
-                                <span className="mt-1 block text-[11px] text-neutral-500">
-                                  {formatBytes(chapter.contentLength)} · Cập nhật {formatDashboardDate(chapter.publishedAt || chapter.createdAt)}
-                                </span>
-                              </button>
-                              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                                <StatusBadge status={chapter.status} />
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => void handlePreview(chapter)}
-                                  disabled={previewBusy || statusBusy || deleteBusy}
-                                >
-                                  {previewBusy ? (
-                                    <LoaderCircle className="animate-spin" aria-hidden="true" />
-                                  ) : (
-                                    <Eye aria-hidden="true" />
-                                  )}
-                                  Xem trước
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() =>
-                                    void handleChapterStatus(
-                                      chapter,
-                                      published ? "DRAFT" : "PUBLISHED",
-                                    )
-                                  }
-                                  disabled={statusBusy || deleteBusy}
-                                >
-                                  {statusBusy ? (
-                                    <LoaderCircle className="animate-spin" aria-hidden="true" />
-                                  ) : published ? (
-                                    <EyeOff aria-hidden="true" />
-                                  ) : (
-                                    <Eye aria-hidden="true" />
-                                  )}
-                                  {published ? "Thu hồi" : "Công bố"}
-                                </Button>
-                                {mode === "admin" ? (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => void handleDeleteChapter(chapter)}
-                                    disabled={deleteBusy || statusBusy}
-                                    aria-label={`Xóa chương ${chapter.chapterNumber}`}
-                                    className="text-rose-400 hover:text-rose-300"
-                                  >
-                                    {deleteBusy ? (
-                                      <LoaderCircle className="animate-spin" aria-hidden="true" />
-                                    ) : (
-                                      <Trash2 aria-hidden="true" />
-                                    )}
-                                  </Button>
-                                ) : null}
-                              </div>
-                            </div>
-                            {previewLink?.id === chapter.id ? (
-                              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-web-title/20 bg-web-title/5 px-3 py-2">
-                                <span className="text-xs text-neutral-400">Liên kết xem trước:</span>
-                                <a
-                                  href={previewLink.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-xs font-semibold text-web-title hover:underline"
-                                >
-                                  Mở chương {chapter.chapterNumber}
-                                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                                </a>
-                              </div>
+                                {deleteBusy ? (
+                                  <LoaderCircle className="animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <Trash2 aria-hidden="true" />
+                                )}
+                              </Button>
                             ) : null}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
+                          </div>
+                        </div>
+                        {previewLink?.id === chapter.id ? (
+                          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-web-title/20 bg-web-title/5 px-3 py-2">
+                            <span className="text-xs text-neutral-400">Liên kết xem trước:</span>
+                            <a
+                              href={previewLink.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-web-title hover:underline"
+                            >
+                              Mở chương {chapter.chapterNumber}
+                              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                            </a>
+                          </div>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                  </ul>
+                  <DashboardPagination
+                    page={chapterPage}
+                    pageSize={CHAPTERS_PER_PAGE}
+                    totalItems={selectedChapters.length}
+                    onPageChange={setChapterPage}
+                  />
                 </>
               )}
             </div>
@@ -678,7 +675,7 @@ export function StoryWorkspace({
             <EmptyState
               icon={BookOpen}
               title="Chọn một truyện"
-              description="Chọn truyện ở danh sách bên trái để quản lý chương, hoặc tạo một truyện mới."
+              description="Chọn truyện ở danh sách bên trái để quản lý chương ảnh, hoặc tạo một truyện mới."
               action={
                 <Button type="button" onClick={openNewStory}>
                   <Plus aria-hidden="true" />
@@ -689,6 +686,65 @@ export function StoryWorkspace({
           )}
         </DashboardPanel>
       </div>
+
+      <DashboardModal
+        open={Boolean(storyPanel)}
+        onClose={() => {
+          if (storySaving) return;
+          setStoryPanel(null);
+          setStoryFormError("");
+        }}
+        maxWidthClass="max-w-4xl"
+      >
+        {storyPanel ? (
+          <StoryForm
+            key={storyPanel.kind === "edit" ? `edit-${storyPanel.story.id}` : "new"}
+            mode={mode}
+            story={storyPanel.kind === "edit" ? storyPanel.story : undefined}
+            categories={categories}
+            categoriesLoading={categoriesLoading}
+            busy={storySaving}
+            serverError={storyFormError}
+            onCancel={() => {
+              setStoryPanel(null);
+              setStoryFormError("");
+            }}
+            onSubmit={handleSaveStory}
+            onUploadCover={(file) => uploadDashboardCover(mode, file)}
+          />
+        ) : null}
+      </DashboardModal>
+
+      <DashboardModal
+        open={Boolean(chapterPanel && selectedStory)}
+        onClose={() => setChapterPanel(null)}
+        maxWidthClass="max-w-4xl"
+      >
+        {chapterPanel && selectedStory ? (
+          editingChapter || chapterPanel.chapterId == null ? (
+            <ChapterEditor
+              key={`${selectedStory.id}-${chapterPanel.chapterId ?? "new"}-${nextChapterNumber}`}
+              mode={mode}
+              story={selectedStory}
+              chapter={editingChapter}
+              initialChapterNumber={nextChapterNumber}
+              onCancel={() => setChapterPanel(null)}
+              onSaved={handleChapterSaved}
+            />
+          ) : (
+            <EmptyState
+              icon={FileText}
+              title="Không tìm thấy chương"
+              description="Chương có thể đã bị xóa. Hãy tải lại danh sách truyện."
+              action={
+                <Button type="button" variant="outline" size="sm" onClick={() => void loadStories(selectedStory.id)}>
+                  Tải lại
+                </Button>
+              }
+            />
+          )
+        ) : null}
+      </DashboardModal>
     </div>
   );
 }

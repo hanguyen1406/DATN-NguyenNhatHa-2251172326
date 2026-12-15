@@ -9,6 +9,7 @@ import type {
   BackendRole,
   CategoryDeletionResult,
   CategoryPayload,
+  ChapterPagesResponse,
   ChapterPayload,
   ChapterPreview,
   CommentStatus,
@@ -197,6 +198,56 @@ export async function saveDashboardChapter(
   return unwrapObject(data);
 }
 
+export async function saveDashboardImageChapter(
+  mode: DashboardMode,
+  storyId: number,
+  chapterId: number | undefined,
+  formData: FormData,
+): Promise<DashboardChapter> {
+  const storyPath =
+    mode === "author"
+      ? `/api/author/stories/${storyId}/chapters/images`
+      : `/api/admin/manga/${storyId}/chapters/images`;
+  const chapterPath = `/api/${mode}/chapters/${chapterId}/images`;
+  const { data } = await axios({
+    method: "POST",
+    url: chapterId == null ? storyPath : chapterPath,
+    data: formData,
+  });
+  return unwrapObject(data);
+}
+
+export async function getDashboardChapterPages(
+  mode: DashboardMode,
+  chapterId: number,
+): Promise<ChapterPagesResponse> {
+  const { data } = await axios.get<unknown>(`/api/${mode}/chapters/${chapterId}/pages`);
+  return unwrapObject<ChapterPagesResponse>(data);
+}
+
+export async function deleteDashboardChapterPage(
+  mode: DashboardMode,
+  chapterId: number,
+  pageId: number,
+): Promise<{ success: boolean; totalPages: number }> {
+  const { data } = await axios.delete<unknown>(
+    `/api/${mode}/chapters/${chapterId}/pages/${pageId}`,
+  );
+  return unwrapObject<{ success: boolean; totalPages: number }>(data);
+}
+
+export async function reorderDashboardChapterPages(
+  mode: DashboardMode,
+  chapterId: number,
+  pageIds: number[],
+): Promise<{ success: boolean; totalPages: number }> {
+  const { data } = await axios.put<unknown>(
+    `/api/${mode}/chapters/${chapterId}/pages/reorder`,
+    { pageIds },
+  );
+  return unwrapObject<{ success: boolean; totalPages: number }>(data);
+}
+
 export async function deleteDashboardChapter(
   mode: DashboardMode,
   id: number,
@@ -259,6 +310,23 @@ export async function updateAdminUserStatus(
 
 export async function deleteAdminUser(id: number): Promise<void> {
   await axios.delete(`/api/admin/users/${id}`);
+}
+
+export async function resetAdminUserSession(id: number): Promise<{ message: string; authVersion: number }> {
+  const { data } = await axios.post<unknown>(`/api/admin/users/${id}/reset-session`);
+  return unwrapObject<{ message: string; authVersion: number }>(data);
+}
+
+export async function resetAdminUserPassword(id: number, newPassword: string): Promise<{ message: string }> {
+  const { data } = await axios.post<unknown>(`/api/admin/users/${id}/reset-password`, {
+    newPassword,
+  });
+  return unwrapObject<{ message: string }>(data);
+}
+
+export async function resetAdminAntiBotCache(): Promise<{ message: string; clearedEntries: number }> {
+  const { data } = await axios.post<unknown>("/api/admin/antibot/reset-cache");
+  return unwrapObject<{ message: string; clearedEntries: number }>(data);
 }
 
 export async function getAdminComments(

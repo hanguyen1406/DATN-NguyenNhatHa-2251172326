@@ -117,6 +117,12 @@ public class AntiBotSecurityService {
         nonceCache.entrySet().removeIf(entry -> entry.getValue() < now);
     }
 
+    public int clearNonceCache() {
+        int cleared = nonceCache.size();
+        nonceCache.clear();
+        return cleared;
+    }
+
     private void logAttempt(VerifySignatureRequest req, String ip, String ua, boolean allowed, String reason) {
         try {
             DeviceFingerprintLog logEntry = DeviceFingerprintLog.builder()

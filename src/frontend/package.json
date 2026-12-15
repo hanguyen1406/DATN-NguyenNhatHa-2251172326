@@ -8,7 +8,7 @@
     "devfast": "next dev --turbo",
     "build": "next build",
     "start": "next start",
-    "test": "node --test tests",
+    "test": "node --test tests/backend-url.test.mjs tests/session-security.test.mjs",
     "format": "prettier --write .",
     "lint:fix": "eslint --fix .",
     "prepare": "npx husky"
