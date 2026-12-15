@@ -16,6 +16,7 @@ import Iconify from "@/components/iconify";
 import { DataLoader } from "@/components/DataLoader";
 
 import { Button } from "../Button";
+import { DashboardConfirmModal } from "../dashboard/ui";
 import { ErrorDisplay } from "../error-display";
 
 const FALLBACK_COVER = "/images/truyendex-loading.jpg";
@@ -35,6 +36,7 @@ function getErrorMessage(error: unknown) {
 export default function FollowingList() {
   const { user, isAuthenticated, error: authError } = useAuth();
   const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
+  const [confirmUnfollowId, setConfirmUnfollowId] = useState<string | null>(null);
   const { data, mutate, isLoading, error } = useSWR<FollowsResponse, Error>(
     isAuthenticated && user ? [FOLLOWS_CACHE_KEY, user.id] : null,
     getFollows,
@@ -51,11 +53,10 @@ export default function FollowingList() {
 
   const unfollow = useCallback(
     async (mangaId: string) => {
-      if (!confirm("Bạn có chắc chắn muốn bỏ theo dõi truyện này?")) return;
-
       const previousItem = data?.data.find(
         (item) => item.series_uuid === mangaId,
       );
+      setConfirmUnfollowId(null);
       setPending(mangaId, true);
 
       await mutate(
@@ -197,7 +198,7 @@ export default function FollowingList() {
                       </figure>
                       <Button
                         type="button"
-                        onClick={() => void unfollow(series.series_uuid)}
+                        onClick={() => setConfirmUnfollowId(series.series_uuid)}
                         disabled={isPending}
                         icon={<Iconify icon="fa:times-circle" />}
                         className="mt-2 w-full"
@@ -223,6 +224,19 @@ export default function FollowingList() {
           </DataLoader>
         </div>
       </div>
+
+      <DashboardConfirmModal
+        open={confirmUnfollowId !== null}
+        title="Bỏ theo dõi truyện này?"
+        description="Truyện sẽ được gỡ khỏi danh sách theo dõi của bạn."
+        confirmLabel="Bỏ theo dõi"
+        variant="warning"
+        busy={confirmUnfollowId !== null && pendingIds.has(confirmUnfollowId)}
+        onConfirm={() => {
+          if (confirmUnfollowId) void unfollow(confirmUnfollowId);
+        }}
+        onCancel={() => setConfirmUnfollowId(null)}
+      />
     </div>
   );
 }

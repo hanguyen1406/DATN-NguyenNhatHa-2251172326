@@ -1,0 +1,14 @@
+component,operation,input_label,orig_bytes,output_bytes,size_overhead_pct,warmup,runs,median_ms,p95_ms,mean_ms,min_ms,max_ms,verified
+Java MatrixCipherService,encryptImage_2D_permutation_png,600x900,1756131,1750338,-0.33,5,30,205.343,297.701,231.619,178.02,730.162,True
+Java MatrixCipherService,encryptImage_2D_permutation_png,800x1200,3120832,3047934,-2.336,5,30,417.788,644.736,451.785,321.165,1086.449,True
+Java MatrixCipherService,encryptImage_2D_permutation_png,1200x1800,7021185,6603748,-5.945,5,30,698.287,899.952,725.616,632.96,933.441,True
+Java ContentProtectionService,encrypt_T24C_v1,4KB,4530,5166,14.04,5,30,1.299,4.382,1.997,0.865,7.669,True
+Java ContentProtectionService,decrypt_T24C_v1,4KB,5166,4530,0.0,5,30,0.505,0.762,0.468,0.31,0.818,True
+Java ContentProtectionService,encrypt_T24C_v1,32KB,36240,40844,12.704,5,30,4.822,6.321,4.886,3.716,6.41,True
+Java ContentProtectionService,decrypt_T24C_v1,32KB,40844,36240,0.0,5,30,2.342,4.723,2.727,1.953,5.215,True
+Java ContentProtectionService,encrypt_T24C_v1,128KB,144974,163170,12.551,5,30,15.343,30.561,17.143,12.825,35.774,True
+Java ContentProtectionService,decrypt_T24C_v1,128KB,163170,144974,0.0,5,30,9.92,18.61,11.522,7.822,22.173,True
+Obscura VM (secure-reader-vm.js),decryptToCanvas_2D_permutation,600x900,3240000,2160000,0,5,30,179.602,314.038,205.929,163.943,321.641,True
+Obscura VM (secure-reader-vm.js),decryptToCanvas_2D_permutation,800x1200,5760000,3840000,0,5,30,229.506,257.675,233.521,215.383,262.581,True
+Obscura VM (secure-reader-vm.js),decryptToCanvas_2D_permutation,1200x1800,12960000,8640000,0,5,30,361.499,554.183,397.312,332.698,786.337,True
+Obscura VM (secure-reader-vm.js),sign_antibot_payload,chapterId=101,0,0,0,5,30,69.966,83.852,71.128,62.758,96.47,True

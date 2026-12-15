@@ -31,6 +31,7 @@ import {
 } from "./client";
 import { StoryForm } from "./story-form";
 import {
+  DashboardConfirmModal,
   DashboardError,
   DashboardModal,
   DashboardNotice,
@@ -82,6 +83,13 @@ export function StoryWorkspace({
   const [storySaving, setStorySaving] = useState(false);
   const [storyFormError, setStoryFormError] = useState("");
   const [busyAction, setBusyAction] = useState("");
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    variant?: "danger" | "warning";
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
   const [previewLink, setPreviewLink] = useState<{ id: number; url: string } | null>(null);
   const [storyPage, setStoryPage] = useState(1);
   const [chapterPage, setChapterPage] = useState(1);
@@ -153,12 +161,7 @@ export function StoryWorkspace({
     return filteredStories.slice(start, start + STORIES_PER_PAGE);
   }, [filteredStories, storyPage]);
 
-  const canDiscardStoryForm = () =>
-    !storyPanel ||
-    window.confirm("Bỏ các thay đổi chưa lưu trong biểu mẫu truyện?");
-
   const selectStory = (id: number) => {
-    if (!canDiscardStoryForm()) return;
     setSelectedStoryId(id);
     setStoryPanel(null);
     setChapterPanel(null);
@@ -168,7 +171,6 @@ export function StoryWorkspace({
   };
 
   const openNewStory = () => {
-    if (!canDiscardStoryForm()) return;
     setStoryPanel({ kind: "new" });
     setChapterPanel(null);
     setStoryFormError("");
@@ -177,7 +179,6 @@ export function StoryWorkspace({
   };
 
   const openEditStory = (story: DashboardStory) => {
-    if (!canDiscardStoryForm()) return;
     setSelectedStoryId(story.id);
     setStoryPanel({ kind: "edit", story });
     setChapterPanel(null);
@@ -210,14 +211,7 @@ export function StoryWorkspace({
     }
   };
 
-  const handleDeleteStory = async (story: DashboardStory) => {
-    if (
-      !window.confirm(
-        `Xóa truyện “${story.title}” và toàn bộ chương của truyện này? Thao tác này không thể hoàn tác.`,
-      )
-    ) {
-      return;
-    }
+  const executeDeleteStory = async (story: DashboardStory) => {
     setBusyAction(`story-${story.id}`);
     setActionError("");
     setNotice("");
@@ -228,12 +222,25 @@ export function StoryWorkspace({
       }
       if (selectedStoryId === story.id) setChapterPanel(null);
       setNotice("Đã xóa truyện.");
+      setConfirmDialog(null);
       await loadStories();
     } catch (error) {
       setActionError(getDashboardErrorMessage(error, "Không thể xóa truyện."));
+      setConfirmDialog(null);
     } finally {
       setBusyAction("");
     }
+  };
+
+  const handleDeleteStory = (story: DashboardStory) => {
+    setConfirmDialog({
+      title: `Xóa truyện “${story.title}”?`,
+      description:
+        "Toàn bộ chương và trang ảnh mã hóa trên MinIO của truyện này sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.",
+      confirmLabel: "Xóa truyện",
+      variant: "danger",
+      onConfirm: () => executeDeleteStory(story),
+    });
   };
 
   const handleChapterSaved = async (chapter: DashboardChapter) => {
@@ -247,17 +254,11 @@ export function StoryWorkspace({
     setChapterPanel({ chapterId: chapter.id });
   };
 
-  const handleChapterStatus = async (
+  const executeChapterStatus = async (
     chapter: DashboardChapter,
     status: ChapterStatus,
   ) => {
     if (!selectedStory) return;
-    if (
-      status === "DRAFT" &&
-      !window.confirm(`Thu hồi chương ${chapter.chapterNumber} về bản nháp?`)
-    ) {
-      return;
-    }
     setBusyAction(`chapter-status-${chapter.id}`);
     setActionError("");
     setNotice("");
@@ -269,24 +270,37 @@ export function StoryWorkspace({
           : `Đã chuyển chương ${chapter.chapterNumber} về bản nháp.`,
       );
       setChapterPanel(null);
+      setConfirmDialog(null);
       await loadStories(selectedStory.id);
     } catch (error) {
       setActionError(
         getDashboardErrorMessage(error, "Không thể thay đổi trạng thái chương."),
       );
+      setConfirmDialog(null);
     } finally {
       setBusyAction("");
     }
   };
 
-  const handleDeleteChapter = async (chapter: DashboardChapter) => {
-    if (
-      !window.confirm(
-        `Xóa chương ${chapter.chapterNumber}? Nội dung đã lưu của chương này cũng sẽ bị xóa.`,
-      )
-    ) {
+  const handleChapterStatus = (
+    chapter: DashboardChapter,
+    status: ChapterStatus,
+  ) => {
+    if (!selectedStory) return;
+    if (status === "DRAFT") {
+      setConfirmDialog({
+        title: `Thu hồi chương ${chapter.chapterNumber} về bản nháp?`,
+        description: "Độc giả sẽ không thể xem chương này cho đến khi bạn công bố lại.",
+        confirmLabel: "Thu hồi bản nháp",
+        variant: "warning",
+        onConfirm: () => executeChapterStatus(chapter, status),
+      });
       return;
     }
+    void executeChapterStatus(chapter, status);
+  };
+
+  const executeDeleteChapter = async (chapter: DashboardChapter) => {
     setBusyAction(`chapter-${chapter.id}`);
     setActionError("");
     setNotice("");
@@ -294,12 +308,25 @@ export function StoryWorkspace({
       await deleteDashboardChapter(mode, chapter.id);
       if (chapterPanel?.chapterId === chapter.id) setChapterPanel(null);
       setNotice(`Đã xóa chương ${chapter.chapterNumber}.`);
+      setConfirmDialog(null);
       await loadStories(selectedStory?.id);
     } catch (error) {
       setActionError(getDashboardErrorMessage(error, "Không thể xóa chương."));
+      setConfirmDialog(null);
     } finally {
       setBusyAction("");
     }
+  };
+
+  const handleDeleteChapter = (chapter: DashboardChapter) => {
+    setConfirmDialog({
+      title: `Xóa chương ${chapter.chapterNumber}?`,
+      description:
+        "Toàn bộ trang ảnh mã hóa của chương này trên MinIO sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.",
+      confirmLabel: "Xóa chương",
+      variant: "danger",
+      onConfirm: () => executeDeleteChapter(chapter),
+    });
   };
 
   const handlePreview = async (chapter: DashboardChapter) => {
@@ -745,6 +772,19 @@ export function StoryWorkspace({
           )
         ) : null}
       </DashboardModal>
+
+      <DashboardConfirmModal
+        open={confirmDialog !== null}
+        title={confirmDialog?.title || ""}
+        description={confirmDialog?.description || ""}
+        confirmLabel={confirmDialog?.confirmLabel}
+        variant={confirmDialog?.variant || "danger"}
+        busy={Boolean(busyAction)}
+        onConfirm={() => {
+          if (confirmDialog) void confirmDialog.onConfirm();
+        }}
+        onCancel={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }
