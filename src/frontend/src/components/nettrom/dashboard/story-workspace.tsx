@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/nettrom/Button";
 import Input from "@/components/nettrom/input";
+import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
 import { ChapterEditor } from "./chapter-editor";
 import {
   deleteDashboardChapter,
@@ -588,7 +589,15 @@ export function StoryWorkspace({
                       <span className="flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-neutral-700 bg-neutral-800">
                         {story.coverUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={story.coverUrl} alt="" className="h-full w-full object-cover" />
+                          <img
+                            src={
+                              story.coverUrl.startsWith("/api/")
+                                ? `${getBackendBaseUrl()}${story.coverUrl}`
+                                : story.coverUrl
+                            }
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
                         ) : (
                           <BookOpen className="h-5 w-5 text-neutral-500" aria-hidden="true" />
                         )}

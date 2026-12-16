@@ -48,7 +48,7 @@ public class ChapterController {
     private final Map<String, AccessWindow> accessWindows = new ConcurrentHashMap<>();
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> getChapterDetail(@PathVariable Long id,
+    public ResponseEntity<?> getChapterDetail(@PathVariable("id") Long id,
                                               @RequestParam(value = "preview", defaultValue = "false") boolean preview,
                                               Authentication authentication) {
         Optional<Chapter> chapterOpt = chapterRepository.findById(id);
@@ -101,7 +101,7 @@ public class ChapterController {
     }
 
     @PostMapping("/{id}/access")
-    public ResponseEntity<?> requestChapterAccess(@PathVariable Long id,
+    public ResponseEntity<?> requestChapterAccess(@PathVariable("id") Long id,
                                                   @RequestBody(required = false) VerifySignatureRequest request,
                                                   HttpServletRequest servletRequest,
                                                   Authentication authentication) {
@@ -213,7 +213,7 @@ public class ChapterController {
     }
 
     @GetMapping("/{id}/content")
-    public ResponseEntity<?> getEncryptedContent(@PathVariable Long id,
+    public ResponseEntity<?> getEncryptedContent(@PathVariable("id") Long id,
                                                  @RequestHeader(value = "Authorization", required = false) String authorization,
                                                  @RequestHeader(value = "X-Device-Fingerprint", required = false) String fingerprint) {
         String token = null;
@@ -275,7 +275,7 @@ public class ChapterController {
     }
 
     @GetMapping("/{id}/pages")
-    public ResponseEntity<?> getLegacyChapterPages(@PathVariable Long id, Authentication authentication) {
+    public ResponseEntity<?> getLegacyChapterPages(@PathVariable("id") Long id, Authentication authentication) {
         Chapter chapter = chapterRepository.findById(id).orElseThrow(() -> new ChapterNotFoundException(id));
         User user = (User) authentication.getPrincipal();
         if (!canAccess(chapter, user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();

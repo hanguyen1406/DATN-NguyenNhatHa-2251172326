@@ -21,7 +21,7 @@ public class CategoryController {
     }
 
     @GetMapping("/{idOrSlug}")
-    public ResponseEntity<CategoryDto> getCategory(@PathVariable String idOrSlug) {
+    public ResponseEntity<CategoryDto> getCategory(@PathVariable("idOrSlug") String idOrSlug) {
         return categoryService.getCategoryByIdOrSlug(idOrSlug)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());

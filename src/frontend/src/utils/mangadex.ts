@@ -1,5 +1,6 @@
 import { MangadexApi } from "@/api";
 import { Constants } from "@/constants";
+import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
 import { LocalizedString } from "@/types/mangadex";
 import { Chapter, ExtendManga, Relationship } from "@/types/mangadex";
 import axios from "axios";
@@ -172,7 +173,8 @@ export class MangaDexUtils {
       const coverPath = fileName.trim();
       if (/^https?:\/\//i.test(coverPath)) return coverPath;
       if (/^\/?api\/images\//i.test(coverPath)) {
-        return coverPath.startsWith("/") ? coverPath : `/${coverPath}`;
+        const normalized = coverPath.startsWith("/") ? coverPath : `/${coverPath}`;
+        return `${getBackendBaseUrl()}${normalized}`;
       }
       const originalUrl = `https://mangadex.org/covers/${manga.id}/${coverPath}.${size}.jpg`;
       // use proxy because mangadex is blocked in some countries

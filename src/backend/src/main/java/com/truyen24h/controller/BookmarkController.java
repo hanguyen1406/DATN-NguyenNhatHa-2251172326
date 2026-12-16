@@ -39,7 +39,7 @@ public class BookmarkController {
 
     @PostMapping("/{mangaSlug}")
     @Transactional
-    public ResponseEntity<?> addBookmark(@PathVariable String mangaSlug, Authentication authentication) {
+    public ResponseEntity<?> addBookmark(@PathVariable("mangaSlug") String mangaSlug, Authentication authentication) {
         User user = currentUser(authentication);
         String slug = mangaSlug == null ? "" : mangaSlug.trim();
         Manga manga = mangaRepository.findBySlug(slug)
@@ -62,7 +62,7 @@ public class BookmarkController {
 
     @DeleteMapping("/{mangaSlug}")
     @Transactional
-    public ResponseEntity<?> removeBookmark(@PathVariable String mangaSlug, Authentication authentication) {
+    public ResponseEntity<?> removeBookmark(@PathVariable("mangaSlug") String mangaSlug, Authentication authentication) {
         User user = currentUser(authentication);
         String slug = mangaSlug == null ? "" : mangaSlug.trim();
         if (slug.isEmpty()) return ResponseEntity.badRequest().body(Map.of("message", "Đường dẫn truyện không hợp lệ"));

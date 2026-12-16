@@ -5,6 +5,7 @@ import { ImagePlus, LoaderCircle, Save, Upload, X } from "lucide-react";
 import { Alert } from "@/components/nettrom/Alert";
 import { Button } from "@/components/nettrom/Button";
 import Input from "@/components/nettrom/input";
+import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
 import { getDashboardErrorMessage } from "./client";
 import { DashboardSelect } from "./ui";
 import type {
@@ -350,7 +351,11 @@ export function StoryForm({
             {values.coverUrl ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
-                src={values.coverUrl}
+                src={
+                  values.coverUrl.startsWith("/api/")
+                    ? `${getBackendBaseUrl()}${values.coverUrl}`
+                    : values.coverUrl
+                }
                 alt="Bìa"
                 className="h-[76px] w-14 shrink-0 rounded-lg border border-neutral-700 object-cover"
               />

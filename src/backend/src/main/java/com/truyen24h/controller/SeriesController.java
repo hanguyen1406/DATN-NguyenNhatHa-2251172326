@@ -31,8 +31,8 @@ public class SeriesController {
 
     @GetMapping("/homepage")
     public ResponseEntity<?> getHomepageSeries(
-            @RequestParam(defaultValue = "28") int limit,
-            @RequestParam(defaultValue = "1") int page) {
+            @RequestParam(value = "limit", defaultValue = "28") int limit,
+            @RequestParam(value = "page", defaultValue = "1") int page) {
         int safeLimit = Math.max(1, Math.min(limit, 100));
         int safePage = Math.max(1, page);
         List<Manga> allPublished = mangaRepository.findByVisibilityOrderByUpdatedAtDesc("PUBLISHED");

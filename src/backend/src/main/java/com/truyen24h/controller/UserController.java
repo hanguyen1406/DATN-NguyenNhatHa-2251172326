@@ -60,7 +60,7 @@ public class UserController {
     }
 
     @GetMapping("/read-list")
-    public ResponseEntity<?> getReadList(@RequestParam(defaultValue = "1") int page, Authentication authentication) {
+    public ResponseEntity<?> getReadList(@RequestParam(value = "page", defaultValue = "1") int page, Authentication authentication) {
         User user = currentUser(authentication);
         int safePage = Math.max(1, page);
         Page<ReadingHistory> historyPage = readingHistoryRepository.findByUsernameOrderByUpdatedAtDesc(
@@ -127,7 +127,7 @@ public class UserController {
 
     @DeleteMapping("/read-list/{mangaSlug}")
     @Transactional
-    public ResponseEntity<?> deleteReadListItem(@PathVariable String mangaSlug, Authentication authentication) {
+    public ResponseEntity<?> deleteReadListItem(@PathVariable("mangaSlug") String mangaSlug, Authentication authentication) {
         User user = currentUser(authentication);
         String slug = mangaSlug == null ? "" : mangaSlug.trim();
         if (slug.isEmpty()) return badRequest("Đường dẫn truyện không hợp lệ");
@@ -136,7 +136,7 @@ public class UserController {
     }
 
     @GetMapping("/reading-progress/{chapterId}")
-    public ResponseEntity<?> getReadingProgress(@PathVariable Long chapterId, Authentication authentication) {
+    public ResponseEntity<?> getReadingProgress(@PathVariable("chapterId") Long chapterId, Authentication authentication) {
         User user = currentUser(authentication);
         Chapter chapter = chapterRepository.findById(chapterId).orElse(null);
         if (chapter == null || !"PUBLISHED".equalsIgnoreCase(chapter.getStatus())

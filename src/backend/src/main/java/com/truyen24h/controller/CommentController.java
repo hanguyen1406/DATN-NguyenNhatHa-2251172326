@@ -36,11 +36,11 @@ public class CommentController {
 
     @GetMapping({"", "/list"})
     public ResponseEntity<?> getComments(
-            @RequestParam(defaultValue = "chapter") String type,
+            @RequestParam(value = "type", defaultValue = "chapter") String type,
             @RequestParam(required = false, name = "typeId") String typeIdParam,
             @RequestParam(required = false, name = "type_id") String typeIdSnake,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int limit) {
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            @RequestParam(value = "limit", defaultValue = "10") int limit) {
         int safePage = Math.max(1, page);
         int safeLimit = Math.min(50, Math.max(1, limit));
         String typeId = typeIdParam != null ? typeIdParam : typeIdSnake != null ? typeIdSnake : "";
@@ -62,7 +62,7 @@ public class CommentController {
     }
 
     @GetMapping("/recent")
-    public ResponseEntity<?> getRecentComments(@RequestParam(defaultValue = "20") int limit) {
+    public ResponseEntity<?> getRecentComments(@RequestParam(value = "limit", defaultValue = "20") int limit) {
         int safeLimit = Math.min(50, Math.max(1, limit));
         List<Map<String, Object>> comments = commentRepository
                 .findRecentVisibleComments(PageRequest.of(0, safeLimit))
@@ -160,7 +160,7 @@ public class CommentController {
     }
 
     @PostMapping("/{id}/like")
-    public ResponseEntity<?> likeComment(@PathVariable Long id) {
+    public ResponseEntity<?> likeComment(@PathVariable("id") Long id) {
         return commentRepository.findById(id)
                 .filter(comment -> "VISIBLE".equals(comment.getStatus()) && isTargetVisible(comment))
                 .map(comment -> {

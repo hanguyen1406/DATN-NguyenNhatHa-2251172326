@@ -311,6 +311,47 @@ export default function SecureChapterReader({
   );
 }
 
+// Bounded decode queue so at most 2 pages fetch/decrypt concurrently,
+// preventing CPU spikes and main-thread jank on long chapters (70+ pages).
+const MAX_CONCURRENT_DECODES = 2;
+let activeDecodes = 0;
+const pendingDecodeQueue: Array<() => void> = [];
+
+function scheduleDecodeSlot(task: () => Promise<void>): () => void {
+  let cancelled = false;
+  const run = () => {
+    if (cancelled) {
+      drainDecodeQueue();
+      return;
+    }
+    activeDecodes += 1;
+    void task().finally(() => {
+      activeDecodes = Math.max(0, activeDecodes - 1);
+      // Yield 16ms so Chrome stays responsive and GC can reclaim temp buffers
+      window.setTimeout(drainDecodeQueue, 16);
+    });
+  };
+
+  if (activeDecodes < MAX_CONCURRENT_DECODES) {
+    run();
+  } else {
+    pendingDecodeQueue.push(run);
+  }
+
+  return () => {
+    cancelled = true;
+    const idx = pendingDecodeQueue.indexOf(run);
+    if (idx >= 0) pendingDecodeQueue.splice(idx, 1);
+  };
+}
+
+function drainDecodeQueue() {
+  while (activeDecodes < MAX_CONCURRENT_DECODES && pendingDecodeQueue.length > 0) {
+    const next = pendingDecodeQueue.shift();
+    if (next) next();
+  }
+}
+
 function EncryptedCanvasPage({
   page,
   matrixSeed,
@@ -318,69 +359,160 @@ function EncryptedCanvasPage({
   page: ReaderEncryptedPage;
   matrixSeed: number;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [shouldLoad, setShouldLoad] = useState(page.pageNumber <= 3);
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+
+  // Lazy-load pages near the viewport (~1.5 screens ahead).
+  // Once loaded & decrypted, keep the canvas intact so scrolling back up is instant.
+  useEffect(() => {
+    if (shouldLoad) return;
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setShouldLoad(true);
+      return;
+    }
+
+    const loadObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setShouldLoad(true);
+          loadObserver.disconnect();
+        }
+      },
+      { rootMargin: "1200px 0px 1200px 0px" },
+    );
+
+    loadObserver.observe(el);
+    return () => {
+      loadObserver.disconnect();
+    };
+  }, [shouldLoad]);
+
+  // Release canvas GPU/RAM backing store only when leaving/unmounting the chapter
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return () => {
+      if (canvas && (canvas.width > 0 || canvas.height > 0)) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    };
+  }, []);
 
   useEffect(() => {
+    if (!shouldLoad) return;
+
     let cancelled = false;
     let objectUrl = "";
+    const abortController = new AbortController();
     setStatus("loading");
 
-    const isDirectPresignedUrl = /^https?:\/\//i.test(page.scrambledImageUrl);
-    const loadBlob: Promise<Blob> = isDirectPresignedUrl
-      ? fetch(page.scrambledImageUrl, { mode: "cors", credentials: "omit" }).then((res) => {
-          if (!res.ok) throw new Error(`MinIO HTTP ${res.status}`);
-          return res.blob();
-        })
-      : axios
-          .get<Blob>(page.scrambledImageUrl, { responseType: "blob" })
-          .then(({ data }) => data);
+    const cancelQueued = scheduleDecodeSlot(async () => {
+      if (cancelled) return;
+      try {
+        const isDirectPresignedUrl = /^https?:\/\//i.test(page.scrambledImageUrl);
+        const blob: Blob = isDirectPresignedUrl
+          ? await fetch(page.scrambledImageUrl, {
+              mode: "cors",
+              credentials: "omit",
+              signal: abortController.signal,
+            }).then((res) => {
+              if (!res.ok) throw new Error(`MinIO HTTP ${res.status}`);
+              return res.blob();
+            })
+          : (
+              await axios.get<Blob>(page.scrambledImageUrl, {
+                responseType: "blob",
+                signal: abortController.signal,
+              })
+            ).data;
 
-    void loadBlob
-      .then((blob) => {
         if (cancelled) return;
         objectUrl = URL.createObjectURL(blob);
-        const img = new Image();
-        img.onload = () => {
-          if (cancelled) return;
-          const canvas = canvasRef.current;
-          const vmCore = typeof window !== "undefined" ? window.__TRUYEN24H_VM_CORE__ : undefined;
-          if (!canvas || !vmCore || typeof vmCore.decryptToCanvas !== "function") {
-            setStatus("error");
-            return;
-          }
-          try {
-            vmCore.decryptToCanvas(canvas, img, page.origHeight, page.origWidth, matrixSeed);
-            setStatus("ready");
-          } catch (decryptErr) {
-            console.error("[SecureReader] decryptToCanvas failed for page", page.pageNumber, decryptErr);
-            setStatus("error");
-          } finally {
-            URL.revokeObjectURL(objectUrl);
-            objectUrl = "";
-          }
-        };
-        img.onerror = () => {
-          if (!cancelled) setStatus("error");
-        };
-        img.src = objectUrl;
-      })
-      .catch(() => {
+
+        await new Promise<void>((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              if (cancelled) {
+                resolve();
+                return;
+              }
+              const canvas = canvasRef.current;
+              const vmCore =
+                typeof window !== "undefined" ? window.__TRUYEN24H_VM_CORE__ : undefined;
+              if (!canvas || !vmCore || typeof vmCore.decryptToCanvas !== "function") {
+                reject(new Error("VM core unavailable"));
+                return;
+              }
+              vmCore.decryptToCanvas(canvas, img, page.origHeight, page.origWidth, matrixSeed);
+              setStatus("ready");
+              resolve();
+            } catch (decryptErr) {
+              console.error(
+                "[SecureReader] decryptToCanvas failed for page",
+                page.pageNumber,
+                decryptErr,
+              );
+              reject(decryptErr);
+            } finally {
+              img.onload = null;
+              img.onerror = null;
+              img.src = "";
+              if (objectUrl) {
+                URL.revokeObjectURL(objectUrl);
+                objectUrl = "";
+              }
+            }
+          };
+          img.onerror = () => {
+            img.onload = null;
+            img.onerror = null;
+            if (objectUrl) {
+              URL.revokeObjectURL(objectUrl);
+              objectUrl = "";
+            }
+            reject(new Error("Image load error"));
+          };
+          img.src = objectUrl;
+        });
+      } catch {
         if (!cancelled) setStatus("error");
-      });
+      }
+    });
 
     return () => {
       cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      cancelQueued();
+      abortController.abort();
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        objectUrl = "";
+      }
     };
-  }, [page.id, page.scrambledImageUrl, page.origHeight, page.origWidth, matrixSeed]);
+  }, [shouldLoad, page.id, page.scrambledImageUrl, page.origHeight, page.origWidth, page.pageNumber, matrixSeed]);
+
+  const aspectRatio =
+    page.origWidth > 0 && page.origHeight > 0
+      ? `${page.origWidth} / ${page.origHeight}`
+      : undefined;
 
   return (
-    <div className="relative w-full overflow-hidden rounded-lg bg-neutral-950">
-      {status === "loading" ? (
+    <div
+      ref={containerRef}
+      style={{ aspectRatio }}
+      className="relative flex w-full items-center justify-center overflow-hidden rounded-lg bg-neutral-950"
+    >
+      {status === "idle" || status === "loading" ? (
         <div className="flex min-h-[260px] flex-col items-center justify-center gap-2 text-xs text-neutral-400">
           <LoaderCircle className="h-6 w-6 animate-spin text-web-title" />
-          <span>Đang giải mã trang {page.pageNumber} bằng VM...</span>
+          <span>
+            {status === "loading"
+              ? `Đang giải mã trang ${page.pageNumber}...`
+              : `Trang ${page.pageNumber}`}
+          </span>
         </div>
       ) : null}
       {status === "error" ? (
