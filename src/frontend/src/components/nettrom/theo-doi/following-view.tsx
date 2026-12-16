@@ -1,23 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { LockKeyhole } from "lucide-react";
-import { useState } from "react";
 
 import { Constants } from "@/constants";
 import { useAuth } from "@/hooks/useAuth";
 import { DataLoader } from "@/components/DataLoader";
 
 import FollowingList from "./following-list";
-import FollowingSync from "./following-sync";
 
 export default function FollowingView() {
   const { loading, isAuthenticated } = useAuth();
-  const params = useSearchParams();
-  const [tab, setTab] = useState<"following" | "sync">(
-    params.get("tab") === "sync" ? "sync" : "following",
-  );
 
   return (
     <div id="follow-content-section" className="center-side col-md-8">
@@ -48,27 +41,7 @@ export default function FollowingView() {
               </Link>
             </div>
           ) : (
-            <>
-              <div className="mrt15">
-                <ul
-                  className="comment-nav text-center"
-                  style={{ fontSize: 16, marginBottom: 15 }}
-                >
-                  <li className={tab === "following" ? "active" : ""}>
-                    <button type="button" onClick={() => setTab("following")}>
-                      Đang theo dõi
-                    </button>
-                  </li>
-                  <li className={tab === "sync" ? "active" : ""}>
-                    <button type="button" onClick={() => setTab("sync")}>
-                      Đồng bộ
-                    </button>
-                  </li>
-                </ul>
-              </div>
-              {tab === "following" && <FollowingList />}
-              {tab === "sync" && <FollowingSync />}
-            </>
+            <FollowingList />
           )}
         </DataLoader>
       </div>

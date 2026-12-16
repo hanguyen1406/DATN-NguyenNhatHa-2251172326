@@ -53,9 +53,22 @@
     return k;
   };
 
-  var __K__ = {{VM_FN_D}}(__S__, Math.max(__E__.length, 40));
-  var __B__ = new Uint8Array(__E__.length);
-  for (var i = 0; i < __E__.length; i++) __B__[i] = __E__[i] ^ __K__[i % __K__.length];
+  var __EB__ = (function(b) {
+    var t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    var l = b.length, p = l && b.charCodeAt(l - 1) === 61 ? (b.charCodeAt(l - 2) === 61 ? 2 : 1) : 0;
+    var o = new Uint8Array((l * 3 >> 2) - p), j = 0;
+    for (var i = 0; i < l; i += 4) {
+      var c1 = t.indexOf(b.charAt(i)), c2 = t.indexOf(b.charAt(i + 1)), c3 = t.indexOf(b.charAt(i + 2)), c4 = t.indexOf(b.charAt(i + 3));
+      o[j++] = (c1 << 2) | (c2 >> 4);
+      if (j < o.length) o[j++] = ((c2 & 15) << 4) | (c3 >> 2);
+      if (j < o.length) o[j++] = ((c3 & 3) << 6) | c4;
+    }
+    return o;
+  })(__E__);
+
+  var __K__ = {{VM_FN_D}}(__S__, Math.max(__EB__.length, 40));
+  var __B__ = new Uint8Array(__EB__.length);
+  for (var i = 0; i < __EB__.length; i++) __B__[i] = __EB__[i] ^ __K__[i % __K__.length];
 
 
   var __OP__ = {{OP_XOR_KEY}};
