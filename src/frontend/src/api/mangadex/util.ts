@@ -6,7 +6,7 @@ import { AxiosRequestConfig } from "axios";
 import { Constants } from "@/constants";
 import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
 
-import { AuthenticationToken } from "./authentication";
+import type { AuthenticationToken } from "@/types/mangadex";
 import { ErrorResponse } from "../../types/mangadex";
 
 /*******************

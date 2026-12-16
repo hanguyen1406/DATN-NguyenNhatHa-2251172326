@@ -1,4 +1,7 @@
-import { AuthenticationToken } from "@/api/mangadex/authentication";
+export type AuthenticationToken = {
+  session: string;
+  refresh: string;
+};
 import { Links } from "@/api/mangadex/static";
 
 /**
