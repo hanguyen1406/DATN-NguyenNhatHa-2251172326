@@ -5,11 +5,19 @@ import { LoaderCircle } from "lucide-react";
 
 import useReadingHistory from "@/hooks/useReadingHistory";
 import { Constants } from "@/constants";
+import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
 import { DataLoader } from "@/components/DataLoader";
 
 import { ErrorDisplay } from "@/components/nettrom/error-display";
 
-const FALLBACK_COVER = "/images/truyendex-loading.jpg";
+const FALLBACK_COVER = "/images/placeholder.jpg";
+
+function resolveCoverUrl(url?: string | null): string {
+  if (!url) return FALLBACK_COVER;
+  if (/^https?:\/\//i.test(url)) return url;
+  if (url.startsWith("/api/")) return `${getBackendBaseUrl()}${url}`;
+  return url;
+}
 
 export default function ReadingHistory() {
   const {
@@ -79,7 +87,7 @@ export default function ReadingHistory() {
                           <img
                             className="w-full"
                             alt={manga.mangaTitle}
-                            src={manga.cover || FALLBACK_COVER}
+                            src={resolveCoverUrl(manga.cover)}
                             loading="lazy"
                           />
                         </Link>

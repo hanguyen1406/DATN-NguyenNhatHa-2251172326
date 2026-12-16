@@ -20,19 +20,15 @@ export default function UserDashboardLayoutView({
   return (
     <section className="relative pb-16 lg:pb-24">
       <div className="container-fluid relative">
-        <div className="profile-banner relative text-transparent">
+        <div className="profile-banner relative overflow-hidden bg-gradient-to-r from-orange-600/80 via-amber-500/70 to-indigo-700/80 text-transparent">
           <div className="relative shrink-0">
             <img
               src={Utils.Url.getAvatarUrl(user?.avatar_path)}
-              className="h-80 w-full object-cover"
+              className="h-64 w-full object-cover opacity-55 blur-[2px] sm:h-72"
               id="profile-banner"
               alt=""
             />
-            <div className="absolute inset-0 bg-black/70" />
-            <label
-              className="absolute inset-0 cursor-pointer"
-              htmlFor="pro-banner"
-            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent" />
           </div>
         </div>
       </div>

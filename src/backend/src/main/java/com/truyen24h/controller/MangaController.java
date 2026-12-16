@@ -2,6 +2,7 @@ package com.truyen24h.controller;
 
 import com.truyen24h.dto.MangaDto;
 import com.truyen24h.model.Manga;
+import com.truyen24h.repository.BookmarkRepository;
 import com.truyen24h.repository.CommentRepository;
 import com.truyen24h.repository.FollowRepository;
 import com.truyen24h.repository.MangaRepository;
@@ -22,13 +23,16 @@ import java.util.Set;
 public class MangaController {
 
     private static final Set<String> CATALOG_SORT_FIELDS =
-            Set.of("updatedAt", "createdAt", "title", "views", "rating");
+            Set.of("updatedAt", "createdAt", "title", "views", "rating", "monthly", "follows", "bookmarks");
+    private static final Set<String> RANKED_SORT_FIELDS =
+            Set.of("monthly", "follows", "bookmarks");
     private static final Set<String> CHAPTER_SORT_FIELDS =
             Set.of("chapterNumber", "createdAt", "publishedAt", "id");
 
     private final MangaService mangaService;
     private final MangaRepository mangaRepository;
     private final FollowRepository followRepository;
+    private final BookmarkRepository bookmarkRepository;
     private final CommentRepository commentRepository;
 
     @GetMapping
@@ -94,10 +98,14 @@ public class MangaController {
                 || !Set.of("AND", "OR").contains(excludedTagsMode.toUpperCase())) {
             return ResponseEntity.badRequest().build();
         }
-        Sort.Order order = new Sort.Order(
-                direction.equalsIgnoreCase("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sort);
         MangaService.SearchCriteria criteria = new MangaService.SearchCriteria(
                 q, genre, category, excludedCategory, status, year, includedTagsMode, excludedTagsMode);
+        if (RANKED_SORT_FIELDS.contains(sort)) {
+            return ResponseEntity.ok(mangaService.searchPublishedRanked(
+                    criteria, limit, offset, sort, direction.equalsIgnoreCase("asc")));
+        }
+        Sort.Order order = new Sort.Order(
+                direction.equalsIgnoreCase("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sort);
         return ResponseEntity.ok(mangaService.searchPublished(criteria, limit, offset,
                 Sort.by(order, Sort.Order.asc("id"))));
     }
@@ -118,12 +126,16 @@ public class MangaController {
                 Manga manga = mangaRepository.findBySlug(slug).orElse(null);
                 if (manga == null || !"PUBLISHED".equalsIgnoreCase(manga.getVisibility())) continue;
                 long follows = followRepository.countByMangaSlug(slug);
+                long bookmarks = bookmarkRepository.countByMangaSlug(slug);
                 long views = manga.getViews() == null ? 0L : manga.getViews();
+                long monthlyScore = views + follows * 5L + bookmarks * 3L;
                 double rating = manga.getRating() == null ? 5.0 : manga.getRating();
                 long comments = commentRepository.countByTypeAndTypeIdAndStatus("series", slug, "VISIBLE");
                 statistics.put(slug, Map.of(
                         "views", views,
-                        "follows", Math.max(follows, views),
+                        "follows", follows,
+                        "bookmarks", bookmarks,
+                        "monthlyScore", monthlyScore,
                         "rating", Map.of("average", rating, "bayesian", rating),
                         "comments", Map.of("repliesCount", comments)
                 ));

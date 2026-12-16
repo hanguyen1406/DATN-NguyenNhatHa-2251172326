@@ -1,4 +1,7 @@
-import { AuthenticationToken } from "@/api/mangadex/authentication";
+export type AuthenticationToken = {
+  session: string;
+  refresh: string;
+};
 import { Links } from "@/api/mangadex/static";
 
 /**
@@ -1102,6 +1105,9 @@ export type MangaStatistic = {
     bayesian: number;
   };
   follows: number;
+  views?: number;
+  bookmarks?: number;
+  monthlyScore?: number;
 };
 
 export type GetMangasStatisticResponse = {

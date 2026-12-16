@@ -12,6 +12,7 @@ public interface BookmarkRepository extends JpaRepository<Bookmark, Long> {
     List<Bookmark> findByUsernameOrderByCreatedAtDesc(String username);
     Optional<Bookmark> findByUsernameAndMangaSlug(String username, String mangaSlug);
     boolean existsByUsernameAndMangaSlug(String username, String mangaSlug);
+    long countByMangaSlug(String mangaSlug);
     void deleteByUsernameAndMangaSlug(String username, String mangaSlug);
     void deleteAllByUsername(String username);
 

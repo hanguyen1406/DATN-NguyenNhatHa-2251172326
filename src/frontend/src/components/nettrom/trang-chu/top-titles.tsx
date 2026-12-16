@@ -8,7 +8,7 @@ import Skeleton from "react-loading-skeleton";
 import { MangadexApi } from "@/api";
 import { useMangadex } from "@/contexts/mangadex";
 import { useSearchManga } from "@/hooks/mangadex";
-import { FaClock, FaHeart, FaStar, FaTrophy } from "react-icons/fa";
+import { FaClock, FaEye, FaHeart, FaStar, FaTrophy } from "react-icons/fa";
 import { ExtendManga } from "@/types/mangadex";
 import { AspectRatio } from "@/components/shadcn/aspect-ratio";
 import {
@@ -28,6 +28,7 @@ const MangaTile = (props: {
   hideCounter?: boolean;
   counter?: number;
   icon?: React.ReactNode;
+  secondaryStats?: { views: number; follows: number; bookmarks: number };
 }) => {
   const inTop3 = useMemo(() => {
     return props.order < 3;
@@ -72,12 +73,28 @@ const MangaTile = (props: {
               {Utils.Mangadex.getOriginalMangaTitle(props.manga)}
             </span>
           </p> */}
-          {!props.hideCounter && (
-            <span className="mt-1 flex shrink-0 items-center gap-2 text-muted-foreground">
-              {props.icon}
-              {Utils.Number.formatViews(props.counter || 0)}
-            </span>
-          )}
+          {!props.hideCounter &&
+            (props.secondaryStats ? (
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                <span className="inline-flex items-center gap-1" title="Lượt xem">
+                  <FaEye className="text-sky-400" />
+                  {Utils.Number.formatViews(props.secondaryStats.views)}
+                </span>
+                <span className="inline-flex items-center gap-1" title="Theo dõi">
+                  <FaStar className="text-amber-400" />
+                  {Utils.Number.formatViews(props.secondaryStats.follows)}
+                </span>
+                <span className="inline-flex items-center gap-1" title="Yêu thích">
+                  <FaHeart className="text-rose-400" />
+                  {Utils.Number.formatViews(props.secondaryStats.bookmarks)}
+                </span>
+              </div>
+            ) : (
+              <span className="mt-1 flex shrink-0 items-center gap-2 text-muted-foreground">
+                {props.icon}
+                {Utils.Number.formatViews(props.counter || 0)}
+              </span>
+            ))}
         </div>
       </div>
     </li>
@@ -250,6 +267,7 @@ export default function TopTitles({ groupId }: { groupId?: string }) {
                     ))
                   : topMangaList.map((manga, index) => {
                       const title = Utils.Mangadex.getMangaTitle(manga);
+                      const stat = mangaStatistics[manga.id];
                       return (
                         <MangaTile
                           order={index}
@@ -257,7 +275,11 @@ export default function TopTitles({ groupId }: { groupId?: string }) {
                           title={title}
                           manga={manga}
                           icon={<FaStar />}
-                          counter={mangaStatistics[manga.id]?.follows || 0}
+                          secondaryStats={{
+                            views: stat?.views || 0,
+                            follows: stat?.follows || 0,
+                            bookmarks: stat?.bookmarks || 0,
+                          }}
                         ></MangaTile>
                       );
                     })}
@@ -278,19 +300,15 @@ export default function TopTitles({ groupId }: { groupId?: string }) {
                     ))
                   : favoriteMangaList.map((manga, index) => {
                       const title = Utils.Mangadex.getMangaTitle(manga);
+                      const stat = mangaStatistics[manga.id];
                       return (
                         <MangaTile
                           order={index}
                           key={manga.id}
                           title={title}
                           manga={manga}
-                          icon={<FaHeart />}
-                          counter={
-                            Math.round(
-                              (mangaStatistics[manga.id]?.rating?.bayesian ||
-                                0) * 10,
-                            ) / 10
-                          }
+                          icon={<FaHeart className="text-rose-400" />}
+                          counter={stat?.bookmarks || 0}
                         ></MangaTile>
                       );
                     })}

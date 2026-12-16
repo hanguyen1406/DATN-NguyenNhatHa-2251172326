@@ -9,8 +9,10 @@ import com.truyen24h.model.Chapter;
 import com.truyen24h.model.ChapterPage;
 import com.truyen24h.model.Manga;
 import com.truyen24h.model.MangaCategory;
+import com.truyen24h.repository.BookmarkRepository;
 import com.truyen24h.repository.ChapterPageRepository;
 import com.truyen24h.repository.ChapterRepository;
+import com.truyen24h.repository.FollowRepository;
 import com.truyen24h.repository.MangaRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,6 +51,8 @@ public class MangaService {
     private final MangaRepository mangaRepository;
     private final ChapterRepository chapterRepository;
     private final ChapterPageRepository chapterPageRepository;
+    private final FollowRepository followRepository;
+    private final BookmarkRepository bookmarkRepository;
 
     public List<MangaDto> getAllMangas() {
         return mangaRepository.findByVisibilityOrderByUpdatedAtDesc("PUBLISHED").stream()
@@ -61,7 +65,63 @@ public class MangaService {
     }
 
     public MangaPage searchPublished(SearchCriteria criteria, int limit, int offset, Sort sort) {
-        Specification<Manga> specification = (root, query, cb) -> {
+        Specification<Manga> specification = buildPublishedSpecification(criteria);
+        int remainder = offset % limit;
+        Page<Manga> page = mangaRepository.findAll(specification,
+                PageRequest.of(offset / limit, limit + remainder, sort));
+        List<MangaDto> data = page.getContent().stream()
+                .skip(remainder)
+                .limit(limit)
+                .map(this::toSummaryDto)
+                .toList();
+        return new MangaPage(data, page.getTotalElements(), limit, offset);
+    }
+
+    /**
+     * Ranks published manga by real engagement counters (views, follows, bookmarks)
+     * so monthly rankings immediately reflect reading, following, and bookmarking activity.
+     */
+    public MangaPage searchPublishedRanked(SearchCriteria criteria, int limit, int offset, String rankBy, boolean ascending) {
+        Specification<Manga> specification = buildPublishedSpecification(criteria);
+        List<Manga> allMatched = mangaRepository.findAll(specification);
+
+        record RankedEntry(Manga manga, long views, long follows, long bookmarks, long monthlyScore) {}
+        List<RankedEntry> entries = new ArrayList<>(allMatched.size());
+        for (Manga m : allMatched) {
+            long views = m.getViews() == null ? 0L : m.getViews();
+            long follows = followRepository.countByMangaSlug(m.getSlug());
+            long bookmarks = bookmarkRepository.countByMangaSlug(m.getSlug());
+            long monthlyScore = views + follows * 5L + bookmarks * 3L;
+            entries.add(new RankedEntry(m, views, follows, bookmarks, monthlyScore));
+        }
+
+        Comparator<RankedEntry> primary = switch (rankBy) {
+            case "bookmarks" -> Comparator.comparingLong(RankedEntry::bookmarks)
+                    .thenComparingLong(RankedEntry::follows)
+                    .thenComparingLong(RankedEntry::views);
+            case "follows" -> Comparator.comparingLong(RankedEntry::follows)
+                    .thenComparingLong(RankedEntry::views)
+                    .thenComparingLong(RankedEntry::bookmarks);
+            default -> Comparator.comparingLong(RankedEntry::monthlyScore)
+                    .thenComparingLong(RankedEntry::views)
+                    .thenComparingLong(RankedEntry::follows)
+                    .thenComparingLong(RankedEntry::bookmarks);
+        };
+        Comparator<RankedEntry> finalComparator = (ascending ? primary : primary.reversed())
+                .thenComparing(e -> e.manga().getId());
+
+        entries.sort(finalComparator);
+
+        List<MangaDto> data = entries.stream()
+                .skip(offset)
+                .limit(limit)
+                .map(e -> toSummaryDto(e.manga()))
+                .toList();
+        return new MangaPage(data, entries.size(), limit, offset);
+    }
+
+    private Specification<Manga> buildPublishedSpecification(SearchCriteria criteria) {
+        return (root, query, cb) -> {
             query.distinct(true);
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("visibility"), "PUBLISHED"));
@@ -110,16 +170,6 @@ public class MangaService {
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };
-
-        int remainder = offset % limit;
-        Page<Manga> page = mangaRepository.findAll(specification,
-                PageRequest.of(offset / limit, limit + remainder, sort));
-        List<MangaDto> data = page.getContent().stream()
-                .skip(remainder)
-                .limit(limit)
-                .map(this::toSummaryDto)
-                .toList();
-        return new MangaPage(data, page.getTotalElements(), limit, offset);
     }
 
     private Predicate containsText(Path<String> path, String value, CriteriaBuilder cb) {

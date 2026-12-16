@@ -24,6 +24,11 @@ export class UrlUtils {
         : `https:${path}`;
     }
 
+    if (path.startsWith("/api/")) {
+      const backendBase = Constants.BACKEND_URL.replace(/\/+$/, "");
+      return `${backendBase}${path}`;
+    }
+
     if (path.startsWith("/")) return path;
 
     const imageBaseUrl = Constants.APP_IMAGE_URL?.replace(/\/+$/, "");

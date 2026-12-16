@@ -21,16 +21,6 @@ export default function History() {
               <h1 className="page-title">
                 Lịch sử đọc truyện <em className="fa fa-angle-right" />
               </h1>
-              <div className="mrt15 visited-tab">
-                <ul
-                  className="comment-nav text-center"
-                  style={{ fontSize: 16, marginBottom: 15 }}
-                >
-                  <li className="active">
-                    <a>Từ thiết bị</a>
-                  </li>
-                </ul>
-              </div>
             </div>
           </div>
           <HistoryList />

@@ -2,7 +2,7 @@
  * IMPORT STATEMENTS
  ********************/
 
-import type { AuthenticationToken } from "./authentication";
+import type { AuthenticationToken } from "@/types/mangadex";
 import type {
   AuthorList,
   AuthorResponse,

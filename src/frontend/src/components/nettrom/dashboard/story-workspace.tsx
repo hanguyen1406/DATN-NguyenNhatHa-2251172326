@@ -100,7 +100,8 @@ export function StoryWorkspace({
   const [storyPage, setStoryPage] = useState(1);
   const [chapterPage, setChapterPage] = useState(1);
   const loadedOnce = useRef(false);
-  const STORIES_PER_PAGE = 6;
+  const detailPanelRef = useRef<HTMLDivElement>(null);
+  const STORIES_PER_PAGE = 5;
   const CHAPTERS_PER_PAGE = 8;
 
   const loadStories = useCallback(
@@ -426,7 +427,7 @@ export function StoryWorkspace({
       {notice ? <DashboardNotice message={notice} /> : null}
       {actionError ? <DashboardError message={actionError} /> : null}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(300px,0.85fr)_minmax(0,1.35fr)]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(300px,0.88fr)_minmax(0,1.32fr)]">
         <DashboardPanel>
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -543,7 +544,7 @@ export function StoryWorkspace({
 
           {listError ? <div className="mt-4"><DashboardError message={listError} onRetry={() => void loadStories()} /></div> : null}
 
-          <div className="mt-4 space-y-3">
+          <div className="mt-3 space-y-2">
             {loading && stories.length === 0 ? (
               <LoadingState label="Đang tải danh sách truyện..." />
             ) : filteredStories.length === 0 ? (
@@ -578,15 +579,20 @@ export function StoryWorkspace({
                 return (
                   <article
                     key={story.id}
-                    className={`overflow-hidden rounded-xl border transition-colors ${selected ? "border-web-title/50 bg-web-title/5" : "border-neutral-800 bg-neutral-900/60 hover:border-neutral-700"}`}
+                    className={`flex items-center gap-2 overflow-hidden rounded-xl border p-2 transition-colors ${selected ? "border-web-title/60 bg-web-title/10 ring-1 ring-web-title/30" : "border-neutral-800 bg-neutral-900/60 hover:border-neutral-700"}`}
                   >
                     <button
                       type="button"
-                      onClick={() => selectStory(story.id)}
+                      onClick={() => {
+                        selectStory(story.id);
+                        if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                          detailPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }
+                      }}
                       aria-pressed={selected}
-                      className="flex w-full items-start gap-3 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-web-title"
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-web-title"
                     >
-                      <span className="flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-neutral-700 bg-neutral-800">
+                      <span className="flex h-12 w-9 shrink-0 items-center justify-center overflow-hidden rounded border border-neutral-700 bg-neutral-800">
                         {story.coverUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -599,53 +605,48 @@ export function StoryWorkspace({
                             className="h-full w-full object-cover"
                           />
                         ) : (
-                          <BookOpen className="h-5 w-5 text-neutral-500" aria-hidden="true" />
+                          <BookOpen className="h-4 w-4 text-neutral-500" aria-hidden="true" />
                         )}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="line-clamp-2 text-sm font-bold text-white">{story.title}</span>
-                        <span className="mt-1 block truncate text-[11px] text-neutral-500">/{story.slug}</span>
-                        <span className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <StatusBadge status={story.status} />
+                        <span className="block truncate text-sm font-bold text-white">{story.title}</span>
+                        <span className="mt-1 flex flex-wrap items-center gap-1.5">
                           <StatusBadge status={story.visibility} />
-                          <span className="text-[11px] text-neutral-400">{chapterCount} chương</span>
+                          <span className="text-[11px] font-medium text-neutral-400">{chapterCount} chương</span>
+                          <span className="text-[10px] text-neutral-500">· {formatDashboardDate(story.updatedAt)}</span>
                         </span>
                       </span>
-                      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-neutral-600" aria-hidden="true" />
                     </button>
-                    <div className="flex items-center justify-between gap-2 border-t border-neutral-800 px-3 py-2">
-                      <span className="truncate text-[11px] text-neutral-500">
-                        {formatDashboardDate(story.updatedAt)}
-                      </span>
-                      <div className="flex shrink-0 gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditStory(story)}
-                          disabled={deleting}
-                          aria-label={`Sửa truyện ${story.title}`}
-                          title="Sửa truyện"
-                        >
-                          <Pencil aria-hidden="true" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => void handleDeleteStory(story)}
-                          disabled={deleting}
-                          aria-label={`Xóa truyện ${story.title}`}
-                          title="Xóa truyện"
-                          className="text-rose-400 hover:text-rose-300"
-                        >
-                          {deleting ? (
-                            <LoaderCircle className="animate-spin" aria-hidden="true" />
-                          ) : (
-                            <Trash2 aria-hidden="true" />
-                          )}
-                        </Button>
-                      </div>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => openEditStory(story)}
+                        disabled={deleting}
+                        aria-label={`Sửa truyện ${story.title}`}
+                        title="Sửa truyện"
+                        className="h-8 w-8"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => void handleDeleteStory(story)}
+                        disabled={deleting}
+                        aria-label={`Xóa truyện ${story.title}`}
+                        title="Xóa truyện"
+                        className="h-8 w-8 text-rose-400 hover:text-rose-300"
+                      >
+                        {deleting ? (
+                          <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </Button>
+                      <ChevronRight className={`h-4 w-4 ${selected ? "text-web-title" : "text-neutral-600"}`} aria-hidden="true" />
                     </div>
                   </article>
                 );
@@ -660,7 +661,8 @@ export function StoryWorkspace({
           />
         </DashboardPanel>
 
-        <DashboardPanel className="min-h-[520px]">
+        <div ref={detailPanelRef} className="lg:sticky lg:top-4">
+          <DashboardPanel className="min-h-[480px]">
           {selectedStory ? (
             <div className="space-y-5">
               <div className="flex flex-col justify-between gap-3 border-b border-neutral-800 pb-4 sm:flex-row sm:items-start">
@@ -845,7 +847,8 @@ export function StoryWorkspace({
               }
             />
           )}
-        </DashboardPanel>
+          </DashboardPanel>
+        </div>
       </div>
 
       <DashboardModal
