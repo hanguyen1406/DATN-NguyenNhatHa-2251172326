@@ -1,198 +1,161 @@
 "use client";
 
 import Link from "next/link";
+import { BookOpen, LogIn, Menu, Search, User, X } from "lucide-react";
 
-import { MangadexApi } from "@/api";
-import Iconify from "@/components/iconify";
-import { useToggle } from "@/hooks/useToggle";
-import { Utils } from "@/utils";
+import { Truyen24hLogo } from "@/components/brand/truyen24h-logo";
 import { Constants } from "@/constants";
+import { useAuth } from "@/hooks/useAuth";
+import { useToggle } from "@/hooks/useToggle";
 
 export default function TopNav() {
   const [openMenu, toggleMenu] = useToggle(false);
+  const { user, isAdmin, isAuthor } = useAuth();
 
   return (
-    <nav id="topnav" className="defaultscroll bg-white dark:bg-slate-900">
-      <div className="container">
-        {/* Logo container*/}
-        <Link className="logo pl-0" href={"/"}>
-          <img
-            src={"/images/logo.png"}
-            className="hidden h-6 dark:inline-block"
-            alt="truyendex logo"
-            height={24}
-          />
+    <header className="sticky top-0 z-50 w-full border-b border-neutral-800/80 bg-neutral-950/85 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="shrink-0" aria-label="Truyen24h Trang chủ">
+          <Truyen24hLogo size="md" />
         </Link>
-        {/* End Logo container*/}
-        <div className="menu-extras">
-          <div className="menu-item">
-            {/* Mobile menu toggle*/}
-            <a className="navbar-toggle" id="isToggle" onClick={toggleMenu}>
-              <div className="lines">
-                <span />
-                <span />
-                <span />
-              </div>
-            </a>
-            {/* End mobile menu toggle*/}
-          </div>
-        </div>
-        {/*Login button Start*/}
-        <ul className="buy-button mb-0 list-none">
-          <li className="mb-0 inline">
-            <a
-              href="https://www.facebook.com/Zennomi"
-              target="_blank"
-              className="btn btn-icon rounded-full border-indigo-600/10 bg-indigo-600/5 text-indigo-600 hover:border-indigo-600 hover:bg-indigo-600 hover:text-white"
-            >
-              <Iconify icon="eva:facebook-fill" className="h-4 w-4" />
-            </a>
-          </li>
-          <li className="mb-0 inline pl-1">
-            <a
-              href={Constants.Routes.github}
-              target="_blank"
-              className="btn btn-icon rounded-full border-indigo-600 bg-indigo-600 text-white hover:border-indigo-700 hover:bg-indigo-700"
-            >
-              <Iconify icon="eva:github-fill" className="h-4 w-4" />
-            </a>
-          </li>
-        </ul>
-        {/*Login button End*/}
-        <div id="navigation" className={openMenu ? "open" : ""}>
-          {/* Navigation Menu*/}
-          <ul
-            className={`navigation-menu md:flex ${openMenu ? "block" : "hidden"}`}
+
+        <nav className="hidden items-center gap-1 md:flex" aria-label="Điều hướng chính">
+          <Link
+            href={Constants.Routes.nettrom.index}
+            className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold text-neutral-200 transition hover:bg-neutral-800/80 hover:text-amber-400"
           >
-            <li>
+            <BookOpen className="h-4 w-4 text-amber-400" aria-hidden="true" />
+            Đọc truyện
+          </Link>
+          <Link
+            href={Constants.Routes.nettrom.search}
+            className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold text-neutral-200 transition hover:bg-neutral-800/80 hover:text-amber-400"
+          >
+            <Search className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+            Tìm truyện
+          </Link>
+          <Link
+            href={Constants.Routes.termsOfService}
+            className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold text-neutral-300 transition hover:bg-neutral-800/80 hover:text-white"
+          >
+            Điều khoản dịch vụ
+          </Link>
+        </nav>
+
+        <div className="hidden items-center gap-2 md:flex">
+          {user ? (
+            <>
+              {isAdmin ? (
+                <Link
+                  href={Constants.Routes.admin}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-300 transition hover:bg-amber-500/20"
+                >
+                  Quản trị
+                </Link>
+              ) : isAuthor ? (
+                <Link
+                  href={Constants.Routes.author}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-xs font-bold text-sky-300 transition hover:bg-sky-500/20"
+                >
+                  Tác giả
+                </Link>
+              ) : null}
               <Link
-                href={Constants.Routes.nettrom.index}
-                className="sub-menu-item"
+                href={Constants.Routes.dashboard.index}
+                className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-sm font-semibold text-white transition hover:border-amber-500/60"
               >
-                Bản thử nghiệm
+                <User className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                {user.displayName || user.username}
               </Link>
-            </li>
-            <li>
+            </>
+          ) : (
+            <>
               <Link
-                href={Constants.Routes.termsOfService}
-                className="sub-menu-item"
+                href={Constants.Routes.login}
+                className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-sm font-semibold text-neutral-200 transition hover:border-neutral-500 hover:text-white"
               >
-                Điều khoản dịch vụ
-              </Link>
-            </li>
-            <li className="has-submenu parent-parent-menu-item hidden md:block">
-              <a href="#">Tìm truyện</a>
-              <span className="menu-arrow" />
-              <ul className="submenu">
-                <li className="has-submenu parent-menu-item">
-                  <a href="#"> Chủ đề</a>
-                  <span className="submenu-arrow" />
-                  <ul className="submenu scrollbar max-h-[80vh] overflow-scroll">
-                    {Constants.Nettrom.tags
-                      .filter((tag) => tag.attributes.group === "theme")
-                      .map((tag) => (
-                        <li key={tag.id}>
-                          <Link
-                            href={Utils.Url.getSearchNetTromUrl({
-                              includedTags: [tag.id],
-                            })}
-                            className="sub-menu-item"
-                          >
-                            {Utils.Mangadex.transLocalizedStr(
-                              tag.attributes.name,
-                            )}
-                          </Link>
-                        </li>
-                      ))}
-                  </ul>
-                </li>
-                <li className="has-submenu parent-menu-item">
-                  <a href="#"> Thể loại</a>
-                  <span className="submenu-arrow" />
-                  <ul className="submenu scrollbar max-h-[80vh] overflow-scroll">
-                    {Constants.Nettrom.tags
-                      .filter((tag) => tag.attributes.group === "genre")
-                      .map((tag) => (
-                        <li key={tag.id}>
-                          <Link
-                            href={Utils.Url.getSearchNetTromUrl({
-                              includedTags: [tag.id],
-                            })}
-                            className="sub-menu-item"
-                          >
-                            {Utils.Mangadex.transLocalizedStr(
-                              tag.attributes.name,
-                            )}
-                          </Link>
-                        </li>
-                      ))}
-                  </ul>
-                </li>
-                <li className="has-submenu parent-menu-item">
-                  <a href="#"> Đối tượng </a>
-                  <span className="submenu-arrow" />
-                  <ul className="submenu">
-                    {Object.values(
-                      MangadexApi.Static.MangaPublicationDemographic,
-                    ).map((demographic) => (
-                      <li key={demographic}>
-                        <Link
-                          href={Utils.Url.getSearchNetTromUrl({
-                            publicationDemographic: [demographic],
-                          })}
-                          className="sub-menu-item"
-                        >
-                          {" "}
-                          {demographic}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-                <li className="has-submenu parent-menu-item">
-                  <a href="#"> Hình thức</a>
-                  <span className="submenu-arrow" />
-                  <ul className="submenu">
-                    {Constants.Nettrom.tags
-                      .filter((tag) => tag.attributes.group === "format")
-                      .map((tag) => (
-                        <li key={tag.id}>
-                          <Link
-                            href={Utils.Url.getSearchNetTromUrl({
-                              includedTags: [tag.id],
-                            })}
-                            className="sub-menu-item"
-                          >
-                            {Utils.Mangadex.transLocalizedStr(
-                              tag.attributes.name,
-                            )}
-                          </Link>
-                        </li>
-                      ))}
-                  </ul>
-                </li>
-              </ul>
-            </li>
-            <li>
-              <Link href={Constants.Routes.login} className="sub-menu-item">
+                <LogIn className="h-4 w-4" aria-hidden="true" />
                 Đăng nhập
               </Link>
-            </li>
-            <li>
-              <a
-                href={Constants.Routes.hako}
-                className="sub-menu-item"
-                target="_blank"
+              <Link
+                href={Constants.Routes.signup}
+                className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-600 px-4 py-2 text-sm font-bold text-white shadow-md shadow-orange-600/20 transition hover:from-amber-400 hover:to-orange-500"
               >
-                Light Novel
-              </a>
-            </li>
-          </ul>
-          {/*end navigation menu*/}
+                Đăng ký
+              </Link>
+            </>
+          )}
         </div>
-        {/*end navigation*/}
+
+        <button
+          type="button"
+          onClick={toggleMenu}
+          aria-label="Mở menu điều hướng"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-800 bg-neutral-900 text-neutral-200 hover:border-neutral-600 md:hidden"
+        >
+          {openMenu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
       </div>
-      {/*end container*/}
-    </nav>
+
+      <div
+        className={`origin-top overflow-hidden border-t border-neutral-800 bg-neutral-950 px-4 transition-all duration-200 ease-out md:hidden ${
+          openMenu
+            ? "max-h-96 scale-100 py-3 opacity-100"
+            : "pointer-events-none max-h-0 scale-95 border-t-0 py-0 opacity-0"
+        }`}
+      >
+        <div className="flex flex-col gap-1.5">
+          <Link
+            href={Constants.Routes.nettrom.index}
+            onClick={toggleMenu}
+            className="rounded-lg px-3 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-900"
+          >
+            Đọc truyện
+          </Link>
+          <Link
+            href={Constants.Routes.nettrom.search}
+            onClick={toggleMenu}
+            className="rounded-lg px-3 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-900"
+          >
+            Tìm truyện
+          </Link>
+          <Link
+            href={Constants.Routes.termsOfService}
+            onClick={toggleMenu}
+            className="rounded-lg px-3 py-2 text-sm font-semibold text-neutral-300 hover:bg-neutral-900"
+          >
+            Điều khoản dịch vụ
+          </Link>
+          <div className="mt-2 flex gap-2 border-t border-neutral-800 pt-3">
+            {user ? (
+              <Link
+                href={Constants.Routes.dashboard.index}
+                onClick={toggleMenu}
+                className="flex-1 rounded-lg bg-neutral-900 px-3 py-2 text-center text-sm font-semibold text-white"
+              >
+                {user.displayName || user.username}
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href={Constants.Routes.login}
+                  onClick={toggleMenu}
+                  className="flex-1 rounded-lg border border-neutral-700 px-3 py-2 text-center text-sm font-semibold text-neutral-200"
+                >
+                  Đăng nhập
+                </Link>
+                <Link
+                  href={Constants.Routes.signup}
+                  onClick={toggleMenu}
+                  className="flex-1 rounded-lg bg-amber-500 px-3 py-2 text-center text-sm font-bold text-neutral-950"
+                >
+                  Đăng ký
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </header>
   );
 }

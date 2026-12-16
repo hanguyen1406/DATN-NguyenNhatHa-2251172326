@@ -20,6 +20,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 @Service
 @RequiredArgsConstructor
@@ -88,45 +93,114 @@ public class ChapterImageService {
                     : Integer.toUnsignedLong(secureRandom.nextInt(Integer.MAX_VALUE - 1) + 1);
         }
 
-        List<ChapterPage> savedPages = new ArrayList<>(files.size());
+        // Read MultipartFile bytes on the request thread first (servlet temp files are request-scoped),
+        // then decode + 2D-matrix-encrypt + upload to MinIO in parallel across CPU cores.
+        record RawUpload(int idx, int pageNumber, byte[] rawBytes) {}
+        record ProcessedPage(
+                int pageNumber,
+                String objectName,
+                int rawSize,
+                int cipherSize,
+                String checksum,
+                int origWidth,
+                int origHeight,
+                int scrambledWidth,
+                int scrambledHeight
+        ) {}
+
+        List<RawUpload> rawUploads = new ArrayList<>(files.size());
+        for (int idx = 0; idx < files.size(); idx++) {
+            rawUploads.add(new RawUpload(idx, startingPageNumber + idx, files.get(idx).getBytes()));
+        }
+
+        final long seedForWorkers = matrixSeed;
+        final Long chapterIdForWorkers = chapter.getId();
+        int workerCount = Math.min(rawUploads.size(), Math.max(2, Runtime.getRuntime().availableProcessors()));
+        List<ProcessedPage> processed = new ArrayList<>(rawUploads.size());
+        List<String> uploadedObjects = java.util.Collections.synchronizedList(new ArrayList<>());
+
+        if (workerCount <= 1 || rawUploads.size() == 1) {
+            for (RawUpload item : rawUploads) {
+                BufferedImage original = ImageIO.read(new ByteArrayInputStream(item.rawBytes()));
+                if (original == null || original.getWidth() <= 0 || original.getHeight() <= 0) {
+                    throw new IllegalArgumentException("Không thể đọc dữ liệu ảnh tại trang " + (item.idx() + 1) + " (hãy dùng JPG hoặc PNG)");
+                }
+                MatrixCipherService.ScrambledResult scrambled = matrixCipherService.encryptImage(original, seedForWorkers);
+                String objectName = "chapters/" + chapterIdForWorkers + "/page-" + item.pageNumber() + "-" + UUID.randomUUID() + ".png";
+                storageService.uploadFile(objectName, scrambled.imageBytes, "image/png");
+                uploadedObjects.add(objectName);
+                processed.add(new ProcessedPage(
+                        item.pageNumber(), objectName, item.rawBytes().length, scrambled.imageBytes.length,
+                        sha256Hex(scrambled.imageBytes), scrambled.origWidth, scrambled.origHeight,
+                        scrambled.scrambledWidth, scrambled.scrambledHeight
+                ));
+            }
+        } else {
+            ExecutorService pool = Executors.newFixedThreadPool(workerCount);
+            try {
+                List<Callable<ProcessedPage>> tasks = new ArrayList<>(rawUploads.size());
+                for (RawUpload item : rawUploads) {
+                    tasks.add(() -> {
+                        BufferedImage original = ImageIO.read(new ByteArrayInputStream(item.rawBytes()));
+                        if (original == null || original.getWidth() <= 0 || original.getHeight() <= 0) {
+                            throw new IllegalArgumentException("Không thể đọc dữ liệu ảnh tại trang " + (item.idx() + 1) + " (hãy dùng JPG hoặc PNG)");
+                        }
+                        MatrixCipherService.ScrambledResult scrambled = matrixCipherService.encryptImage(original, seedForWorkers);
+                        String objectName = "chapters/" + chapterIdForWorkers + "/page-" + item.pageNumber() + "-" + UUID.randomUUID() + ".png";
+                        storageService.uploadFile(objectName, scrambled.imageBytes, "image/png");
+                        uploadedObjects.add(objectName);
+                        return new ProcessedPage(
+                                item.pageNumber(), objectName, item.rawBytes().length, scrambled.imageBytes.length,
+                                sha256Hex(scrambled.imageBytes), scrambled.origWidth, scrambled.origHeight,
+                                scrambled.scrambledWidth, scrambled.scrambledHeight
+                        );
+                    });
+                }
+                List<Future<ProcessedPage>> futures = pool.invokeAll(tasks);
+                for (Future<ProcessedPage> future : futures) {
+                    try {
+                        processed.add(future.get());
+                    } catch (ExecutionException ex) {
+                        for (String obj : uploadedObjects) {
+                            storageService.deleteFileAfterRollback(obj);
+                        }
+                        Throwable cause = ex.getCause();
+                        if (cause instanceof IllegalArgumentException iae) throw iae;
+                        if (cause instanceof IOException ioe) throw ioe;
+                        throw new IOException("Lỗi mã hóa/tải ảnh song song: " + (cause == null ? ex.getMessage() : cause.getMessage()), cause);
+                    }
+                }
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                for (String obj : uploadedObjects) {
+                    storageService.deleteFileAfterRollback(obj);
+                }
+                throw new IOException("Quá trình xử lý ảnh bị gián đoạn", ie);
+            } finally {
+                pool.shutdownNow();
+            }
+        }
+
+        List<ChapterPage> savedPages = new ArrayList<>(processed.size());
         long addedOriginalSize = 0L;
         long addedCipherSize = 0L;
 
-        for (int idx = 0; idx < files.size(); idx++) {
-            MultipartFile file = files.get(idx);
-            byte[] rawBytes = file.getBytes();
-            BufferedImage original = ImageIO.read(new ByteArrayInputStream(rawBytes));
-            if (original == null || original.getWidth() <= 0 || original.getHeight() <= 0) {
-                throw new IllegalArgumentException("Không thể đọc dữ liệu ảnh tại trang " + (idx + 1) + " (hãy dùng JPG hoặc PNG)");
-            }
-
-            MatrixCipherService.ScrambledResult scrambled = matrixCipherService.encryptImage(original, matrixSeed);
-            int pageNumber = startingPageNumber + idx;
-            String objectName = "chapters/" + chapter.getId() + "/page-" + pageNumber + "-" + UUID.randomUUID() + ".png";
-
-            try {
-                storageService.uploadFile(objectName, scrambled.imageBytes, "image/png");
-            } catch (IOException e) {
-                storageService.deleteFileAfterRollback(objectName);
-                throw e;
-            }
-            storageService.deleteFileAfterRollback(objectName);
-
+        for (ProcessedPage item : processed) {
+            storageService.deleteFileAfterRollback(item.objectName());
             ChapterPage page = ChapterPage.builder()
                     .chapter(chapter)
-                    .pageNumber(pageNumber)
-                    .scrambledStoragePath(objectName)
-                    .fileSize((long) scrambled.imageBytes.length)
-                    .checksumSha256(sha256Hex(scrambled.imageBytes))
-                    .origWidth(scrambled.origWidth)
-                    .origHeight(scrambled.origHeight)
-                    .scrambledWidth(scrambled.scrambledWidth)
-                    .scrambledHeight(scrambled.scrambledHeight)
+                    .pageNumber(item.pageNumber())
+                    .scrambledStoragePath(item.objectName())
+                    .fileSize((long) item.cipherSize())
+                    .checksumSha256(item.checksum())
+                    .origWidth(item.origWidth())
+                    .origHeight(item.origHeight())
+                    .scrambledWidth(item.scrambledWidth())
+                    .scrambledHeight(item.scrambledHeight())
                     .build();
             savedPages.add(chapterPageRepository.save(page));
-
-            addedOriginalSize += rawBytes.length;
-            addedCipherSize += scrambled.imageBytes.length;
+            addedOriginalSize += item.rawSize();
+            addedCipherSize += item.cipherSize();
         }
 
         for (String oldPath : oldPaths) {

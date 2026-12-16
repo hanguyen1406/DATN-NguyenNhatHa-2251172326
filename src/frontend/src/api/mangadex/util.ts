@@ -401,7 +401,26 @@ export const createHttpsRequestPromise = async function <T>(
     };
   }
 
-  // 6. AtHome server: /at-home/server/:chapterId
+  // 6. Statistics: /statistics/manga?manga[]=...
+  if (pathname === "/statistics/manga") {
+    const slugs = getParamValues(url, "manga");
+    if (slugs.length === 0) {
+      return { data: { result: "ok", statistics: {} } as any };
+    }
+    const backendUrl = createBackendUrl("/api/manga/statistics");
+    for (const slug of slugs) {
+      backendUrl.searchParams.append("slug", slug);
+    }
+    const statsRes = await fetchBackendJson(`${backendUrl.pathname}${backendUrl.search}`);
+    return {
+      data: {
+        result: "ok",
+        statistics: statsRes?.statistics || {},
+      } as any,
+    };
+  }
+
+  // 7. AtHome server: /at-home/server/:chapterId
   if (pathname.includes("/at-home/server")) {
     return {
       data: {

@@ -10,6 +10,7 @@ import useReadingHistory from "@/hooks/useReadingHistory";
 import { useHomepageSeries } from "@/hooks/core/useHomepageSeries";
 import { useSettingsContext } from "@/contexts/settings";
 import { MangadexApi } from "@/api";
+import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
 
 import Pagination from "../Pagination";
 import MangaTile, { MangaTileSkeleton } from "../manga-tile";
@@ -49,8 +50,11 @@ export default function LastChapterUpdatedTitles() {
   }, [data]);
 
   useEffect(() => {
-    if (!data?.total) return;
-    setTotalPage(Math.floor(data.total / 28));
+    if (!data?.total) {
+      setTotalPage(1);
+      return;
+    }
+    setTotalPage(Math.max(1, Math.ceil(data.total / 28)));
   }, [data]);
 
   return (
@@ -66,13 +70,17 @@ export default function LastChapterUpdatedTitles() {
                 ))
               : data?.data.map((series) => {
                   const mangaId = series.uuid;
-                  const coverArt = Utils.Mangadex.getCoverArt(
-                    mangas[mangaId],
-                    512,
-                  );
-                  const mangaTitle = Utils.Mangadex.getMangaTitle(
-                    mangas[mangaId],
-                  );
+                  const rawCover = (series as { cover_url?: string | null }).cover_url;
+                  const resolvedFallbackCover =
+                    rawCover && rawCover.startsWith("/api/")
+                      ? `${getBackendBaseUrl()}${rawCover}`
+                      : rawCover || "";
+                  const coverArt = mangas[mangaId]
+                    ? Utils.Mangadex.getCoverArt(mangas[mangaId], 512)
+                    : resolvedFallbackCover || "/images/truyendex-loading.jpg";
+                  const mangaTitle =
+                    Utils.Mangadex.getMangaTitle(mangas[mangaId]) ||
+                    series.title;
                   const readedChapters = history[mangaId];
                   const isBlur =
                     (!filteredContent.includes(

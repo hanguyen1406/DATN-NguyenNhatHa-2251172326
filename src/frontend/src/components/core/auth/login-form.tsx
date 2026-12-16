@@ -35,8 +35,7 @@ export default function LoginForm() {
 
   const { login } = useAuth({
     middleware: "guest",
-    redirectIfAuthenticated:
-      searchParams.get("redirectUrl") || Constants.Routes.nettrom.index,
+    redirectIfAuthenticated: searchParams.get("redirectUrl") || "/",
   });
 
   const {

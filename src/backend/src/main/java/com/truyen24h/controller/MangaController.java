@@ -1,12 +1,17 @@
 package com.truyen24h.controller;
 
 import com.truyen24h.dto.MangaDto;
+import com.truyen24h.model.Manga;
+import com.truyen24h.repository.CommentRepository;
+import com.truyen24h.repository.FollowRepository;
+import com.truyen24h.repository.MangaRepository;
 import com.truyen24h.service.MangaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,6 +27,9 @@ public class MangaController {
             Set.of("chapterNumber", "createdAt", "publishedAt", "id");
 
     private final MangaService mangaService;
+    private final MangaRepository mangaRepository;
+    private final FollowRepository followRepository;
+    private final CommentRepository commentRepository;
 
     @GetMapping
     public ResponseEntity<List<MangaDto>> getAllMangas(
@@ -54,9 +62,9 @@ public class MangaController {
 
     @GetMapping("/latest/chapters")
     public ResponseEntity<MangaService.ChapterListPage> getLatestChapters(
-            @RequestParam(required = false) String mangaSlug,
-            @RequestParam(defaultValue = "24") int limit,
-            @RequestParam(defaultValue = "0") int offset) {
+            @RequestParam(value = "mangaSlug", required = false) String mangaSlug,
+            @RequestParam(value = "limit", defaultValue = "24") int limit,
+            @RequestParam(value = "offset", defaultValue = "0") int offset) {
         if (limit < 1 || limit > 100 || offset < 0) return ResponseEntity.badRequest().build();
         return ResponseEntity.ok(mangaService.getLatestPublishedChapters(
                 mangaSlug == null || mangaSlug.isBlank() ? null : mangaSlug.trim(), limit, offset));
@@ -64,18 +72,18 @@ public class MangaController {
 
     @GetMapping("/catalog")
     public ResponseEntity<MangaService.MangaPage> getMangaCatalog(
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) String genre,
-            @RequestParam(required = false) List<String> category,
-            @RequestParam(required = false) List<String> excludedCategory,
-            @RequestParam(required = false) List<String> status,
-            @RequestParam(required = false) Integer year,
-            @RequestParam(defaultValue = "OR") String includedTagsMode,
-            @RequestParam(defaultValue = "OR") String excludedTagsMode,
-            @RequestParam(defaultValue = "24") int limit,
-            @RequestParam(defaultValue = "0") int offset,
-            @RequestParam(defaultValue = "updatedAt") String sort,
-            @RequestParam(defaultValue = "desc") String direction
+            @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "genre", required = false) String genre,
+            @RequestParam(value = "category", required = false) List<String> category,
+            @RequestParam(value = "excludedCategory", required = false) List<String> excludedCategory,
+            @RequestParam(value = "status", required = false) List<String> status,
+            @RequestParam(value = "year", required = false) Integer year,
+            @RequestParam(value = "includedTagsMode", defaultValue = "OR") String includedTagsMode,
+            @RequestParam(value = "excludedTagsMode", defaultValue = "OR") String excludedTagsMode,
+            @RequestParam(value = "limit", defaultValue = "24") int limit,
+            @RequestParam(value = "offset", defaultValue = "0") int offset,
+            @RequestParam(value = "sort", defaultValue = "updatedAt") String sort,
+            @RequestParam(value = "direction", defaultValue = "desc") String direction
     ) {
         if (limit < 1 || limit > 100 || offset < 0 || (year != null && (year < 1 || year > 9999))) {
             return ResponseEntity.badRequest().build();
@@ -99,6 +107,31 @@ public class MangaController {
         return ResponseEntity.ok(mangaService.search(query));
     }
 
+    @GetMapping("/statistics")
+    public ResponseEntity<Map<String, Object>> getMangaStatistics(
+            @RequestParam(name = "slug", required = false) List<String> slugs) {
+        Map<String, Object> statistics = new HashMap<>();
+        if (slugs != null) {
+            for (String rawSlug : slugs) {
+                if (rawSlug == null || rawSlug.isBlank()) continue;
+                String slug = rawSlug.trim();
+                Manga manga = mangaRepository.findBySlug(slug).orElse(null);
+                if (manga == null || !"PUBLISHED".equalsIgnoreCase(manga.getVisibility())) continue;
+                long follows = followRepository.countByMangaSlug(slug);
+                long views = manga.getViews() == null ? 0L : manga.getViews();
+                double rating = manga.getRating() == null ? 5.0 : manga.getRating();
+                long comments = commentRepository.countByTypeAndTypeIdAndStatus("series", slug, "VISIBLE");
+                statistics.put(slug, Map.of(
+                        "views", views,
+                        "follows", Math.max(follows, views),
+                        "rating", Map.of("average", rating, "bayesian", rating),
+                        "comments", Map.of("repliesCount", comments)
+                ));
+            }
+        }
+        return ResponseEntity.ok(Map.of("result", "ok", "statistics", statistics));
+    }
+
     @GetMapping("/{slug}/aggregate")
     public ResponseEntity<Map<String, Object>> getMangaAggregate(@PathVariable("slug") String slug) {
         return mangaService.getPublishedAggregate(slug)
@@ -116,10 +149,10 @@ public class MangaController {
     @GetMapping("/{slug}/chapters")
     public ResponseEntity<MangaService.ChapterListPage> getChaptersByMangaSlug(
             @PathVariable("slug") String slug,
-            @RequestParam(defaultValue = "100") int limit,
-            @RequestParam(defaultValue = "0") int offset,
-            @RequestParam(defaultValue = "chapterNumber") String sort,
-            @RequestParam(defaultValue = "desc") String direction) {
+            @RequestParam(value = "limit", defaultValue = "100") int limit,
+            @RequestParam(value = "offset", defaultValue = "0") int offset,
+            @RequestParam(value = "sort", defaultValue = "chapterNumber") String sort,
+            @RequestParam(value = "direction", defaultValue = "desc") String direction) {
         if (limit < 1 || limit > 100 || offset < 0 || !CHAPTER_SORT_FIELDS.contains(sort)
                 || !(direction.equalsIgnoreCase("asc") || direction.equalsIgnoreCase("desc"))) {
             return ResponseEntity.badRequest().build();

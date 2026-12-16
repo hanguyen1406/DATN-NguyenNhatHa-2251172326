@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/nettrom/Button";
 import Input from "@/components/nettrom/input";
+import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
 import { ChapterEditor } from "./chapter-editor";
 import {
   deleteDashboardChapter,
@@ -31,11 +32,13 @@ import {
 } from "./client";
 import { StoryForm } from "./story-form";
 import {
+  DashboardConfirmModal,
   DashboardError,
   DashboardModal,
   DashboardNotice,
   DashboardPagination,
   DashboardPanel,
+  DashboardSelect,
   EmptyState,
   LoadingState,
   StatusBadge,
@@ -72,6 +75,10 @@ export function StoryWorkspace({
   const [stories, setStories] = useState<DashboardStory[]>([]);
   const [selectedStoryId, setSelectedStoryId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
+  const [visibilityFilter, setVisibilityFilter] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [sortBy, setSortBy] = useState<string>("updated_desc");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [listError, setListError] = useState("");
@@ -82,6 +89,13 @@ export function StoryWorkspace({
   const [storySaving, setStorySaving] = useState(false);
   const [storyFormError, setStoryFormError] = useState("");
   const [busyAction, setBusyAction] = useState("");
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    variant?: "danger" | "warning";
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
   const [previewLink, setPreviewLink] = useState<{ id: number; url: string } | null>(null);
   const [storyPage, setStoryPage] = useState(1);
   const [chapterPage, setChapterPage] = useState(1);
@@ -128,19 +142,73 @@ export function StoryWorkspace({
     [selectedStoryId, stories],
   );
 
+  const hasActiveFilters =
+    Boolean(query.trim()) ||
+    visibilityFilter !== "ALL" ||
+    statusFilter !== "ALL" ||
+    categoryFilter !== "ALL" ||
+    sortBy !== "updated_desc";
+
+  const resetFilters = () => {
+    setQuery("");
+    setVisibilityFilter("ALL");
+    setStatusFilter("ALL");
+    setCategoryFilter("ALL");
+    setSortBy("updated_desc");
+  };
+
   const filteredStories = useMemo(() => {
     const keyword = query.trim().toLocaleLowerCase();
-    if (!keyword) return stories;
-    return stories.filter((story) =>
-      [story.title, story.slug, story.author, story.genres]
-        .filter(Boolean)
-        .some((value) => String(value).toLocaleLowerCase().includes(keyword)),
-    );
-  }, [query, stories]);
+    const list = stories.filter((story) => {
+      if (keyword) {
+        const matchesKeyword = [story.title, story.slug, story.author, story.genres]
+          .filter(Boolean)
+          .some((value) => String(value).toLocaleLowerCase().includes(keyword));
+        if (!matchesKeyword) return false;
+      }
+      if (
+        visibilityFilter !== "ALL" &&
+        String(story.visibility || "").toUpperCase() !== visibilityFilter
+      ) {
+        return false;
+      }
+      if (
+        statusFilter !== "ALL" &&
+        String(story.status || "").toUpperCase() !== statusFilter
+      ) {
+        return false;
+      }
+      if (categoryFilter !== "ALL") {
+        const targetId = Number(categoryFilter);
+        const matchesCategory = (story.categories || []).some(
+          (cat) => Number(cat.id) === targetId,
+        );
+        if (!matchesCategory) return false;
+      }
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "views_desc") {
+        return (b.views ?? 0) - (a.views ?? 0);
+      }
+      if (sortBy === "chapters_desc") {
+        const aCh = a.chapters?.length ?? a.totalChapters ?? 0;
+        const bCh = b.chapters?.length ?? b.totalChapters ?? 0;
+        return bCh - aCh;
+      }
+      if (sortBy === "title_asc") {
+        return (a.title || "").localeCompare(b.title || "", "vi");
+      }
+      const aTime = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+      const bTime = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+      return bTime - aTime;
+    });
+  }, [query, visibilityFilter, statusFilter, categoryFilter, sortBy, stories]);
 
   useEffect(() => {
     setStoryPage(1);
-  }, [query]);
+  }, [query, visibilityFilter, statusFilter, categoryFilter, sortBy]);
 
   useEffect(() => {
     setChapterPage(1);
@@ -153,12 +221,7 @@ export function StoryWorkspace({
     return filteredStories.slice(start, start + STORIES_PER_PAGE);
   }, [filteredStories, storyPage]);
 
-  const canDiscardStoryForm = () =>
-    !storyPanel ||
-    window.confirm("Bỏ các thay đổi chưa lưu trong biểu mẫu truyện?");
-
   const selectStory = (id: number) => {
-    if (!canDiscardStoryForm()) return;
     setSelectedStoryId(id);
     setStoryPanel(null);
     setChapterPanel(null);
@@ -168,7 +231,6 @@ export function StoryWorkspace({
   };
 
   const openNewStory = () => {
-    if (!canDiscardStoryForm()) return;
     setStoryPanel({ kind: "new" });
     setChapterPanel(null);
     setStoryFormError("");
@@ -177,7 +239,6 @@ export function StoryWorkspace({
   };
 
   const openEditStory = (story: DashboardStory) => {
-    if (!canDiscardStoryForm()) return;
     setSelectedStoryId(story.id);
     setStoryPanel({ kind: "edit", story });
     setChapterPanel(null);
@@ -210,14 +271,7 @@ export function StoryWorkspace({
     }
   };
 
-  const handleDeleteStory = async (story: DashboardStory) => {
-    if (
-      !window.confirm(
-        `Xóa truyện “${story.title}” và toàn bộ chương của truyện này? Thao tác này không thể hoàn tác.`,
-      )
-    ) {
-      return;
-    }
+  const executeDeleteStory = async (story: DashboardStory) => {
     setBusyAction(`story-${story.id}`);
     setActionError("");
     setNotice("");
@@ -228,12 +282,25 @@ export function StoryWorkspace({
       }
       if (selectedStoryId === story.id) setChapterPanel(null);
       setNotice("Đã xóa truyện.");
+      setConfirmDialog(null);
       await loadStories();
     } catch (error) {
       setActionError(getDashboardErrorMessage(error, "Không thể xóa truyện."));
+      setConfirmDialog(null);
     } finally {
       setBusyAction("");
     }
+  };
+
+  const handleDeleteStory = (story: DashboardStory) => {
+    setConfirmDialog({
+      title: `Xóa truyện “${story.title}”?`,
+      description:
+        "Toàn bộ chương và trang ảnh mã hóa trên MinIO của truyện này sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.",
+      confirmLabel: "Xóa truyện",
+      variant: "danger",
+      onConfirm: () => executeDeleteStory(story),
+    });
   };
 
   const handleChapterSaved = async (chapter: DashboardChapter) => {
@@ -247,17 +314,11 @@ export function StoryWorkspace({
     setChapterPanel({ chapterId: chapter.id });
   };
 
-  const handleChapterStatus = async (
+  const executeChapterStatus = async (
     chapter: DashboardChapter,
     status: ChapterStatus,
   ) => {
     if (!selectedStory) return;
-    if (
-      status === "DRAFT" &&
-      !window.confirm(`Thu hồi chương ${chapter.chapterNumber} về bản nháp?`)
-    ) {
-      return;
-    }
     setBusyAction(`chapter-status-${chapter.id}`);
     setActionError("");
     setNotice("");
@@ -269,24 +330,37 @@ export function StoryWorkspace({
           : `Đã chuyển chương ${chapter.chapterNumber} về bản nháp.`,
       );
       setChapterPanel(null);
+      setConfirmDialog(null);
       await loadStories(selectedStory.id);
     } catch (error) {
       setActionError(
         getDashboardErrorMessage(error, "Không thể thay đổi trạng thái chương."),
       );
+      setConfirmDialog(null);
     } finally {
       setBusyAction("");
     }
   };
 
-  const handleDeleteChapter = async (chapter: DashboardChapter) => {
-    if (
-      !window.confirm(
-        `Xóa chương ${chapter.chapterNumber}? Nội dung đã lưu của chương này cũng sẽ bị xóa.`,
-      )
-    ) {
+  const handleChapterStatus = (
+    chapter: DashboardChapter,
+    status: ChapterStatus,
+  ) => {
+    if (!selectedStory) return;
+    if (status === "DRAFT") {
+      setConfirmDialog({
+        title: `Thu hồi chương ${chapter.chapterNumber} về bản nháp?`,
+        description: "Độc giả sẽ không thể xem chương này cho đến khi bạn công bố lại.",
+        confirmLabel: "Thu hồi bản nháp",
+        variant: "warning",
+        onConfirm: () => executeChapterStatus(chapter, status),
+      });
       return;
     }
+    void executeChapterStatus(chapter, status);
+  };
+
+  const executeDeleteChapter = async (chapter: DashboardChapter) => {
     setBusyAction(`chapter-${chapter.id}`);
     setActionError("");
     setNotice("");
@@ -294,12 +368,25 @@ export function StoryWorkspace({
       await deleteDashboardChapter(mode, chapter.id);
       if (chapterPanel?.chapterId === chapter.id) setChapterPanel(null);
       setNotice(`Đã xóa chương ${chapter.chapterNumber}.`);
+      setConfirmDialog(null);
       await loadStories(selectedStory?.id);
     } catch (error) {
       setActionError(getDashboardErrorMessage(error, "Không thể xóa chương."));
+      setConfirmDialog(null);
     } finally {
       setBusyAction("");
     }
+  };
+
+  const handleDeleteChapter = (chapter: DashboardChapter) => {
+    setConfirmDialog({
+      title: `Xóa chương ${chapter.chapterNumber}?`,
+      description:
+        "Toàn bộ trang ảnh mã hóa của chương này trên MinIO sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.",
+      confirmLabel: "Xóa chương",
+      variant: "danger",
+      onConfirm: () => executeDeleteChapter(chapter),
+    });
   };
 
   const handlePreview = async (chapter: DashboardChapter) => {
@@ -382,10 +469,76 @@ export function StoryWorkspace({
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Tìm truyện..."
+                placeholder="Tìm theo tên truyện, tác giả, slug..."
                 className="pl-10 focus:border-web-title focus:ring-web-title"
               />
             </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <DashboardSelect
+                id="dashboard-filter-visibility"
+                value={visibilityFilter}
+                onChange={setVisibilityFilter}
+                className="h-9 text-xs"
+                items={[
+                  { value: "ALL", label: "Hiển thị: Tất cả" },
+                  { value: "PUBLISHED", label: "Đã công bố" },
+                  { value: "DRAFT", label: "Bản nháp" },
+                  { value: "HIDDEN", label: "Đã ẩn" },
+                ]}
+              />
+              <DashboardSelect
+                id="dashboard-filter-status"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                className="h-9 text-xs"
+                items={[
+                  { value: "ALL", label: "Tiến độ: Tất cả" },
+                  { value: "ONGOING", label: "Đang phát hành" },
+                  { value: "COMPLETED", label: "Hoàn thành" },
+                ]}
+              />
+              <DashboardSelect
+                id="dashboard-filter-category"
+                value={categoryFilter}
+                onChange={setCategoryFilter}
+                className="h-9 text-xs"
+                items={[
+                  { value: "ALL", label: "Danh mục: Tất cả" },
+                  ...categories.map((cat) => ({
+                    value: String(cat.id),
+                    label: cat.name,
+                  })),
+                ]}
+              />
+              <DashboardSelect
+                id="dashboard-filter-sort"
+                value={sortBy}
+                onChange={setSortBy}
+                className="h-9 text-xs"
+                items={[
+                  { value: "updated_desc", label: "Mới cập nhật" },
+                  { value: "views_desc", label: "Lượt xem cao" },
+                  { value: "chapters_desc", label: "Nhiều chương" },
+                  { value: "title_asc", label: "Tên A → Z" },
+                ]}
+              />
+            </div>
+
+            {hasActiveFilters ? (
+              <div className="mt-2 flex items-center justify-between text-xs text-neutral-400">
+                <span>
+                  Khớp <strong className="text-white">{filteredStories.length}</strong> / {stories.length} truyện
+                </span>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="font-semibold text-web-title hover:underline"
+                >
+                  Xóa bộ lọc
+                </button>
+              </div>
+            ) : null}
           </div>
 
           {listError ? <div className="mt-4"><DashboardError message={listError} onRetry={() => void loadStories()} /></div> : null}
@@ -396,18 +549,18 @@ export function StoryWorkspace({
             ) : filteredStories.length === 0 ? (
               <EmptyState
                 icon={BookOpen}
-                title={query ? "Không tìm thấy truyện" : "Chưa có truyện nào"}
+                title={hasActiveFilters ? "Không tìm thấy truyện phù hợp" : "Chưa có truyện nào"}
                 description={
-                  query
-                    ? "Thử từ khóa khác hoặc xóa bộ lọc tìm kiếm."
+                  hasActiveFilters
+                    ? "Thử điều chỉnh từ khóa hoặc tiêu chí lọc danh sách."
                     : mode === "author"
                       ? "Tạo truyện đầu tiên để bắt đầu viết và công bố chương."
                       : "Tạo truyện mới để bắt đầu quản lý nội dung."
                 }
                 action={
-                  query ? (
-                    <Button type="button" variant="outline" size="sm" onClick={() => setQuery("")}>
-                      Xóa tìm kiếm
+                  hasActiveFilters ? (
+                    <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
+                      Xóa bộ lọc
                     </Button>
                   ) : (
                     <Button type="button" size="sm" onClick={openNewStory}>
@@ -436,7 +589,15 @@ export function StoryWorkspace({
                       <span className="flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-neutral-700 bg-neutral-800">
                         {story.coverUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={story.coverUrl} alt="" className="h-full w-full object-cover" />
+                          <img
+                            src={
+                              story.coverUrl.startsWith("/api/")
+                                ? `${getBackendBaseUrl()}${story.coverUrl}`
+                                : story.coverUrl
+                            }
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
                         ) : (
                           <BookOpen className="h-5 w-5 text-neutral-500" aria-hidden="true" />
                         )}
@@ -745,6 +906,19 @@ export function StoryWorkspace({
           )
         ) : null}
       </DashboardModal>
+
+      <DashboardConfirmModal
+        open={confirmDialog !== null}
+        title={confirmDialog?.title || ""}
+        description={confirmDialog?.description || ""}
+        confirmLabel={confirmDialog?.confirmLabel}
+        variant={confirmDialog?.variant || "danger"}
+        busy={Boolean(busyAction)}
+        onConfirm={() => {
+          if (confirmDialog) void confirmDialog.onConfirm();
+        }}
+        onCancel={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

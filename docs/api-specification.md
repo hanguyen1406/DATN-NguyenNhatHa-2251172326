@@ -1,141 +1,77 @@
-# Danh mục API hiện trạng
+# Đặc tả REST API — Truyen24h (Cập nhật G2 — 16/12/2026)
 
-## Quy ước
+- **Base URL (local / Docker):** `http://localhost:8080`
+- **Xác thực:** `Authorization: Bearer <JWT>` (stateless; kiểm tra chữ ký HS256, hạn dùng và `authVersion`).
+- **Định dạng dữ liệu:** JSON (`application/json`) và `multipart/form-data` cho tải lên ảnh bìa / trang chương.
 
-Danh mục này được trích từ mapping của Spring controllers trong snapshot
-source đã rà soát ngày 04/12/2026. Đây là API đang có trong mã, không phải
-OpenAPI contract đã nghiệm thu. Các request body, response schema, mã lỗi,
-quyền chi tiết và query parameters cần được đối chiếu DTO/controller/tests
-trước khi tích hợp. Base URL mặc định phụ thuộc cấu hình chạy.
+---
 
-Các endpoint ngoại trừ đăng nhập/đăng ký và một số API công khai có thể yêu
-cầu JWT. Không suy ra endpoint public chỉ từ tên route; xem `SecurityConfig`.
+## 1. Xác thực (`/api/auth`)
 
-## Xác thực
+| Phương thức | Endpoint | Quyền | Mô tả |
+|---|---|---|---|
+| `POST` | `/api/auth/register` | Public | Đăng ký tài khoản mới (`ROLE_READER`), trả về JWT và thông tin user. |
+| `POST` | `/api/auth/login` | Public | Đăng nhập bằng `username` + `password`, từ chối tài khoản `LOCKED`. |
+| `POST` | `/api/auth/logout` | Authenticated | Đăng xuất phía client / ghi nhận kết thúc phiên. |
 
-| Method | Path | Mục đích |
+## 2. Danh mục, Truyện & Thống kê công khai (`/api/manga`, `/api/series`, `/api/categories`)
+
+| Phương thức | Endpoint | Quyền | Mô tả |
+|---|---|---|---|
+| `GET` | `/api/categories` | Public | Lấy danh sách danh mục truyện. |
+| `GET` | `/api/manga/catalog` | Public | Tìm kiếm & lọc nâng cao (`q`, `genre`, `category`, `excludedCategory`, `status`, `year`, `sort`, `direction`, `limit`, `offset`). |
+| `GET` | `/api/manga/featured` | Public | Top 10 truyện đã công bố có lượt xem (`views`) cao nhất. |
+| `GET` | `/api/manga/latest` | Public | Top 10 truyện mới cập nhật. |
+| `GET` | `/api/manga/latest/chapters` | Public | Danh sách chương mới xuất bản (phân trang `limit`, `offset`). |
+| `GET` | `/api/manga/statistics` | Public | Trả thống kê thực tế (`views`, `follows`, `rating`, `comments`) theo danh sách `slug`. |
+| `GET` | `/api/manga/{slug}` | Public | Chi tiết truyện (tự động tăng `views`) kèm danh sách chương đã công bố. |
+| `GET` | `/api/manga/{slug}/chapters` | Public | Danh sách chương của truyện (phân trang, sắp xếp). |
+| `GET` | `/api/series/homepage` | Public | Danh sách truyện mới cập nhật cho trang đọc (hỗ trợ `page`, `limit`, trả `total`, `last_page`). |
+| `POST` | `/api/series/check-info` | Authenticated | Kiểm tra trạng thái theo dõi, yêu thích và số bình luận của 1 truyện. |
+| `POST` | `/api/series/follow` | Authenticated | Bật/tắt theo dõi truyện cho tài khoản hiện tại. |
+
+## 3. Đọc chương bảo mật (`/api/chapters`, `/api/images`)
+
+| Phương thức | Endpoint | Quyền | Mô tả |
+|---|---|---|---|
+| `GET` | `/api/chapters/{id}` | Public / Owner | Lấy metadata chương (chỉ trả chương `PUBLISHED` cho người đọc thường). |
+| `POST` | `/api/chapters/{id}/access` | Authenticated | Xác thực payload ký từ Obscura VM (`fingerprint`, `timestamp`, `nonce`, `botScore`, `flags`, `signature`). Hợp lệ sẽ tăng `viewCount`/`views`, trả về `matrixSeed` và danh sách **Presigned URL ngắn hạn (300s)** trỏ trực tiếp tới ảnh xáo trộn trên MinIO. |
+| `GET` | `/api/images/cover/{fileName}` | Public | Phục vụ ảnh bìa lưu trên MinIO. |
+
+## 4. Tương tác người dùng (`/api/user`, `/api/comment`, `/api/bookmarks`)
+
+| Phương thức | Endpoint | Quyền | Mô tả |
+|---|---|---|---|
+| `GET` | `/api/user` | Authenticated | Lấy hồ sơ tài khoản hiện tại. |
+| `GET` | `/api/user/follows` | Authenticated | Danh sách truyện đang theo dõi kèm chương mới nhất. |
+| `GET` | `/api/user/read-list` | Authenticated | Lịch sử đọc phân trang. |
+| `PUT` | `/api/user/reading-progress` | Authenticated | Lưu tiến độ phần trăm & vị trí cuộn của chương đang đọc. |
+| `GET` / `POST` / `DELETE` | `/api/bookmarks/**` | Authenticated | Quản lý truyện yêu thích. |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/comment/**` | Public (GET) / Auth | Xem, đăng, trả lời, thích và xóa bình luận. |
+
+## 5. Khu vực Tác giả (`/api/author/**` — `ROLE_AUTHOR`, `ROLE_ADMIN`)
+
+| Phương thức | Endpoint | Mô tả |
 |---|---|---|
-| POST | `/api/auth/register` | Đăng ký tài khoản. |
-| POST | `/api/auth/login` | Đăng nhập và nhận thông tin xác thực. |
-| POST | `/api/auth/logout` | Đăng xuất/invalidate theo cơ chế hiện tại. |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/author/stories`, `/api/author/stories/{id}` | Quản lý truyện thuộc quyền sở hữu của tác giả. |
+| `POST` | `/api/author/stories/cover` | Upload ảnh bìa lên MinIO (`covers/...`). |
+| `POST` | `/api/author/stories/{storyId}/chapters/images` | Tạo chương ảnh mới, mã hóa Ma trận 2D và lưu lên MinIO. |
+| `POST` / `PUT` | `/api/author/chapters/{id}/images` | Cập nhật thông tin chương & tải thêm ảnh (`replaceMode=append` hoặc `replace`). |
+| `GET` | `/api/author/chapters/{id}/pages` | Lấy danh sách từng trang ảnh hiện có của chương. |
+| `PUT` | `/api/author/chapters/{id}/pages/reorder` | Đổi thứ tự các trang ảnh (`{ pageIds: [...] }`). |
+| `DELETE` | `/api/author/chapters/{id}/pages/{pageId}` | Xóa 1 trang ảnh (xóa MinIO sau commit & đánh số lại `1..N`). |
+| `DELETE` | `/api/author/chapters/{id}` | Xóa toàn bộ chương và ảnh liên quan trên MinIO. |
 
-## Khám phá truyện và danh mục
+## 6. Trung tâm Quản trị (`/api/admin/**` — chỉ `ROLE_ADMIN`)
 
-| Method | Path | Mục đích |
+| Phương thức | Endpoint | Mô tả |
 |---|---|---|
-| GET | `/api/manga` | Danh sách truyện. |
-| GET | `/api/manga/featured` | Truyện nổi bật. |
-| GET | `/api/manga/latest` | Truyện cập nhật gần đây. |
-| GET | `/api/manga/latest/chapters` | Chương mới cập nhật. |
-| GET | `/api/manga/catalog` | Catalog có lọc/phân trang theo tham số hỗ trợ. |
-| GET | `/api/manga/search` | Tìm kiếm truyện. |
-| GET | `/api/manga/{slug}` | Chi tiết truyện. |
-| GET | `/api/manga/{slug}/aggregate` | Thông tin tổng hợp truyện. |
-| GET | `/api/manga/{slug}/chapters` | Danh sách chương của truyện. |
-| GET | `/api/categories` | Danh mục. |
-| GET | `/api/categories/{idOrSlug}` | Chi tiết danh mục theo ID hoặc slug. |
-| GET | `/api/series/homepage` | Dữ liệu trang chủ series. |
-| POST | `/api/series/check-info` | Kiểm tra thông tin series. |
-| POST | `/api/series/follow` | Theo dõi series. |
-
-## Chương và reader
-
-`ChapterController` được map ở cả `/api/chapter` và `/api/chapters`.
-
-| Method | Path suffix | Mục đích |
-|---|---|---|
-| GET | `/{id}` | Metadata chương. |
-| POST | `/{id}/access` | Kiểm tra/cấp quyền truy cập theo luồng hiện tại. |
-| GET | `/{id}/content` | Lấy nội dung ciphertext qua API. |
-| GET | `/{id}/pages` | Metadata/đường dẫn trang chương. |
-| POST | `/api/reader/verify-session` | Xác minh request và tạo reader session. |
-
-Reader session hiện trả token/metadata cần thiết cho luồng tải ciphertext;
-đây không phải endpoint presigned URL. Xem [kiến trúc](./architecture.md)
-để biết giới hạn kỹ thuật và trình tự đọc.
-
-## Tài khoản, lịch sử và tương tác
-
-| Method | Path | Mục đích |
-|---|---|---|
-| GET | `/api/user` | Hồ sơ người dùng hiện tại. |
-| GET | `/api/user/read-list` | Danh sách/lịch sử đọc. |
-| POST | `/api/user/read-list/sync` | Đồng bộ lịch sử đọc. |
-| DELETE | `/api/user/read-list/{mangaSlug}` | Xóa mục lịch sử. |
-| GET | `/api/user/reading-progress/{chapterId}` | Lấy tiến độ đọc chương. |
-| PUT | `/api/user/reading-progress` | Cập nhật tiến độ đọc. |
-| GET | `/api/user/follows` | Danh sách theo dõi. |
-| POST | `/api/user/change-password` | Đổi mật khẩu. |
-| POST | `/api/user/change-name` | Đổi tên hiển thị. |
-| PUT | `/api/user/profile` | Cập nhật hồ sơ. |
-| POST | `/api/user/change-avatar` | Cập nhật ảnh đại diện. |
-| GET | `/api/user/bookmarks` | Danh sách bookmark. |
-| POST | `/api/user/bookmarks/{mangaSlug}` | Thêm bookmark. |
-| DELETE | `/api/user/bookmarks/{mangaSlug}` | Xóa bookmark. |
-
-`CommentController` được map ở cả `/api/comment` và `/api/comments`.
-
-| Method | Path suffix | Mục đích |
-|---|---|---|
-| GET | `""`, `/list` | Lấy bình luận. |
-| GET | `/recent` | Bình luận gần đây. |
-| POST | `""`, `/store` | Tạo bình luận. |
-| POST | `/update` | Sửa bình luận. |
-| POST | `/delete` | Xóa bình luận. |
-| POST | `/fetch-reply` | Lấy phản hồi. |
-| POST | `/{id}/like` | Thích bình luận. |
-
-## Tác giả
-
-Tất cả path dưới đây có prefix `/api/author`.
-
-| Method | Path | Mục đích |
-|---|---|---|
-| GET | `/stories` | Liệt kê truyện tác giả quản lý. |
-| POST | `/stories` | Tạo truyện. |
-| PUT | `/stories/{id}` | Sửa truyện. |
-| DELETE | `/stories/{id}` | Xóa truyện. |
-| POST | `/stories/cover` | Tải ảnh bìa. |
-| POST | `/stories/{id}/chapters` | Tạo chương. |
-| PUT | `/chapters/{id}` | Sửa chương. |
-| DELETE | `/chapters/{id}` | Xóa chương. |
-| POST | `/chapters/{id}/preview` | Xem trước chương. |
-
-## Quản trị
-
-Tất cả path dưới đây có prefix `/api/admin`.
-
-| Method | Path | Mục đích |
-|---|---|---|
-| GET/POST | `/manga` | Liệt kê/tạo truyện. |
-| PUT/DELETE | `/manga/{id}` | Sửa/xóa truyện. |
-| POST | `/manga/cover` | Tải ảnh bìa. |
-| POST | `/manga/{mangaId}/chapters` | Tạo chương. |
-| PUT/DELETE | `/chapters/{id}` | Sửa/xóa chương. |
-| GET | `/users` | Liệt kê người dùng. |
-| PUT | `/users/{id}/role` | Đổi vai trò. |
-| PUT | `/users/{id}/status` | Đổi trạng thái. |
-| DELETE | `/users/{id}` | Xóa người dùng. |
-| GET | `/comments` | Liệt kê bình luận. |
-| PUT | `/comments/{id}/status` | Kiểm duyệt/cập nhật trạng thái. |
-| GET | `/audit-logs` | Xem nhật ký hoạt động. |
-| GET | `/antibot/stats` | Xem thống kê anti-bot. |
-
-Danh mục admin có prefix `/api/admin/categories`: `GET`/`POST` collection,
-`PUT`/`DELETE /{id}`.
-
-## Ảnh
-
-| Method | Path | Mục đích |
-|---|---|---|
-| GET | `/api/images/avatar/{fileName}` | Lấy ảnh đại diện. |
-| GET | `/api/images/cover/{fileName}` | Lấy ảnh bìa. |
-| GET | `/api/images/page/{pageId}` | Lấy ảnh trang. |
-
-## Khác biệt với API đề xuất
-
-Một số tài liệu đề xuất prefix `/api/v1` và URL ký sẵn cho object storage.
-Các mapping được rà soát hiện dùng các path ở trên, không có prefix `/api/v1`
-ở những controller này; reader lấy ciphertext qua backend session flow. Không
-dùng bản đề xuất làm hợp đồng triển khai nếu chưa thay đổi source và kiểm thử
-client.
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/admin/manga`, `/api/admin/manga/{id}`, `/api/admin/manga/cover` | Quản trị toàn bộ truyện và ảnh bìa trên hệ thống. |
+| `POST` / `PUT` / `GET` / `DELETE` | `/api/admin/manga/{id}/chapters/images`, `/api/admin/chapters/{id}/images`, `/pages`, `/pages/reorder`, `/pages/{pageId}` | Quản trị chương ảnh và từng trang ảnh (tương tự Author nhưng trên toàn bộ truyện). |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/admin/categories`, `/api/admin/categories/{id}` | Quản lý danh mục truyện. |
+| `GET` / `PUT` / `DELETE` | `/api/admin/users`, `/users/{id}/role`, `/users/{id}/status`, `/users/{id}` | Quản lý tài khoản, vai trò và khóa/mở khóa. |
+| `POST` | `/api/admin/users/{id}/reset-session` | Tăng `authVersion`, thu hồi toàn bộ JWT đang hoạt động của tài khoản ngay lập tức. |
+| `POST` | `/api/admin/users/{id}/reset-password` | Đặt lại mật khẩu mới (BCrypt) đồng thời tăng `authVersion`. |
+| `GET` / `PUT` | `/api/admin/comments`, `/api/admin/comments/{id}/status` | Kiểm duyệt bình luận (`VISIBLE`, `HIDDEN`, `DELETED`). |
+| `GET` | `/api/admin/audit-logs`, `/api/admin/antibot/stats` | Tra cứu nhật ký kiểm toán và thống kê chống bot (hiển thị tại `/admin` và `/bao-mat`). |
+| `POST` | `/api/admin/antibot/reset-cache` | Xóa bộ nhớ đệm chống bot / rate limit trên máy chủ. |

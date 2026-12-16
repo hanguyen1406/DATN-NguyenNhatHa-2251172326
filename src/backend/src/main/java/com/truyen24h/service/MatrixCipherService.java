@@ -3,11 +3,16 @@ package com.truyen24h.service;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
+import java.awt.image.DataBufferInt;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Iterator;
 
 @Service
 @Slf4j
@@ -91,44 +96,58 @@ public class MatrixCipherService {
         int[] pRow = generatePermutation(M, prng);
         int[] pCol = generatePermutation(M, prng);
 
-        // Step 1: Row Permutation A1 = P_row * A
-        int[] A1 = new int[M * N];
-        for (int i = 0; i < M; i++) {
-            int srcRow = pRow[i];
-            int destOffset = i * N;
-            int srcOffset = srcRow * N;
-            System.arraycopy(pixels, srcOffset, A1, destOffset, N);
+        // Fused 1-pass transform: C[i*M + j] = pixels[pRow[pCol[j]] * N + i]
+        // Mathematically identical to RowPerm -> Transpose -> ColPerm, avoiding 2 extra full-frame arrays.
+        int[] combinedRowOffsets = new int[M];
+        for (int j = 0; j < M; j++) {
+            combinedRowOffsets[j] = pRow[pCol[j]] * N;
         }
 
-        // Step 2: Transpose A2 = A1^T (N rows, M cols)
-        int[] A2 = new int[N * M];
-        for (int i = 0; i < M; i++) {
-            for (int j = 0; j < N; j++) {
-                A2[j * M + i] = A1[i * N + j];
-            }
-        }
-
-        // Step 3: Column Permutation C = A2 * P_col (N rows, M cols)
-        int[] C = new int[N * M];
-        for (int i = 0; i < N; i++) {
-            int rowOffset = i * M;
-            for (int j = 0; j < M; j++) {
-                int srcCol = pCol[j];
-                C[rowOffset + j] = A2[rowOffset + srcCol];
-            }
-        }
-
-        // The scrambled image has dimensions: width = M (origHeight), height = N (origWidth)
         int scrambledW = M;
         int scrambledH = N;
-        BufferedImage scrambled = new BufferedImage(scrambledW, scrambledH, BufferedImage.TYPE_INT_ARGB);
-        scrambled.setRGB(0, 0, scrambledW, scrambledH, C, 0, scrambledW);
+        boolean hasAlpha = original.getColorModel() != null && original.getColorModel().hasAlpha();
+        BufferedImage scrambled = new BufferedImage(
+                scrambledW,
+                scrambledH,
+                hasAlpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB
+        );
+        int[] destPixels = ((DataBufferInt) scrambled.getRaster().getDataBuffer()).getData();
+        for (int i = 0; i < N; i++) {
+            int outRow = i * M;
+            for (int j = 0; j < M; j++) {
+                destPixels[outRow + j] = pixels[combinedRowOffsets[j] + i];
+            }
+        }
 
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        ImageIO.write(scrambled, "png", baos);
-        byte[] bytes = baos.toByteArray();
+        byte[] bytes = encodeFastLosslessPng(scrambled);
 
         return new ScrambledResult(scrambled, origW, origH, scrambledW, scrambledH, bytes);
+    }
+
+    /**
+     * Lossless PNG encoding tuned for fast upload speed (Deflater level 1 via ImageWriteParam).
+     */
+    private byte[] encodeFastLosslessPng(BufferedImage image) throws IOException {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(Math.max(4096, image.getWidth() * image.getHeight()));
+        Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("png");
+        if (!writers.hasNext()) {
+            ImageIO.write(image, "png", baos);
+            return baos.toByteArray();
+        }
+        ImageWriter writer = writers.next();
+        try (MemoryCacheImageOutputStream ios = new MemoryCacheImageOutputStream(baos)) {
+            writer.setOutput(ios);
+            ImageWriteParam param = writer.getDefaultWriteParam();
+            if (param.canWriteCompressed()) {
+                param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+                // In JDK PNGImageWriter, compressionQuality=0.9f maps to fast zlib level 1 (still 100% lossless)
+                param.setCompressionQuality(0.9f);
+            }
+            writer.write(null, new IIOImage(image, null, null), param);
+        } finally {
+            writer.dispose();
+        }
+        return baos.toByteArray();
     }
 
     /**

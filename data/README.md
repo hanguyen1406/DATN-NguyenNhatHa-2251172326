@@ -10,7 +10,7 @@ dataset nghiên cứu được phép đưa vào Git theo mặc định.
 - Không commit chương truyện, ảnh trang, tài khoản/email thật, access token,
   file `.env` hoặc nội dung scrape.
 - Test/benchmark dùng chuỗi và ảnh nhân tạo, cố định seed và checksum.
-- Chỉ dùng dữ liệu MangaDex theo API terms hiện hành, ghi công nguồn và nhóm
+- Chỉ dùng dữ liệu theo API terms hiện hành, ghi công nguồn và nhóm
   scanlation nếu có chức năng đọc; quyền API không đồng nghĩa quyền sở hữu
   hoặc tái phân phối nội dung.
 - Với Kitsu/CManga/CuuTruyen, xác minh điều khoản riêng trước khi lưu hoặc

@@ -143,7 +143,7 @@ export default function Manga({
         <div className="flex flex-col justify-center">
           <FaExclamationTriangle className="mx-auto text-[100px] text-red-600" />
           <p className="text-center">
-            TruyenDex phát hiện truyện có thể có nội dung phản cảm không phù hợp
+            Truyen24h phát hiện truyện có thể có nội dung nhạy cảm không phù hợp
             với thiết lập của bạn.
           </p>
         </div>
@@ -420,7 +420,7 @@ export default function Manga({
             MangadexApi.Static.MangaContentRating.EROTICA) && (
           <div className="mb-6">
             <Alert
-              title="Phát hiện truyện có thể có nội dung phản cảm theo đánh giá của MangaDex. TruyenDex không chịu trách nhiệm với nội dung của truyện."
+              title="Truyện có thể chứa nội dung nhạy cảm. Vui lòng cân nhắc trước khi đọc."
               classNames={{
                 alert: "[&>svg]:text-red-500 text-red-500 bg-red-100",
               }}

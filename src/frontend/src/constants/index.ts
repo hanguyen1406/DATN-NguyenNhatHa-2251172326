@@ -9,7 +9,7 @@ export class Constants {
   static readonly APP_URL = process.env.NEXT_PUBLIC_APP_URL!;
   static readonly BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL!;
   static readonly APP_IMAGE_URL = process.env.NEXT_PUBLIC_APP_IMAGE_URL!;
-  static readonly APP_NAME = "Truyendex";
+  static readonly APP_NAME = "Truyen24h";
   static readonly APP_VERSION = "1.0.0";
   static readonly GTM_ID = process.env.NEXT_PUBLIC_GTM_ID!;
   static readonly TURNSTILE_SITE_KEY =
@@ -39,9 +39,7 @@ export class Constants {
       title: (id: string) => `/nettrom/truyen-ban-quyen/${id}`,
     },
     scanlationGroup: (id: string) => `/nhom-dich/${id}`,
-    report: `https://www.messenger.com/t/443260942921638`,
-    github: "https://github.com/zennomi/truyendex",
-    hako: "https://docln.sbs",
+    report: "/dieu-khoan",
     login: "/dang-nhap",
     loginWithRedirect: (redirectUrl: string) =>
       `/dang-nhap?redirectUrl=${encodeURIComponent(redirectUrl)}`,
@@ -59,7 +57,6 @@ export class Constants {
     termsOfService: "/dieu-khoan",
   };
   static readonly AVALABLE_DOMAINS = DOMAINS;
-  static readonly DOMAIN_LIST_URL =
-    "https://raw.githubusercontent.com/zennomi/truyendex/refs/heads/develop/src/constants/DOMAINS.json";
+  static readonly DOMAIN_LIST_URL = "";
   static readonly Settings = new SettingsConstants();
 }

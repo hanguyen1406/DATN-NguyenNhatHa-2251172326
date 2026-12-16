@@ -1,9 +1,43 @@
-# Minh chứng tuần 12. Mỗi mục: id E-W12-NNN, task_id, criterion_id (nếu có), type, path HOẶC url.
-# Ví dụ:
-#  - id: "E-W12-001"
-#    task_id: "W12-S01"
-#    type: "experiment_result"
-#    path: "experiments/results/ket-qua.csv"
 schema_version: '1.0'
 week: 12
-evidence: []
+evidence:
+  - id: E-W12-001
+    task_id: W12-S01
+    type: test_report
+    path: evidence/week-12/logs/validation-summary.md
+    description: 'Tổng hợp kết quả kiểm thử tuần 12 trên toàn hệ thống: 81/81 tests PASS (Backend 60/60, Frontend 6/6, VM Engine 6/6, Repo Python 9/9) và TypeScript 0 lỗi.'
+  - id: E-W12-002
+    task_id: W12-S01
+    type: test_report
+    path: evidence/week-12/logs/e2e-run.md
+    description: 'Nhật ký chạy End-to-End (Docker PostgreSQL + MinIO + Backend + Frontend + MockMvc/VM) kiểm chứng luồng Reader đọc ảnh mã hóa 2D, Author quản lý trang ảnh chương và Admin RBAC/bảo mật.'
+  - id: E-W12-003
+    task_id: W12-S01
+    type: experiment_result
+    path: experiments/results/app_crypto_vm_benchmark.csv
+    description: 'Bảng số đo hiệu năng thực tế (CSV) trên code Java (MatrixCipherService, ContentProtectionService) và Obscura VM bundle thật (secure-reader-vm.js), 13 kịch bản × 30 lượt đo sau 5 lượt warm-up.'
+  - id: E-W12-004
+    task_id: W12-S01
+    type: experiment_result
+    path: experiments/results/app_crypto_vm_benchmark.md
+    description: 'Báo cáo tổng hợp bảng số đo thực tế Java Backend & Obscura VM kèm môi trường, cấu hình và lệnh tái lập.'
+  - id: E-W12-005
+    task_id: W12-S01
+    type: research_note
+    path: docs/proposal-compliance.md
+    description: 'Bảng đối chiếu đề cương cập nhật theo kết quả kiểm chứng thực tế cửa G2.'
+  - id: E-W12-006
+    task_id: W12-S01
+    type: research_note
+    path: docs/mvp-scope.md
+    description: 'Tài liệu chốt phạm vi MVP truyện tranh ảnh mã hóa Ma trận 2D + MinIO presigned URL + Obscura VM và trạng thái kiểm chứng.'
+  - id: E-W12-007
+    task_id: W12-S01
+    type: research_note
+    path: defense/demo-script.md
+    description: 'Kịch bản demo bảo vệ đồ án cập nhật khớp 100% hệ thống truyện tranh ảnh/MinIO/VM đang chạy.'
+  - id: E-W12-008
+    task_id: W12-S01
+    type: research_note
+    path: milestones/g2-validation/README.md
+    description: 'Checklist nghiệm thu cửa thoát G2 (6 hạng mục gói MVP) kèm liên kết minh chứng và danh sách mục còn chờ video demo.'

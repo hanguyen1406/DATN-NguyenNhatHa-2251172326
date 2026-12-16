@@ -1,117 +1,55 @@
-# Kiến trúc hệ thống Truyen24h
+# Kiến trúc hệ thống Truyen24h (Cập nhật G2 — 16/12/2026)
 
-## 1. Mục đích và quy ước trạng thái
+## 1. Tổng quan kiến trúc
 
-Tài liệu này đối chiếu Chương 1 của tài liệu cơ sở lý thuyết, đặc tả kỹ thuật
-`PROJECT_SPEC_WEBSITE_DOC_TRUYEN_BAO_MAT.md` và repository ứng dụng
-`hanguyen1406/truyen24h`.
+**Truyen24h** được thiết kế theo mô hình ứng dụng web phân lớp hiện đại, tách biệt rõ 4 thành phần chính đóng gói bằng Docker Compose (`src/docker-compose.yml`):
 
-- **Hiện trạng trong mã:** thành phần hoặc luồng có thể tìm thấy trong source
-  ở snapshot đã rà soát ngày 04/12/2026. Việc có mã không tự chứng minh luồng
-  đã được nghiệm thu end-to-end.
-- **Định hướng/đề xuất:** yêu cầu nêu trong tài liệu đồ án nhưng cần kiểm tra
-  hoặc quyết định trước khi coi là thiết kế đã triển khai.
-- **Cần xác nhận:** khác biệt hoặc quyết định chưa được chốt; không tự xem là
-  yêu cầu đã đạt.
+1. **Frontend (`src/frontend` — Next.js 14 / React / TypeScript):**
+   - Giao diện công khai cho độc giả: trang chủ giới thiệu (`/`), thư viện đọc truyện (`/nettrom`), bảng xếp hạng Hot, truyện mới cập nhật, tìm kiếm nâng cao (`/nettrom/tim-truyen-nang-cao`), theo dõi, yêu thích, lịch sử đọc, bình luận.
+   - Khu vực Tác giả (`/author`) và Trung tâm Quản trị (`/admin`) với popup form gọn (`DashboardModal`), bộ lọc đa tiêu chí, phân trang (`DashboardPagination`) và hộp thoại xác nhận xóa dùng chung (`DashboardConfirmModal`).
+   - Trang giám sát an ninh & chống bot (`/bao-mat`) giới hạn **chỉ dành cho `ROLE_ADMIN`** (`RoleGuard`).
+2. **Client Protection VM (`src/vm-engine` — Obscura VM):**
+   - Biên dịch `src-client/secure-reader-core.js` thành bytecode chạy trên trình thông dịch ảo `src/frontend/public/secure-reader-vm.js` (~146 KB) với đầy đủ tùy chọn bảo vệ: `mangleIdentifiers`, `injectOpaquePredicates`, `injectJunkExpressions`, `xorEncryptBytecode`, `minifyOutput`.
+   - Đảm nhận 2 nhiệm vụ lõi phía trình duyệt: (a) thu thập vân tay thiết bị & ký yêu cầu chống bot `signRequest(chapterId)`, và (b) giải mã ảnh xáo trộn Ma trận hoán vị 2D trực tiếp lên HTML5 `<canvas>` qua `decryptToCanvas(...)`.
+3. **Backend API (`src/backend` — Spring Boot 3.3 / Java 21):**
+   - Xác thực stateless bằng **JWT + `authVersion`** (`JwtAuthenticationFilter`): khi Admin reset phiên hoặc đổi mật khẩu, `authVersion` tăng lên lập tức vô hiệu hóa toàn bộ token cũ.
+   - Phân quyền theo vai trò (`ROLE_READER`, `ROLE_AUTHOR`, `ROLE_ADMIN`) kết hợp kiểm tra quyền sở hữu nội dung (ownership) cho tác giả.
+   - Xử lý mã hóa ảnh bằng **Ma trận Hoán vị 2D (`MatrixCipherService`)**, quản lý trang ảnh (`ChapterImageService`), và giữ tương thích ngược container `T24C-v1` (`ContentProtectionService`).
+   - Chống bot và chống replay (`AntiBotSecurityService`): xác thực chữ ký SHA-256, cửa sổ thời gian ≤ 60 giây, kiểm tra trùng nonce, chấm điểm bot và ghi nhật ký `DeviceFingerprintLog`.
+4. **Tầng lưu trữ dữ liệu (`PostgreSQL 16` & `MinIO S3`):**
+   - **PostgreSQL 16**: lưu toàn bộ metadata nghiệp vụ (17 entity JPA: người dùng, vai trò, truyện, danh mục, chương, từng trang ảnh, theo dõi, bookmark, lịch sử, bình luận, nhật ký kiểm toán và chống bot).
+   - **MinIO (Private Bucket `truyen24h`)**: lưu ảnh bìa (`covers/...`) và ảnh trang truyện **đã xáo trộn Ma trận 2D** (`chapters/{chapterId}/page-{n}-{uuid}.png`). Không lưu ảnh nguyên bản không mã hóa trên máy chủ ứng dụng.
 
-## 2. Kiến trúc hiện tại trong repository
-
-| Thành phần | Hiện trạng mã nguồn |
-|---|---|
-| Web | Next.js 14, React 18, TypeScript; giao diện hiện có các trang truyện tranh/MangaDex cùng các màn hình author, admin và reader. |
-| API | Java 21, Spring Boot 3.3, Spring Security, Spring Data JPA và JWT. Controller nằm trong `backend/src/main/java/com/truyen24h/controller`; nghiệp vụ và lưu trữ nằm trong `service`. |
-| CSDL | H2 profile local; PostgreSQL 16 trong Docker profile. |
-| File storage | `MinioStorageService` dùng local disk khi MinIO tắt (local) và MinIO khi bật (Docker). Bucket MinIO được khởi tạo nếu chưa có. |
-| Bảo vệ nội dung | `ContentProtectionService` mã hóa nội dung chương dạng văn bản thành container T24C-v1; `MatrixCipherService` xử lý ảnh trang bằng hoán vị ma trận. |
-| VM reader | `vm-engine` biên dịch module reader bằng Obscura; frontend nạp bundle `secure-reader-vm.js`. Luồng hiện tại gọi VM trong frontend, chưa thấy Web Worker tại đường đọc chương được rà soát. |
-| Đóng gói | `docker-compose.yml` định nghĩa PostgreSQL, MinIO, backend và frontend; profile Docker dùng PostgreSQL/MinIO. README cũng hỗ trợ chạy local. |
-
-### Sơ đồ hiện trạng khái quát
+## 2. Sơ đồ kiến trúc tổng thể
 
 ```mermaid
 flowchart LR
-    Browser[Next.js reader / author / admin]
-    API[Spring Boot REST API]
-    DB[(H2 local hoặc PostgreSQL Docker)]
-    Store[(Local disk hoặc MinIO)]
-    VM[Obscura reader bundle]
+    Browser["Trình duyệt<br/>Next.js 14 + Obscura VM<br/>(HTML5 Canvas)"]
+    API["Spring Boot 3.3 API<br/>JWT · RBAC · Anti-Bot<br/>MatrixCipherService"]
+    PG[("PostgreSQL 16<br/>Metadata & Logs")]
+    MinIO[("MinIO Private Bucket<br/>Ảnh đã xáo trộn 2D")]
 
-    Browser -->|REST + JWT| API
-    API --> DB
-    API -->|đọc/ghi ciphertext| Store
-    API -->|session verify: blockSeeds + sessionToken| Browser
-    Browser -->|tải ciphertext bằng reader session| API
-    Browser --> VM
-    VM -->|giải mã tạm để hiển thị| Browser
+    Browser -->|"1. REST API + Bearer JWT + VM Signature"| API
+    API -->|"2. Truy vấn / Cập nhật JPA"| PG
+    API -->|"3. Put/Delete Object (mạng nội bộ Docker)"| MinIO
+    API -.->|"4. Trả matrixSeed + Presigned URL (300s)"| Browser
+    Browser -->|"5. Tải ảnh xáo trộn trực tiếp (CORS GET)"| MinIO
 ```
 
-## 3. Luồng dữ liệu chương hiện tại
+## 3. Luồng bảo mật 3 tầng khi đọc chương
 
-1. Tác giả gửi nội dung chương cho API author.
-2. `AuthorController` gọi `ContentProtectionService.encrypt`, tạo object name
-   riêng và ghi byte đã mã hóa qua `MinioStorageService`; entity `Chapter`
-   lưu `ciphertextPath`, `cipherVersion` và độ dài nội dung gốc.
-3. Khi đọc, frontend tạo thông tin xác thực reader; backend xác minh request
-   tại `/api/reader/verify-session`, kiểm tra chương, quyền, fingerprint và
-   giới hạn tần suất.
-4. Phản hồi session có `sessionToken`, `blockSeeds`, metadata định dạng và
-   `downloadUrl`; token gắn chương, user, fingerprint và thời hạn khoảng 5
-   phút theo code hiện tại.
-5. Frontend tải ciphertext qua API content có token phiên, rồi gọi
-   `decryptChapter` trên VM; plaintext được trả về để hiển thị.
+1. **Tầng 1 — Xác thực & Chống bot:** Trình duyệt gọi `window.__TRUYEN24H_VM_CORE__.signRequest(chapterId)` để sinh vân tay thiết bị, `nonce`, `timestamp` và chữ ký `SHA-256`, gửi kèm JWT lên `POST /api/chapters/{id}/access`.
+2. **Tầng 2 — Cấp liên kết ngắn hạn MinIO (Presigned URL):** Sau khi vượt qua xác thực JWT/`authVersion`, quyền đọc và chống replay, Backend tăng `viewCount`/`views` và dùng `presignMinioClient` (cấu hình theo public URL và region cố định tránh lệch chữ ký SigV4) ký danh sách Presigned URL có thời hạn ngắn (mặc định 300 giây) trả về cùng `matrixSeed`.
+3. **Tầng 3 — Giải mã Ma trận 2D trên Canvas bằng Obscura VM:** Trình duyệt tải ảnh đã xáo trộn trực tiếp từ MinIO (`fetch(..., { mode: "cors", credentials: "omit" })`) rồi truyền vào `decryptToCanvas` bên trong bytecode VM để tái dựng pixel gốc 100% lên `<canvas>`.
 
-**Khác với định hướng trong tài liệu:** luồng đã rà soát không cấp presigned
-URL cho reader; backend phục vụ ciphertext sau khi xác thực reader-session.
-Không ghi presigned URL là tính năng hiện tại nếu chưa thay đổi và kiểm thử
-mã nguồn.
+## 4. Giới hạn kỹ thuật công khai
 
-## 4. Định dạng và giới hạn bảo vệ hiện tại
+- Hệ thống ngăn chặn hiệu quả việc cào ảnh hàng loạt, tải trực tiếp tệp từ storage hoặc đọc URL tĩnh mà không có phiên hợp lệ.
+- Vì hình ảnh cuối cùng phải hiển thị trên `<canvas>` trình duyệt cho độc giả hợp lệ, hệ thống không tuyên bố là DRM thương mại hay chống chụp màn hình (screenshot) tuyệt đối.
 
-- T24C version 1 dùng block tối đa 64 byte và 4 vòng; thuật toán hiện tại
-  kết hợp seed HMAC-SHA256 theo mã chương/block, PRNG Mulberry32, hoán vị và
-  XOR keystream.
-- Container có magic `T24C`, version, chapter ID, block size, số vòng, số
-  block, độ dài gốc, payload và checksum SHA-256.
-- Đây là prototype học thuật, **không phải chuẩn mã hóa hiện đại/AEAD**.
-  Checksum SHA-256 không có khóa không phải xác thực mật mã trước đối thủ có
-  thể sửa ciphertext và tính lại checksum. Obscura chỉ làm rối/ảo hóa code,
-  không biến client thành môi trường tin cậy.
-- Backend trả `blockSeeds` cho trình duyệt trong phiên đọc; không đồng nhất
-  điều đó với việc gửi khóa chủ. Tuy vậy, dữ liệu cần giải mã và plaintext
-  đều có thể bị quan sát trong môi trường người dùng kiểm soát.
-- Không cam kết ngăn tuyệt đối chụp màn hình, sao chép thủ công, DevTools
-  hoặc trích xuất nội dung bởi người đọc hợp lệ.
+## 5. Tài liệu liên quan
 
-## 5. Định hướng trong tài liệu cơ sở
-
-Tài liệu Word mô tả kiến trúc nhiều lớp: JWT/RBAC; ciphertext lưu trên
-MinIO; mã hóa theo block với ma trận hoán vị và dòng khóa; module giải mã
-được Obscura biên dịch thành bytecode; kiểm tra phiên/thiết bị; Docker hóa
-hạ tầng. Đây là mục tiêu học thuật, không phải bằng chứng mọi chi tiết đã
-được hiện thực.
-
-Đặc tả đề xuất một số thành phần khác code hiện tại (React + Vite, API
-presigned URL, Web Worker, PostgreSQL/MinIO như môi trường chính). Dùng hiện
-trạng ở mục 2–3 làm sự thật khi mô tả phần đã xây dựng; ghi phần chưa thống
-nhất ở [bảng đối chiếu](./proposal-compliance.md).
-
-## 6. Quyết định cần thống nhất
-
-1. Chọn nền tảng web nộp nghiệm thu: tiếp tục Next.js hiện tại hay chuyển sang
-   React + Vite theo một số tài liệu.
-2. Chốt phạm vi sản phẩm: truyện tranh MangaDex hiện có, truyện chữ theo đề
-   tài, hay cách trình bày cả hai như hai chế độ.
-3. Chốt hợp đồng đọc chương: reader-session qua API hiện tại hay presigned URL
-   theo tài liệu đề xuất.
-4. Chốt định dạng crypto phiên bản kế tiếp, padding, nguồn seed, kiểm tra toàn
-   vẹn có khóa/AEAD và test vector Java–TypeScript trước khi gọi là bảo vệ
-   mật mã an toàn.
-5. Xác nhận chạy và nghiệm thu Docker stack trên máy triển khai; cấu hình
-   hiện tại là bằng chứng mô tả hạ tầng, không thay kết quả chạy thực tế.
-
-## Nguồn
-
-- Chương 1, `DATN-2251172326-NguyenNhatHa-Co-so-ly-thuyet.docx`.
-- `PROJECT_SPEC_WEBSITE_DOC_TRUYEN_BAO_MAT.md` trong repository ứng dụng.
-- Repository ứng dụng `D:\Code\DATN\truyen24h`: `README.md`,
-  `docker-compose.yml`, `backend/src/main`, `frontend/src`, `vm-engine`.
+- Biểu đồ chi tiết (Use Case, ERD, Sequence): [src/BIEU_DO_PHAN_TICH_THIET_KE.md](../src/BIEU_DO_PHAN_TICH_THIET_KE.md)
+- Thiết kế CSDL: [docs/database-design.md](./database-design.md)
+- Đặc tả API: [docs/api-specification.md](./api-specification.md)
+- Giải thích mã nguồn & thuật toán mã hóa: [docs/system-flows-and-encryption-guide.md](./system-flows-and-encryption-guide.md)

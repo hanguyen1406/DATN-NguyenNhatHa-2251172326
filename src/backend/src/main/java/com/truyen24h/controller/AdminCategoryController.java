@@ -43,7 +43,7 @@ public class AdminCategoryController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateCategory(@PathVariable Long id, @Valid @RequestBody CategoryRequest request) {
+    public ResponseEntity<?> updateCategory(@PathVariable("id") Long id, @Valid @RequestBody CategoryRequest request) {
         try {
             CategoryDto category = categoryService.updateCategory(id, request);
             auditService.record("CATEGORY_UPDATE", "CATEGORY", id.toString(),
@@ -57,7 +57,7 @@ public class AdminCategoryController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> deleteCategory(@PathVariable Long id) {
+    public ResponseEntity<?> deleteCategory(@PathVariable("id") Long id) {
         try {
             CategoryService.CategoryDeletion deletion = categoryService.deleteCategory(id);
             auditService.record("CATEGORY_DELETE", "CATEGORY", id.toString(), Map.of(

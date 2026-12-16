@@ -6,6 +6,7 @@ import com.truyen24h.model.Chapter;
 import com.truyen24h.model.Manga;
 import com.truyen24h.model.User;
 import com.truyen24h.repository.ChapterRepository;
+import com.truyen24h.repository.MangaRepository;
 import com.truyen24h.repository.UserRepository;
 import com.truyen24h.service.AntiBotSecurityService;
 import com.truyen24h.service.ContentProtectionService;
@@ -37,6 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ChapterController {
 
     private final ChapterRepository chapterRepository;
+    private final MangaRepository mangaRepository;
     private final UserRepository userRepository;
     private final ContentProtectionService contentProtectionService;
     private final JwtService jwtService;
@@ -46,7 +48,7 @@ public class ChapterController {
     private final Map<String, AccessWindow> accessWindows = new ConcurrentHashMap<>();
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> getChapterDetail(@PathVariable Long id,
+    public ResponseEntity<?> getChapterDetail(@PathVariable("id") Long id,
                                               @RequestParam(value = "preview", defaultValue = "false") boolean preview,
                                               Authentication authentication) {
         Optional<Chapter> chapterOpt = chapterRepository.findById(id);
@@ -99,7 +101,7 @@ public class ChapterController {
     }
 
     @PostMapping("/{id}/access")
-    public ResponseEntity<?> requestChapterAccess(@PathVariable Long id,
+    public ResponseEntity<?> requestChapterAccess(@PathVariable("id") Long id,
                                                   @RequestBody(required = false) VerifySignatureRequest request,
                                                   HttpServletRequest servletRequest,
                                                   Authentication authentication) {
@@ -136,6 +138,15 @@ public class ChapterController {
         String safeFingerprint = request.getFingerprint();
         String sessionToken = jwtService.generateSessionToken(id, user.getId(), safeFingerprint, user.getAuthVersion());
         long expiresAt = System.currentTimeMillis() + 300_000L;
+
+        // Track real chapter & manga view counts for Hot rankings
+        chapter.setViewCount((chapter.getViewCount() == null ? 0L : chapter.getViewCount()) + 1L);
+        chapterRepository.save(chapter);
+        var parentManga = chapter.getManga();
+        if (parentManga != null) {
+            parentManga.setViews((parentManga.getViews() == null ? 0L : parentManga.getViews()) + 1L);
+            mangaRepository.save(parentManga);
+        }
 
         Map<String, Object> response = new HashMap<>();
         response.put("verified", true);
@@ -202,7 +213,7 @@ public class ChapterController {
     }
 
     @GetMapping("/{id}/content")
-    public ResponseEntity<?> getEncryptedContent(@PathVariable Long id,
+    public ResponseEntity<?> getEncryptedContent(@PathVariable("id") Long id,
                                                  @RequestHeader(value = "Authorization", required = false) String authorization,
                                                  @RequestHeader(value = "X-Device-Fingerprint", required = false) String fingerprint) {
         String token = null;
@@ -264,7 +275,7 @@ public class ChapterController {
     }
 
     @GetMapping("/{id}/pages")
-    public ResponseEntity<?> getLegacyChapterPages(@PathVariable Long id, Authentication authentication) {
+    public ResponseEntity<?> getLegacyChapterPages(@PathVariable("id") Long id, Authentication authentication) {
         Chapter chapter = chapterRepository.findById(id).orElseThrow(() -> new ChapterNotFoundException(id));
         User user = (User) authentication.getPrincipal();
         if (!canAccess(chapter, user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();

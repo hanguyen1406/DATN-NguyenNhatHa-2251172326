@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "benchmark_name": "truyen24h_real_app_crypto_vm_benchmark",
+  "description": "Đo hiệu năng thực tế trên code Java (MatrixCipherService, ContentProtectionService) và Obscura VM bundle thật (secure-reader-vm.js) với 30 lượt đo sau warm-up.",
+  "seed": 20261215,
+  "warmup_runs": 5,
+  "measured_runs": 30,
+  "image_resolutions": [
+    { "label": "600x900", "width": 600, "height": 900 },
+    { "label": "800x1200", "width": 800, "height": 1200 },
+    { "label": "1200x1800", "width": 1200, "height": 1800 }
+  ],
+  "t24c_payload_bytes": [4096, 32768, 131072],
+  "vm_bundle_path": "src/frontend/public/secure-reader-vm.js"
+}

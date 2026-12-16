@@ -106,7 +106,7 @@ public class AuthorController {
 
     @PutMapping("/stories/{id}")
     @Transactional
-    public ResponseEntity<?> updateStory(@PathVariable Long id, @RequestBody Map<String, Object> body,
+    public ResponseEntity<?> updateStory(@PathVariable("id") Long id, @RequestBody Map<String, Object> body,
                                          Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         Manga manga = getOwnedManga(id, user).orElse(null);
@@ -149,7 +149,7 @@ public class AuthorController {
 
     @DeleteMapping("/stories/{id}")
     @Transactional
-    public ResponseEntity<?> deleteStory(@PathVariable Long id, Authentication authentication) {
+    public ResponseEntity<?> deleteStory(@PathVariable("id") Long id, Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         Manga manga = getOwnedManga(id, user).orElse(null);
         if (manga == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -182,7 +182,7 @@ public class AuthorController {
 
     @PostMapping("/stories/{id}/chapters")
     @Transactional
-    public ResponseEntity<?> createChapter(@PathVariable Long id, @RequestBody Map<String, Object> body,
+    public ResponseEntity<?> createChapter(@PathVariable("id") Long id, @RequestBody Map<String, Object> body,
                                            Authentication authentication) throws Exception {
         User user = (User) authentication.getPrincipal();
         Manga manga = getOwnedManga(id, user).orElse(null);
@@ -202,7 +202,8 @@ public class AuthorController {
         }
 
         String slug = string(body, "slug");
-        if (slug.isBlank()) slug = "chuong-" + number;
+        String slugNum = (number == Math.floor(number)) ? String.valueOf((long) number) : String.valueOf(number).replace('.', '-');
+        if (slug.isBlank()) slug = "chuong-" + slugNum;
         Chapter chapter = Chapter.builder()
                 .manga(manga)
                 .chapterNumber(number)
@@ -222,7 +223,7 @@ public class AuthorController {
 
     @PutMapping("/chapters/{id}")
     @Transactional
-    public ResponseEntity<?> updateChapter(@PathVariable Long id, @RequestBody Map<String, Object> body,
+    public ResponseEntity<?> updateChapter(@PathVariable("id") Long id, @RequestBody Map<String, Object> body,
                                            Authentication authentication) throws Exception {
         User user = (User) authentication.getPrincipal();
         Chapter chapter = getOwnedChapter(id, user).orElse(null);
@@ -268,7 +269,7 @@ public class AuthorController {
     @PostMapping("/stories/{mangaId}/chapters/images")
     @Transactional
     public ResponseEntity<?> createImageChapter(
-            @PathVariable Long mangaId,
+            @PathVariable("mangaId") Long mangaId,
             @RequestParam("chapterNumber") String chapterNumberRaw,
             @RequestParam(value = "title", required = false, defaultValue = "") String title,
             @RequestParam(value = "slug", required = false, defaultValue = "") String slug,
@@ -291,7 +292,8 @@ public class AuthorController {
         if (chapterRepository.existsByMangaIdAndChapterNumber(mangaId, number)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Số chương đã tồn tại"));
         }
-        String resolvedSlug = slug.trim().isEmpty() ? "chuong-" + number : slug.trim();
+        String slugNum = (number == Math.floor(number)) ? String.valueOf((long) number) : String.valueOf(number).replace('.', '-');
+        String resolvedSlug = slug.trim().isEmpty() ? "chuong-" + slugNum : slug.trim();
         String status = statusRaw.trim().isEmpty() ? "DRAFT" : statusRaw.trim().toUpperCase();
         if (!Set.of("DRAFT", "PUBLISHED").contains(status)) return badRequest("Trạng thái chương không hợp lệ");
 
@@ -315,7 +317,7 @@ public class AuthorController {
     @RequestMapping(value = "/chapters/{id}/images", method = {RequestMethod.PUT, RequestMethod.POST})
     @Transactional
     public ResponseEntity<?> updateImageChapter(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam(value = "chapterNumber", required = false) String chapterNumberRaw,
             @RequestParam(value = "title", required = false) String title,
             @RequestParam(value = "slug", required = false) String slug,
@@ -369,7 +371,7 @@ public class AuthorController {
     }
 
     @GetMapping("/chapters/{id}/pages")
-    public ResponseEntity<?> getChapterPagesForAuthor(@PathVariable Long id, Authentication authentication) {
+    public ResponseEntity<?> getChapterPagesForAuthor(@PathVariable("id") Long id, Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         Chapter chapter = getPreviewableChapter(id, user).orElse(null);
         if (chapter == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -402,7 +404,7 @@ public class AuthorController {
 
     @DeleteMapping("/chapters/{id}/pages/{pageId}")
     @Transactional
-    public ResponseEntity<?> deleteChapterPageForAuthor(@PathVariable Long id, @PathVariable Long pageId, Authentication authentication) {
+    public ResponseEntity<?> deleteChapterPageForAuthor(@PathVariable("id") Long id, @PathVariable("pageId") Long pageId, Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         Chapter chapter = getPreviewableChapter(id, user).orElse(null);
         if (chapter == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -416,7 +418,7 @@ public class AuthorController {
 
     @PutMapping("/chapters/{id}/pages/reorder")
     @Transactional
-    public ResponseEntity<?> reorderChapterPagesForAuthor(@PathVariable Long id, @RequestBody Map<String, Object> body, Authentication authentication) {
+    public ResponseEntity<?> reorderChapterPagesForAuthor(@PathVariable("id") Long id, @RequestBody Map<String, Object> body, Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         Chapter chapter = getPreviewableChapter(id, user).orElse(null);
         if (chapter == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -433,7 +435,7 @@ public class AuthorController {
 
     @DeleteMapping("/chapters/{id}")
     @Transactional
-    public ResponseEntity<?> deleteChapter(@PathVariable Long id, Authentication authentication) {
+    public ResponseEntity<?> deleteChapter(@PathVariable("id") Long id, Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         Chapter chapter = getPreviewableChapter(id, user).orElse(null);
         if (chapter == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -449,7 +451,7 @@ public class AuthorController {
     }
 
     @PostMapping("/chapters/{id}/preview")
-    public ResponseEntity<?> previewChapter(@PathVariable Long id, Authentication authentication) {
+    public ResponseEntity<?> previewChapter(@PathVariable("id") Long id, Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         Chapter chapter = getPreviewableChapter(id, user).orElse(null);
         if (chapter == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();

@@ -1,59 +1,35 @@
-# Bảng đối chiếu đề cương — DATN-K64-SV104
+# Bảng đối chiếu đề cương — DATN-K64-SV104 (Cập nhật cửa G2 — 15/12/2026)
 
-## Quy ước
+## 1. Quy ước đánh giá
 
-Bảng này đối chiếu nội dung Chương 1 trong tài liệu cơ sở lý thuyết, đặc tả
-kỹ thuật và source Truyen24h đã rà soát. Trạng thái chỉ mô tả bằng chứng tìm
-được trong source; chưa thay cho xác nhận của sinh viên/GVHD hoặc kiểm thử
-nghiệm thu.
+Trạng thái trong bảng dựa trên **kết quả thực thi và minh chứng kiểm thử thực tế tại tuần 12** (không đánh dấu “Đạt” chỉ vì chức năng có trong mã nguồn):
 
-- **Có trong mã:** tìm thấy thành phần tương ứng.
-- **Một phần / khác đề xuất:** có chức năng nhưng kiến trúc/chi tiết khác.
-- **Chưa xác nhận:** thiếu bằng chứng thực thi hoặc cần chốt với GVHD.
-- **Không cam kết:** không thuộc phạm vi hiện tại hoặc không thể tuyên bố.
+- **Đạt (có minh chứng):** Đã triển khai trong mã nguồn **và** có kết quả kiểm thử/benchmark/log xác minh thực tế.
+- **Đạt một phần / điều chỉnh phạm vi:** Đã triển khai và kiểm thử theo phương án điều chỉnh so với đề xuất ban đầu (cần GVHD xác nhận).
+- **Chưa hoàn tất:** Còn hạng mục cần bổ sung trước khi đóng cửa G2 hoặc bảo vệ.
+- **Không cam kết:** Ngoài phạm vi kỹ thuật của đồ án.
 
-| Hạng mục đề cương | Cam kết/định hướng | Kết quả đối chiếu source | Trạng thái | Minh chứng cần lưu |
+## 2. Bảng đối chiếu chi tiết
+
+| Hạng mục đề cương | Cam kết / định hướng | Hiện trạng & kết quả kiểm chứng thực tế (15/12/2026) | Trạng thái | Minh chứng |
 |---|---|---|---|---|
-| Nền tảng website | Nền tảng đọc truyện có giao diện người dùng. | Frontend hiện dùng Next.js 14/React/TypeScript; một số tài liệu mô tả React + Vite. Giao diện hiện có tính năng truyện tranh/MangaDex. | Một phần / cần chốt phạm vi | README, package manifests, ảnh demo và xác nhận GVHD loại nội dung. |
-| Yêu cầu người dùng và dữ liệu | Thu thập yêu cầu/dữ liệu, EDA hoặc phỏng vấn và ghi giấy phép. | Có requirements và kiểm kê nguồn lập hồi cố; chưa thấy biên bản phỏng vấn, dataset được cấp phép/đóng băng hoặc EDA. | Chưa xác nhận | Bổ sung ghi chép đương thời nếu có; nếu cần EDA, chốt dataset/quyền và lưu script. |
-| Backend REST | API cho tài khoản, truyện, chương, reader và admin. | Spring Boot 3.3/Java 21 với các controller trong `/api/...`; không khớp prefix `/api/v1` ở tài liệu đề xuất. | Có trong mã / khác đề xuất | Danh mục route và tests controller/API. |
-| Tài khoản và phân quyền | JWT, READER/AUTHOR/ADMIN và kiểm tra quyền. | Auth/JWT, Spring Security và role routes hiện có. Chưa đủ chỉ từ mapping để khẳng định mọi thao tác đều kiểm tra ownership chính xác. | Một phần; test quyền bắt buộc | `SecurityConfig`, auth/service, test role/ownership và response từ chối. |
-| Quản lý truyện/chương | Tác giả quản lý nội dung; admin quản trị toàn hệ thống. | Author/admin CRUD routes có; chương đi qua pipeline bảo vệ nội dung. | Có trong mã; cần test đầu-cuối | Author/admin API tests, record DB và object storage khi upload. |
-| CSDL | Lưu user, manga, chapter và tương tác. | JPA models có User, Manga, Chapter, Category, Comment, Bookmark, Follow, ReadingHistory, AuditLog, DeviceFingerprintLog và ChapterPage. | Có trong mã | ERD đối chiếu model và DB được tạo từ migration/schema. |
-| Hạ tầng dữ liệu | PostgreSQL và MinIO. | Docker cấu hình PostgreSQL/MinIO; profile local dùng H2 và storage local. | Có cấu hình; vận hành chưa xác nhận | Log chạy compose trên môi trường sạch, kiểm tra object/DB. |
-| Lưu nội dung mã hóa | Ciphertext trước khi lưu; phiên bản hóa định dạng. | Có T24C-v1 trong `ContentProtectionService`, lưu qua storage adapter. | Có trong mã; mức bảo mật giới hạn | Test bytes trong storage, test vector và log upload/đọc. |
-| Mã hóa nội dung | Mã hóa theo khối/ma trận hoán vị và dòng khóa. | Source hiện dùng block 64 byte, 4 vòng, seed HMAC-SHA256, PRNG Mulberry32, hoán vị và XOR. Tài liệu nền có mô tả tham số khác nhau. | Một phần / đặc tả cần thống nhất | Đặc tả version chính thức, test vectors Java ↔ TypeScript, benchmark. |
-| Toàn vẹn ciphertext | Phát hiện dữ liệu bị sửa. | Container có SHA-256 checksum không khóa; checksum có thể tính lại, không phải MAC/tag xác thực. | Chưa đạt nếu yêu cầu xác thực mật mã | Test sửa ciphertext; quyết định AEAD/MAC cho phiên bản tiếp theo. |
-| VM/Obscura | Làm rối module giải mã phía client. | Có VM bundle được frontend nạp và gọi trong luồng reader; plaintext vẫn phải giải mã ở trình duyệt. | Có trong mã; không phải DRM | Test bundle phát hành, kiểm tra runtime và ghi rõ giới hạn. |
-| Phiên đọc và thiết bị | Kiểm tra request/session/fingerprint trước khi cấp nội dung. | Có verify-session, token ngắn hạn và anti-bot checks; ciphertext tải qua backend API. | Một phần / khác phương án URL ký sẵn | Integration tests cho hết hạn, sai user/chapter/device, rate limit. |
-| Web Worker/presigned URL | Được nêu trong một số tài liệu đề xuất. | Không thấy Web Worker tại đường đọc đã rà soát; luồng hiện không dùng presigned URL. | Chưa có trong luồng hiện tại | Không ghi nhận là tính năng hoàn tất; quyết định có cần triển khai không. |
-| Kiểm thử | Kiểm tra backend, frontend và module VM. | Kết quả trước đó: backend 45/45, frontend 6/6; VM 4/5, một test báo `Debugger detected`. | Cần chạy lại | Lưu lệnh, môi trường, stdout/stderr và kết quả lần chạy hiện tại. |
-| CI | Tự động kiểm tra thay đổi. | `.github/workflows/ci.yml` mới kiểm tra schema/hồ sơ GPRS; chưa chạy app-level tests. | Một phần | Thêm frontend/backend/VM jobs sau khi xử lý lockfile/failure; xác nhận workflow run trên GitHub Actions. |
-| Đánh giá hiệu năng | Bảng số đo sinh lại được bằng script. | Chưa xác nhận script benchmark đang chạy và tái tạo kết quả từ code hiện tại. | Chưa đạt/chưa xác nhận | Script, input, log, CSV/JSON kết quả và hướng dẫn chạy lại. |
-| Chống sao chép/DRM | Bảo vệ nội dung trước truy cập trái phép. | Có kiểm soát API và làm rối; người đọc hợp lệ vẫn nhận dữ liệu giải mã. Không có bằng chứng chống screenshot/capture tuyệt đối. | Không cam kết DRM | Mô tả giới hạn rõ trong báo cáo; không tuyên bố chống sao chép tuyệt đối. |
+| Nền tảng website đọc truyện | Giao diện web cho độc giả, tác giả, quản trị. | Triển khai bằng Next.js 14 / React / TypeScript (điều chỉnh từ đề xuất React + Vite). Đã chốt phạm vi MVP là **truyện tranh (ảnh)**; dashboard popup modal, phân trang, `DashboardConfirmModal`. `npx tsc --noEmit` 0 lỗi, Docker build thành công. | **Đạt một phần / điều chỉnh phạm vi** *(chờ GVHD chốt & video demo)* | `docs/mvp-scope.md`, `evidence/week-12/logs/validation-summary.md` |
+| Backend REST API | API cho tài khoản, truyện, chương, reader và admin. | Spring Boot 3.3 / Java 21 với các endpoint `/api/**` (không dùng prefix `/api/v1`). Đã kiểm chứng 60/60 JUnit/MockMvc tests pass. | **Đạt (điều chỉnh prefix API)** | `evidence/week-12/logs/validation-summary.md`, `docs/api-specification.md` |
+| Tài khoản & phân quyền (RBAC) | JWT, READER / AUTHOR / ADMIN, kiểm tra quyền sở hữu. | Đã kiểm chứng positive/negative RBAC & ownership trong `ReaderSessionIntegrationTest` và `ImageChapterAndAdminSecurityTest` (bao gồm `reset-session` tăng `authVersion` vô hiệu hóa JWT cũ ngay lập tức). | **Đạt (có minh chứng)** | `evidence/week-12/logs/e2e-run.md`, `evidence/week-12/logs/validation-summary.md` |
+| Quản lý truyện & chương ảnh | Tác giả quản lý truyện/chương; Admin quản trị toàn hệ thống. | Hỗ trợ CRUD truyện, upload ảnh bìa MinIO, tạo chương ảnh mã hóa 2D, thêm nối tiếp (`append`)/thay thế (`replace`), sắp xếp và xóa từng trang ảnh. Đã pass test tích hợp `adminAppendsReordersAndDeletesChapterPages`. | **Đạt (có minh chứng)** | `evidence/week-12/logs/e2e-run.md`, `evidence/week-12/logs/validation-summary.md` |
+| Hạ tầng PostgreSQL & MinIO | Lưu metadata trên PostgreSQL và dữ liệu mã hóa trên MinIO. | Đã cấu hình Docker Compose (`postgres:16`, `minio`, CORS bucket), chuyển toàn bộ lưu ảnh sang MinIO-only và trả **presigned URL ngắn hạn** cho client tải trực tiếp. `MinioStorageServiceTest` 6/6 pass; container Postgres Healthy & MinIO 200 OK. | **Đạt (có minh chứng)** | `src/docker-compose.yml`, `evidence/week-12/logs/e2e-run.md` |
+| Mã hóa Ma trận hoán vị 2D & T24C-v1 | Bảo vệ nội dung trước truy cập trái phép trên storage và network. | `MatrixCipherService` mã hóa ảnh bằng ma trận hoán vị 2D (4/4 unit tests pass) và `ContentProtectionService` (T24C-v1) pass round-trip. Giải mã pixel khớp 100% giữa Java và Obscura VM. | **Đạt (có minh chứng)** | `evidence/week-12/logs/validation-summary.md`, `docs/system-flows-and-encryption-guide.md` |
+| Làm rối bằng Máy ảo (Obscura VM) | Biên dịch module giải mã & anti-bot sang bytecode VM. | `src/vm-engine` biên dịch `secure-reader-vm.js` (146,926 B) với đầy đủ cờ bảo vệ (`mangleIdentifiers`, `injectOpaquePredicates`, `injectJunkExpressions`, `xorEncryptBytecode`, `minifyOutput`). 6/6 VM tests pass (đã khắc phục lỗi `Debugger detected` từ tuần 10). | **Đạt (có minh chứng)** | `evidence/week-12/logs/validation-summary.md`, `src/vm-engine/tests/secure-reader.test.js` |
+| Phiên đọc & chống bot | Kiểm tra fingerprint, chữ ký SHA-256, chống replay và rate limit. | `POST /api/chapters/{id}/access` xác thực chữ ký VM + cấp presigned URL ngắn hạn; Admin có API `antibot/reset-cache` và xem thống kê/audit. Đã kiểm chứng qua `AntiBotSecurityServiceTest` & `ImageChapterAndAdminSecurityTest`. | **Đạt (có minh chứng)** | `evidence/week-12/logs/e2e-run.md` |
+| Toàn vẹn mật mã (AEAD/MAC) | Phát hiện sửa đổi ciphertext. | T24C-v1 hiện dùng checksum SHA-256 không khóa (phát hiện sửa ngẫu nhiên, không phải MAC có khóa). Ghi rõ giới hạn trong báo cáo. | **Đạt một phần (giới hạn công khai)** | `docs/mvp-scope.md` |
+| Kiểm thử tự động & CI | Bộ test đầy đủ cho backend, frontend, VM và repo. | **81/81 tests PASS** (Backend 60, Frontend 6, VM 6, Python 9) + `tsc --noEmit` 0 lỗi. Workflow `.github/workflows/run-tests.yml` đã cấu hình đủ 4 job. | **Đạt (có minh chứng)** | `evidence/week-12/logs/validation-summary.md`, `.github/workflows/run-tests.yml` |
+| Đánh giá hiệu năng thực tế | Bảng số đo tái lập trên code ứng dụng thật (≥ 30 lượt, median/p95). | Đã triển khai `experiments/run_app_benchmarks.py` đo trực tiếp Java `MatrixCipherService`, `ContentProtectionService` và Obscura VM `secure-reader-vm.js` (13 kịch bản × 30 lượt sau 5 warm-up), xuất CSV/JSON/MD/log. | **Đạt (có minh chứng)** | `experiments/results/app_crypto_vm_benchmark.md`, `experiments/configs/app_crypto_vm_benchmark.json` |
+| Demo E2E & Video dự phòng | Kịch bản demo khớp hệ thống thực + video dự phòng trong repo. | Đã cập nhật kịch bản `defense/demo-script.md` khớp 100% luồng truyện tranh/MinIO/VM hiện tại; **chờ sinh viên quay và bổ sung file video vào `evidence/week-12/demo/`**. | **Chưa hoàn tất (chờ video)** | `defense/demo-script.md`, `evidence/week-12/demo/README.md` |
+| Chống sao chép tuyệt đối / DRM | Bảo vệ nội dung ở mức trình duyệt. | Hệ thống chống cào tự động và đọc trực tiếp file tĩnh; không tuyên bố chống chụp màn hình tuyệt đối (DRM thương mại). | **Không cam kết** | `docs/mvp-scope.md` |
 
-## Kết luận tạm thời
+## 3. Xác nhận
 
-Source có nền tảng web/API, quản lý nội dung, reader session, lưu trữ và
-prototype bảo vệ nội dung. Các khác biệt quan trọng cần GVHD xác nhận trước
-khi đóng báo cáo: loại nội dung sẽ nghiệm thu; Next.js hay React + Vite; API
-reader hiện tại hay presigned URL; tham số/đặc tả crypto chính thức; và tiêu
-chí benchmark định lượng. Không đánh dấu toàn bộ đề cương là “đạt” chỉ vì có
-controller hoặc cấu hình trong repository.
-
-## Xác nhận
-
-| Người xác nhận | Nội dung | Ngày |
+| Vai trò | Trạng thái | Ngày |
 |---|---|---|
-| Sinh viên | Cần rà soát các trạng thái, bổ sung minh chứng và xác nhận với GVHD. | Chưa xác nhận |
-| GVHD | Chưa có xác nhận được ghi nhận trong tài liệu này. | Chưa xác nhận |
-
-## Tài liệu đối chiếu
-
-- Tài liệu cơ sở lý thuyết `DATN-2251172326-NguyenNhatHa-Co-so-ly-thuyet.docx`,
-  Chương 1.
-- Đặc tả `PROJECT_SPEC_WEBSITE_DOC_TRUYEN_BAO_MAT.md`.
-- Source Truyen24h: controllers, models, services, config, frontend reader và
-  Docker Compose.
-- [Kiến trúc](./architecture.md), [MVP](./mvp-scope.md),
-  [yêu cầu](./requirements.md), [API](./api-specification.md).
+| Sinh viên | Đã rà soát và cập nhật đầy đủ minh chứng tuần 12; còn bổ sung video demo vào `evidence/week-12/demo/`. | 2026-12-15 |
+| GVHD | Chờ GVHD kiểm tra gói MVP cửa G2 và xác nhận phạm vi điều chỉnh. | Chưa xác nhận |

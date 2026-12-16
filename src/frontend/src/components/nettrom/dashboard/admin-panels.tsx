@@ -44,6 +44,7 @@ import {
   updateAdminUserStatus,
 } from "./client";
 import {
+  DashboardConfirmModal,
   DashboardError,
   DashboardModal,
   DashboardNotice,
@@ -141,10 +142,15 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
     }
   };
 
-  const handleDelete = async (user: AdminUser) => {
-    if (!window.confirm(`Xóa tài khoản “${user.username}”? Thao tác này không thể hoàn tác.`)) {
-      return;
-    }
+  const [userConfirm, setUserConfirm] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    variant?: "danger" | "warning";
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+
+  const executeDelete = async (user: AdminUser) => {
     setBusyAction(`delete-${user.id}`);
     setError("");
     setNotice("");
@@ -152,28 +158,49 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
       await deleteAdminUser(user.id);
       setUsers((current) => current.filter((item) => item.id !== user.id));
       setNotice(`Đã xóa tài khoản ${user.username}.`);
+      setUserConfirm(null);
     } catch (deleteError) {
       setError(getDashboardErrorMessage(deleteError, "Không thể xóa người dùng."));
+      setUserConfirm(null);
     } finally {
       setBusyAction("");
     }
   };
 
-  const handleResetSession = async (user: AdminUser) => {
-    if (!window.confirm(`Thu hồi toàn bộ phiên đăng nhập và khóa phiên đọc của “${user.username}”?`)) {
-      return;
-    }
+  const handleDelete = (user: AdminUser) => {
+    setUserConfirm({
+      title: `Xóa tài khoản “${user.username}”?`,
+      description: "Tài khoản và toàn bộ dữ liệu liên quan sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.",
+      confirmLabel: "Xóa tài khoản",
+      variant: "danger",
+      onConfirm: () => executeDelete(user),
+    });
+  };
+
+  const executeResetSession = async (user: AdminUser) => {
     setBusyAction(`session-${user.id}`);
     setError("");
     setNotice("");
     try {
       const result = await resetAdminUserSession(user.id);
       setNotice(result.message || `Đã reset phiên đăng nhập của ${user.username}.`);
+      setUserConfirm(null);
     } catch (resetError) {
       setError(getDashboardErrorMessage(resetError, "Không thể reset phiên người dùng."));
+      setUserConfirm(null);
     } finally {
       setBusyAction("");
     }
+  };
+
+  const handleResetSession = (user: AdminUser) => {
+    setUserConfirm({
+      title: `Reset phiên của “${user.username}”?`,
+      description: "Toàn bộ phiên đăng nhập và khóa phiên đọc hiện tại của tài khoản này sẽ bị thu hồi ngay lập tức.",
+      confirmLabel: "Thu hồi phiên",
+      variant: "warning",
+      onConfirm: () => executeResetSession(user),
+    });
   };
 
   const handleResetPasswordSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -458,6 +485,19 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
           </form>
         ) : null}
       </DashboardModal>
+
+      <DashboardConfirmModal
+        open={userConfirm !== null}
+        title={userConfirm?.title || ""}
+        description={userConfirm?.description || ""}
+        confirmLabel={userConfirm?.confirmLabel}
+        variant={userConfirm?.variant || "danger"}
+        busy={busyAction.startsWith("delete-") || busyAction.startsWith("session-")}
+        onConfirm={() => {
+          if (userConfirm) void userConfirm.onConfirm();
+        }}
+        onCancel={() => setUserConfirm(null)}
+      />
     </div>
   );
 }
@@ -495,25 +535,31 @@ export function CommentsPanel() {
     void loadComments();
   }, [loadComments]);
 
-  const moderate = async (comment: AdminComment, status: CommentStatus) => {
-    if (
-      status === "DELETED" &&
-      !window.confirm("Đánh dấu bình luận này là đã xóa?")
-    ) {
-      return;
-    }
+  const [pendingDeleteComment, setPendingDeleteComment] = useState<AdminComment | null>(null);
+
+  const executeModerate = async (comment: AdminComment, status: CommentStatus) => {
     setBusyId(comment.id);
     setError("");
     setNotice("");
     try {
       await moderateAdminComment(comment.id, status);
       setNotice("Đã cập nhật trạng thái kiểm duyệt.");
+      setPendingDeleteComment(null);
       await loadComments();
     } catch (moderateError) {
       setError(getDashboardErrorMessage(moderateError, "Không thể kiểm duyệt bình luận."));
+      setPendingDeleteComment(null);
     } finally {
       setBusyId(null);
     }
+  };
+
+  const moderate = (comment: AdminComment, status: CommentStatus) => {
+    if (status === "DELETED") {
+      setPendingDeleteComment(comment);
+      return;
+    }
+    void executeModerate(comment, status);
   };
 
   return (
@@ -611,6 +657,18 @@ export function CommentsPanel() {
           onPageChange={setCommentPage}
         />
       </DashboardPanel>
+
+      <DashboardConfirmModal
+        open={pendingDeleteComment !== null}
+        title="Xóa bình luận này?"
+        description="Bình luận sẽ được đánh dấu là đã xóa và ẩn khỏi tất cả người đọc."
+        confirmLabel="Xóa bình luận"
+        busy={busyId !== null}
+        onConfirm={() => {
+          if (pendingDeleteComment) void executeModerate(pendingDeleteComment, "DELETED");
+        }}
+        onCancel={() => setPendingDeleteComment(null)}
+      />
     </div>
   );
 }
@@ -892,19 +950,9 @@ export function CategoriesPanel({
     }
   };
 
-  const handleDelete = async (category: AdminCategory) => {
-    const linkedWarning =
-      category.mangaCount > 0
-        ? ` Danh mục đang có ${category.mangaCount} truyện đã công bố; các liên kết với truyện sẽ bị gỡ bỏ.`
-        : "";
-    if (
-      !window.confirm(
-        `Xóa danh mục “${category.name}”?${linkedWarning} Thao tác này không thể hoàn tác.`,
-      )
-    ) {
-      return;
-    }
+  const [pendingDeleteCategory, setPendingDeleteCategory] = useState<AdminCategory | null>(null);
 
+  const executeDeleteCategory = async (category: AdminCategory) => {
     setBusyAction(`delete-${category.id}`);
     setError("");
     setNotice("");
@@ -912,6 +960,7 @@ export function CategoriesPanel({
       const result = await deleteAdminCategory(category.id);
       if (result.success === false) {
         setError(result.message || "Không thể xóa danh mục.");
+        setPendingDeleteCategory(null);
         return;
       }
       setCategories((current) =>
@@ -922,6 +971,7 @@ export function CategoriesPanel({
         setFormError("");
       }
       setNotice(result.message || `Đã xóa danh mục “${category.name}”.`);
+      setPendingDeleteCategory(null);
       await onCategoriesChanged();
     } catch (deleteError) {
       setError(
@@ -931,9 +981,14 @@ export function CategoriesPanel({
           "Không thể xóa danh mục vì danh mục vẫn đang được liên kết với truyện.",
         ),
       );
+      setPendingDeleteCategory(null);
     } finally {
       setBusyAction("");
     }
+  };
+
+  const handleDelete = (category: AdminCategory) => {
+    setPendingDeleteCategory(category);
   };
 
   const actionsDisabled = saving || Boolean(busyAction);
@@ -1112,6 +1167,26 @@ export function CategoriesPanel({
           </>
         )}
       </DashboardPanel>
+
+      <DashboardConfirmModal
+        open={pendingDeleteCategory !== null}
+        title={pendingDeleteCategory ? `Xóa danh mục “${pendingDeleteCategory.name}”?` : ""}
+        description={
+          pendingDeleteCategory
+            ? `${
+                pendingDeleteCategory.mangaCount > 0
+                  ? `Danh mục đang có ${pendingDeleteCategory.mangaCount} truyện đã công bố; các liên kết với truyện sẽ bị gỡ bỏ. `
+                  : ""
+              }Thao tác này không thể hoàn tác.`
+            : ""
+        }
+        confirmLabel="Xóa danh mục"
+        busy={busyAction.startsWith("delete-")}
+        onConfirm={() => {
+          if (pendingDeleteCategory) void executeDeleteCategory(pendingDeleteCategory);
+        }}
+        onCancel={() => setPendingDeleteCategory(null)}
+      />
     </div>
   );
 }

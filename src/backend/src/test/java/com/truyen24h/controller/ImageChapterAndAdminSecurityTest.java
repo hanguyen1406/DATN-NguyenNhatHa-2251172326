@@ -193,4 +193,72 @@ class ImageChapterAndAdminSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
     }
+
+    @Test
+    void adminAppendsReordersAndDeletesChapterPages() throws Exception {
+        MockMultipartFile page1 = new MockMultipartFile("files", "p1.png", "image/png", makePngBytes(20, 16));
+        MockMultipartFile page2 = new MockMultipartFile("files", "p2.png", "image/png", makePngBytes(24, 16));
+
+        MvcResult createRes = mockMvc.perform(multipart("/api/admin/manga/" + manga.getId() + "/chapters/images")
+                        .file(page1)
+                        .file(page2)
+                        .param("chapterNumber", "2")
+                        .param("title", "Chương 2 Quản lý trang")
+                        .param("status", "PUBLISHED")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andReturn();
+        long chapterId = objectMapper.readTree(createRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // Append a 3rd page via POST /api/admin/chapters/{id}/images
+        MockMultipartFile page3 = new MockMultipartFile("files", "p3.png", "image/png", makePngBytes(28, 16));
+        mockMvc.perform(multipart("/api/admin/chapters/" + chapterId + "/images")
+                        .file(page3)
+                        .param("chapterNumber", "2")
+                        .param("replaceMode", "append")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalPages").value(3));
+
+        // List pages
+        MvcResult listRes = mockMvc.perform(get("/api/admin/chapters/" + chapterId + "/pages")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pages.length()").value(3))
+                .andReturn();
+        JsonNode pagesJson = objectMapper.readTree(listRes.getResponse().getContentAsString()).get("pages");
+        long id1 = pagesJson.get(0).get("id").asLong();
+        long id2 = pagesJson.get(1).get("id").asLong();
+        long id3 = pagesJson.get(2).get("id").asLong();
+
+        // Reorder pages: [id3, id1, id2]
+        mockMvc.perform(put("/api/admin/chapters/" + chapterId + "/pages/reorder")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("pageIds", List.of(id3, id1, id2)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        MvcResult afterReorder = mockMvc.perform(get("/api/admin/chapters/" + chapterId + "/pages")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode reordered = objectMapper.readTree(afterReorder.getResponse().getContentAsString()).get("pages");
+        assertEquals(id3, reordered.get(0).get("id").asLong());
+        assertEquals(1, reordered.get(0).get("pageNumber").asInt());
+        assertEquals(id1, reordered.get(1).get("id").asLong());
+        assertEquals(2, reordered.get(1).get("pageNumber").asInt());
+
+        // Delete middle page (id1) and verify remaining pages are renumbered 1..2
+        mockMvc.perform(delete("/api/admin/chapters/" + chapterId + "/pages/" + id1)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalPages").value(2));
+
+        var remaining = chapterPageRepository.findByChapterIdOrderByPageNumberAsc(chapterId);
+        assertEquals(2, remaining.size());
+        assertEquals(1, remaining.get(0).getPageNumber());
+        assertEquals(2, remaining.get(1).getPageNumber());
+    }
 }

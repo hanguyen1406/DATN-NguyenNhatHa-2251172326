@@ -235,9 +235,7 @@ export const useAuth = ({
   useEffect(() => {
     if (middleware === "guest" && isAuthenticated) {
       toast("Đã đăng nhập, chuyển hướng...");
-      router.push(
-        redirectIfAuthenticated || Constants.Routes.nettrom.index,
-      );
+      router.push(redirectIfAuthenticated || "/");
     }
 
     if (middleware === "auth" && isUnauthenticated) {

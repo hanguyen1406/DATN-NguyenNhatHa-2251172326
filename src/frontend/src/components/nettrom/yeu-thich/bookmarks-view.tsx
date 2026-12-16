@@ -11,6 +11,7 @@ import { AppApi } from "@/api";
 import { getBookmarks, removeBookmark } from "@/api/core/user";
 import { Constants } from "@/constants";
 import { useAuth } from "@/hooks/useAuth";
+import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
 import { BookmarksResponse } from "@/types";
 import Iconify from "@/components/iconify";
 import { DataLoader } from "@/components/DataLoader";
@@ -174,7 +175,13 @@ export default function BookmarksView() {
                                   >
                                     <div className="relative mb-2 aspect-[2/3] overflow-hidden rounded-lg transition-shadow group-hover:shadow-lg">
                                       <img
-                                        src={series.cover_url || FALLBACK_COVER}
+                                        src={
+                                          series.cover_url
+                                            ? series.cover_url.startsWith("/api/")
+                                              ? `${getBackendBaseUrl()}${series.cover_url}`
+                                              : series.cover_url
+                                            : FALLBACK_COVER
+                                        }
                                         alt={series.title}
                                         className="h-full w-full object-cover transition duration-500 group-hover:scale-[102%]"
                                         loading="lazy"

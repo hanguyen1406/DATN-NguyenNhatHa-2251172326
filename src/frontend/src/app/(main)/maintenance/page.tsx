@@ -1,16 +1,16 @@
 import { Metadata } from "next";
 import {
   FlagTriangleRight,
-  Github,
   BookOpen,
   History,
+  Home,
   ExternalLink,
 } from "lucide-react";
 import Link from "next/link";
 import { headers, cookies } from "next/headers";
 
 export const metadata: Metadata = {
-  title: "Demo Only - TruyenDex",
+  title: "Bảo trì - Truyen24h",
 };
 
 export default function MaintenancePage() {
@@ -71,21 +71,17 @@ export default function MaintenancePage() {
               Đây là phiên bản Demo
             </h1>
             <p className="text-base font-medium leading-relaxed text-zinc-400 md:text-lg">
-              Dự án nhằm mục đích học tập và nghiên cứu, bạn có thể tự deploy
-              TruyenDex của riêng mình bằng source code sau:
+              Hệ thống Truyen24h đang tạm bảo trì hoặc đường dẫn tạm thời chưa khả dụng.
             </p>
           </div>
 
           <div className="flex w-full flex-col gap-3">
             <Link
-              href="https://github.com/zennomi/truyendex"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group relative inline-flex w-full items-center justify-center gap-3 overflow-hidden rounded-xl bg-white px-8 py-4 font-semibold text-black transition-all duration-300 hover:scale-105 hover:shadow-[0_0_40px_-10px_rgba(255,255,255,0.3)] active:scale-95"
+              href="/"
+              className="group relative inline-flex w-full items-center justify-center gap-3 overflow-hidden rounded-xl bg-amber-500 px-8 py-4 font-semibold text-neutral-950 transition-all duration-300 hover:bg-amber-400"
             >
-              <div className="absolute inset-0 bg-gradient-to-r from-purple-200 to-blue-200 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-              <Github className="relative z-10 h-6 w-6 transition-transform group-hover:rotate-12" />
-              <span className="relative z-10 text-lg">zennomi/truyendex</span>
+              <Home className="relative z-10 h-5 w-5" />
+              <span className="relative z-10 text-lg">Về trang chủ Truyen24h</span>
             </Link>
 
             <div className="mt-2 flex gap-3">

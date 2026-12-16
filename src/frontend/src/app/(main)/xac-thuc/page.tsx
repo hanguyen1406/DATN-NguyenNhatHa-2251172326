@@ -24,7 +24,7 @@ export default function VerifyEmailPage() {
                 <div className="px-6 py-12 text-center">
                   <p className="text-slate-400">
                     Vui lòng kiểm tra email (cả mục spam) để xác thực email và
-                    tiếp tục sử dụng TruyenDex! Thường email sẽ được gửi từ 1 ~
+                    tiếp tục sử dụng Truyen24h! Thường email sẽ được gửi từ 1 ~
                     10 phút sau khi đăng ký. Nếu vẫn không nhận được, vui lòng
                     chọn gửi lại phía bên dưới.
                   </p>
@@ -39,7 +39,7 @@ export default function VerifyEmailPage() {
                     href={Constants.Routes.nettrom.index}
                     className="mb-0 text-slate-400"
                   >
-                    © TruyenDex
+                    © 2026 Truyen24h
                   </Link>
                 </div>
               </div>

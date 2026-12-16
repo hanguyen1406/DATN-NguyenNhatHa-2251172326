@@ -1,4 +1,51 @@
-# Khai báo sử dụng AI tuần 12 (để trống sessions nếu không dùng).
 schema_version: '1.0'
 week: 12
-sessions: []
+sessions:
+  - id: AI-W12-001
+    date: '2026-12-15'
+    tool: Antigravity IDE Assistant
+    purpose: 'Chuyển lưu trữ ảnh sang MinIO presigned URL, sửa 4 lỗi giao diện/upload ảnh chương, bổ sung quản lý từng trang ảnh + DashboardConfirmModal, xây dựng và chạy benchmark thực tế Java/Obscura VM, hoàn thiện bộ hồ sơ nghiệm thu cửa G2 tuần 12.'
+    task_id: W12-S01
+    affected_files:
+      - src/backend/src/main/java/com/truyen24h/service/ChapterImageService.java
+      - src/backend/src/main/java/com/truyen24h/controller/AdminController.java
+      - src/backend/src/main/java/com/truyen24h/controller/AuthorController.java
+      - src/backend/src/test/java/com/truyen24h/controller/ImageChapterAndAdminSecurityTest.java
+      - src/backend/src/test/java/com/truyen24h/benchmark/RealAppCryptoBenchmarkTest.java
+      - src/frontend/src/contexts/settings.tsx
+      - src/frontend/src/components/nettrom/dashboard/ui.tsx
+      - src/frontend/src/components/nettrom/dashboard/client.ts
+      - src/frontend/src/components/nettrom/dashboard/chapter-editor.tsx
+      - src/frontend/src/components/nettrom/dashboard/story-workspace.tsx
+      - src/frontend/src/components/nettrom/dashboard/admin-panels.tsx
+      - src/frontend/src/components/nettrom/theo-doi/following-list.tsx
+      - experiments/configs/app_crypto_vm_benchmark.json
+      - experiments/run_vm_benchmark.mjs
+      - experiments/run_app_benchmarks.py
+      - experiments/results/app_crypto_vm_benchmark.csv
+      - experiments/results/app_crypto_vm_benchmark.json
+      - experiments/results/app_crypto_vm_benchmark.md
+      - experiments/logs/app_crypto_vm_benchmark.log
+      - docs/mvp-scope.md
+      - docs/test-plan.md
+      - docs/proposal-compliance.md
+      - defense/demo-script.md
+      - milestones/g2-validation/README.md
+      - evidence/week-12/logs/e2e-run.md
+      - evidence/week-12/logs/validation-summary.md
+      - evidence/week-12/demo/README.md
+      - evidence/week-12/manifest.yaml
+      - reports/week-12/report.yaml
+      - reports/week-12/report.md
+    assistance_type:
+      - code_generation
+      - debugging
+      - testing
+      - data_analysis
+      - documentation
+      - writing
+    contribution_summary: 'Hỗ trợ triển khai quản lý từng trang ảnh chương, popup xác nhận DashboardConfirmModal, viết và chạy bộ benchmark thực tế trên code Java & Obscura VM (13 kịch bản × 30 lượt), tổng hợp log E2E/kiểm thử 81/81 PASS và hoàn thiện hồ sơ cửa G2 tuần 12.'
+    student_verification:
+      - 'Chạy lại toàn bộ 4 bộ kiểm thử (Backend 60/60, Frontend 6/6 + tsc 0 lỗi, VM Engine 6/6, Python 9/9) đạt 81/81 PASS.'
+      - 'Chạy python experiments/run_app_benchmarks.py sinh đầy đủ CSV/JSON/MD/log trên máy thật.'
+      - 'Chạy python scripts/validate_submission.py kiểm tra hợp lệ toàn bộ hồ sơ GPRS tuần 12.'

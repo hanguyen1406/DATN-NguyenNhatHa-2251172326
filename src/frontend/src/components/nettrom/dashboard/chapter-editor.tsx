@@ -13,6 +13,7 @@ import {
 import {
   ArrowDown,
   ArrowUp,
+  GripVertical,
   Image as ImageIcon,
   ImagePlus,
   LoaderCircle,
@@ -84,6 +85,10 @@ export function ChapterEditor({
   const [pendingDeletePage, setPendingDeletePage] = useState<ChapterPageItem | null>(null);
   const [pages, setPages] = useState<QueuedPage[]>([]);
   const [dragActive, setDragActive] = useState(false);
+  const [dragQueuedIdx, setDragQueuedIdx] = useState<number | null>(null);
+  const [dragOverQueuedIdx, setDragOverQueuedIdx] = useState<number | null>(null);
+  const [dragExistingIdx, setDragExistingIdx] = useState<number | null>(null);
+  const [dragOverExistingIdx, setDragOverExistingIdx] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -117,13 +122,20 @@ export function ChapterEditor({
     void loadExistingPages();
   }, [loadExistingPages]);
 
-  const handleMoveExistingPage = async (index: number, delta: -1 | 1) => {
+  const reorderExistingPagesTo = async (fromIndex: number, toIndex: number) => {
     if (!chapter) return;
-    const target = index + delta;
-    if (target < 0 || target >= existingPages.length) return;
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= existingPages.length ||
+      toIndex >= existingPages.length
+    ) {
+      return;
+    }
     const reordered = [...existingPages];
-    const [moved] = reordered.splice(index, 1);
-    reordered.splice(target, 0, moved);
+    const [moved] = reordered.splice(fromIndex, 1);
+    reordered.splice(toIndex, 0, moved);
 
     const prev = existingPages;
     const optimistic = reordered.map((item, idx) => ({ ...item, pageNumber: idx + 1 }));
@@ -142,6 +154,10 @@ export function ChapterEditor({
     } finally {
       setMutatingPageId(null);
     }
+  };
+
+  const handleMoveExistingPage = async (index: number, delta: -1 | 1) => {
+    await reorderExistingPagesTo(index, index + delta);
   };
 
   const handleConfirmDeleteExistingPage = async () => {
@@ -167,7 +183,6 @@ export function ChapterEditor({
   const appendFiles = async (fileList: FileList | File[]) => {
     setError("");
     const incoming = Array.from(fileList);
-    const nextPages: QueuedPage[] = [];
     for (const file of incoming) {
       if (!ALLOWED_TYPES.has(file.type)) {
         setError(`Tệp “${file.name}” không hợp lệ. Chỉ chấp nhận ảnh JPG, PNG hoặc WEBP.`);
@@ -177,42 +192,54 @@ export function ChapterEditor({
         setError(`Tệp “${file.name}” vượt quá giới hạn 10 MB mỗi trang.`);
         return;
       }
-      let uploadFile = file;
-      if (file.type === "image/webp") {
-        try {
-          const bitmap = await createImageBitmap(file);
-          const canvas = document.createElement("canvas");
-          canvas.width = bitmap.width;
-          canvas.height = bitmap.height;
-          const context = canvas.getContext("2d");
-          if (!context) throw new Error("Canvas không khả dụng");
-          context.drawImage(bitmap, 0, 0);
-          bitmap.close();
-          const png = await new Promise<Blob>((resolve, reject) => {
-            canvas.toBlob(
-              (blob) => (blob ? resolve(blob) : reject(new Error("Không thể chuyển WEBP"))),
-              "image/png",
-            );
-          });
-          uploadFile = new File([png], file.name.replace(/\.webp$/i, ".png"), {
-            type: "image/png",
-          });
-        } catch {
-          setError(`Không thể đọc ảnh WEBP “${file.name}”. Hãy thử lưu ảnh dưới dạng PNG hoặc JPG.`);
-          return;
-        }
-        if (uploadFile.size > MAX_PAGE_SIZE) {
-          setError(`Ảnh “${file.name}” sau khi chuyển sang PNG vượt quá giới hạn 10 MB.`);
-          return;
-        }
-      }
-      nextPages.push({
-        id: `${uploadFile.name}-${uploadFile.size}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        file: uploadFile,
-        previewUrl: URL.createObjectURL(uploadFile),
-      });
     }
-    setPages((current) => [...current, ...nextPages]);
+
+    try {
+      const nextPages = await Promise.all(
+        incoming.map(async (file, i): Promise<QueuedPage> => {
+          let uploadFile = file;
+          if (file.type === "image/webp") {
+            const bitmap = await createImageBitmap(file);
+            const canvas = document.createElement("canvas");
+            canvas.width = bitmap.width;
+            canvas.height = bitmap.height;
+            const context = canvas.getContext("2d");
+            if (!context) throw new Error(`Canvas không khả dụng cho “${file.name}”`);
+            context.drawImage(bitmap, 0, 0);
+            bitmap.close();
+            const png = await new Promise<Blob>((resolve, reject) => {
+              canvas.toBlob(
+                (blob) =>
+                  blob
+                    ? resolve(blob)
+                    : reject(new Error(`Không thể chuyển ảnh WEBP “${file.name}”`)),
+                "image/png",
+              );
+            });
+            uploadFile = new File([png], file.name.replace(/\.webp$/i, ".png"), {
+              type: "image/png",
+            });
+            if (uploadFile.size > MAX_PAGE_SIZE) {
+              throw new Error(
+                `Ảnh “${file.name}” sau khi chuyển sang PNG vượt quá giới hạn 10 MB.`,
+              );
+            }
+          }
+          return {
+            id: `${uploadFile.name}-${uploadFile.size}-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
+            file: uploadFile,
+            previewUrl: URL.createObjectURL(uploadFile),
+          };
+        }),
+      );
+      setPages((current) => [...current, ...nextPages]);
+    } catch (convertError) {
+      setError(
+        convertError instanceof Error
+          ? convertError.message
+          : "Không thể xử lý một số ảnh tải lên.",
+      );
+    }
   };
 
   const handleFileInput = (event: ChangeEvent<HTMLInputElement>) => {
@@ -230,15 +257,26 @@ export function ChapterEditor({
     }
   };
 
-  const movePage = (index: number, delta: -1 | 1) => {
-    const target = index + delta;
-    if (target < 0 || target >= pages.length) return;
+  const reorderQueuedPagesTo = (fromIndex: number, toIndex: number) => {
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= pages.length ||
+      toIndex >= pages.length
+    ) {
+      return;
+    }
     setPages((current) => {
       const copy = [...current];
-      const [item] = copy.splice(index, 1);
-      copy.splice(target, 0, item);
+      const [item] = copy.splice(fromIndex, 1);
+      copy.splice(toIndex, 0, item);
       return copy;
     });
+  };
+
+  const movePage = (index: number, delta: -1 | 1) => {
+    reorderQueuedPagesTo(index, index + delta);
   };
 
   const removePage = (index: number) => {
@@ -267,8 +305,8 @@ export function ChapterEditor({
       setError(`Chương ${parsedNumber} đã tồn tại trong truyện này.`);
       return;
     }
-    if (trimmedSlug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(trimmedSlug)) {
-      setError("Đường dẫn chương chỉ được chứa chữ thường, số và dấu gạch ngang.");
+    if (trimmedSlug && !/^[a-z0-9]+(?:[-.][a-z0-9]+)*$/.test(trimmedSlug)) {
+      setError("Đường dẫn chương chỉ được chứa chữ thường, số, dấu gạch ngang hoặc dấu chấm.");
       return;
     }
     if (!chapter && pages.length === 0) {
@@ -434,56 +472,96 @@ export function ChapterEditor({
             ) : null}
 
             {existingPages.length > 0 ? (
-              <div className="grid max-h-44 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4">
-                {existingPages.map((item, index) => {
-                  const isBusy = mutatingPageId === item.id;
-                  return (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-neutral-800 bg-neutral-950 px-2.5 py-2"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <ImageIcon className="h-3.5 w-3.5 shrink-0 text-web-title" />
-                          <span className="text-xs font-bold text-white">Trang #{item.pageNumber}</span>
+              <>
+                <p className="mb-2 text-[11px] text-neutral-400">
+                  Mẹo: Kéo thả trực tiếp các thẻ trang bên dưới để đổi thứ tự nhanh.
+                </p>
+                <div className="grid max-h-48 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4">
+                  {existingPages.map((item, index) => {
+                    const isBusy = mutatingPageId === item.id;
+                    const isDragging = dragExistingIdx === index;
+                    const isDragOver = dragOverExistingIdx === index && dragExistingIdx !== index;
+                    return (
+                      <div
+                        key={item.id}
+                        draggable={!saving && !isBusy}
+                        onDragStart={(e) => {
+                          setDragExistingIdx(index);
+                          e.dataTransfer.effectAllowed = "move";
+                          e.dataTransfer.setData("text/plain", String(index));
+                        }}
+                        onDragOver={(e) => {
+                          if (dragExistingIdx === null) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = "move";
+                          if (dragOverExistingIdx !== index) setDragOverExistingIdx(index);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (dragExistingIdx !== null && dragExistingIdx !== index) {
+                            void reorderExistingPagesTo(dragExistingIdx, index);
+                          }
+                          setDragExistingIdx(null);
+                          setDragOverExistingIdx(null);
+                        }}
+                        onDragEnd={() => {
+                          setDragExistingIdx(null);
+                          setDragOverExistingIdx(null);
+                        }}
+                        className={`flex cursor-grab items-center justify-between gap-2 rounded-lg border px-2.5 py-2 transition active:cursor-grabbing ${
+                          isDragOver
+                            ? "border-web-title bg-web-title/15 ring-1 ring-web-title"
+                            : isDragging
+                              ? "border-neutral-600 bg-neutral-900 opacity-50"
+                              : "border-neutral-800 bg-neutral-950 hover:border-neutral-700"
+                        }`}
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                          <GripVertical className="h-3.5 w-3.5 shrink-0 text-neutral-500" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1">
+                              <ImageIcon className="h-3 w-3 shrink-0 text-web-title" />
+                              <span className="text-xs font-bold text-white">Trang #{item.pageNumber}</span>
+                            </div>
+                            <p className="mt-0.5 truncate text-[10px] text-neutral-400">
+                              {item.origWidth}×{item.origHeight} · {formatBytes(item.fileSize)}
+                            </p>
+                          </div>
                         </div>
-                        <p className="mt-0.5 truncate text-[10px] text-neutral-400">
-                          {item.origWidth}×{item.origHeight} · {formatBytes(item.fileSize)}
-                        </p>
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleMoveExistingPage(index, -1)}
+                            disabled={saving || isBusy || index === 0}
+                            title="Đưa lên trước"
+                            className="rounded p-1 text-neutral-400 hover:bg-neutral-800 hover:text-white disabled:opacity-30"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleMoveExistingPage(index, 1)}
+                            disabled={saving || isBusy || index === existingPages.length - 1}
+                            title="Đưa xuống sau"
+                            className="rounded p-1 text-neutral-400 hover:bg-neutral-800 hover:text-white disabled:opacity-30"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPendingDeletePage(item)}
+                            disabled={saving || isBusy}
+                            title="Xóa trang ảnh này"
+                            className="rounded p-1 text-rose-400 hover:bg-rose-950/50 hover:text-rose-300 disabled:opacity-30"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => void handleMoveExistingPage(index, -1)}
-                          disabled={saving || isBusy || index === 0}
-                          title="Đưa lên trước"
-                          className="rounded p-1 text-neutral-400 hover:bg-neutral-800 hover:text-white disabled:opacity-30"
-                        >
-                          <ArrowUp className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleMoveExistingPage(index, 1)}
-                          disabled={saving || isBusy || index === existingPages.length - 1}
-                          title="Đưa xuống sau"
-                          className="rounded p-1 text-neutral-400 hover:bg-neutral-800 hover:text-white disabled:opacity-30"
-                        >
-                          <ArrowDown className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPendingDeletePage(item)}
-                          disabled={saving || isBusy}
-                          title="Xóa trang ảnh này"
-                          className="rounded p-1 text-rose-400 hover:bg-rose-950/50 hover:text-rose-300 disabled:opacity-30"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              </>
             ) : null}
           </div>
         ) : null}
@@ -584,61 +662,103 @@ export function ChapterEditor({
           </div>
 
           {pages.length > 0 ? (
-            <div className="mt-3 grid max-h-56 grid-cols-3 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4 md:grid-cols-5">
-              {pages.map((page, index) => (
-                <div
-                  key={page.id}
-                  className="group relative overflow-hidden rounded-lg border border-neutral-800 bg-neutral-900"
-                >
-                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-black">
-                    <img
-                      src={page.previewUrl}
-                      alt={`Trang mới ${index + 1}`}
-                      className="h-full w-full object-cover"
-                    />
-                    <span className="absolute left-1.5 top-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                      {chapter && replaceMode === "append"
-                        ? `+${existingPages.length + index + 1}`
-                        : `#${index + 1}`}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-1 border-t border-neutral-800 px-1.5 py-1">
-                    <span className="truncate text-[10px] text-neutral-400" title={page.file.name}>
-                      {formatBytes(page.file.size)}
-                    </span>
-                    <div className="flex items-center gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => movePage(index, -1)}
-                        disabled={saving || index === 0}
-                        title="Đưa lên trước"
-                        className="rounded p-0.5 text-neutral-400 hover:bg-neutral-800 hover:text-white disabled:opacity-30"
-                      >
-                        <ArrowUp className="h-3 w-3" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => movePage(index, 1)}
-                        disabled={saving || index === pages.length - 1}
-                        title="Đưa xuống sau"
-                        className="rounded p-0.5 text-neutral-400 hover:bg-neutral-800 hover:text-white disabled:opacity-30"
-                      >
-                        <ArrowDown className="h-3 w-3" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removePage(index)}
-                        disabled={saving}
-                        title="Bỏ ảnh này"
-                        className="rounded p-0.5 text-rose-400 hover:bg-rose-950/50 hover:text-rose-300"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
+            <>
+              <p className="mt-2.5 text-[11px] text-neutral-400">
+                Mẹo: Kéo thả trực tiếp ảnh bên dưới để sắp xếp thứ tự trước khi tải lên.
+              </p>
+              <div className="mt-1.5 grid max-h-60 grid-cols-3 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4 md:grid-cols-5">
+                {pages.map((page, index) => {
+                  const isDragging = dragQueuedIdx === index;
+                  const isDragOver = dragOverQueuedIdx === index && dragQueuedIdx !== index;
+                  return (
+                    <div
+                      key={page.id}
+                      draggable={!saving}
+                      onDragStart={(e) => {
+                        setDragQueuedIdx(index);
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData("text/plain", String(index));
+                      }}
+                      onDragOver={(e) => {
+                        if (dragQueuedIdx === null) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "move";
+                        if (dragOverQueuedIdx !== index) setDragOverQueuedIdx(index);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (dragQueuedIdx !== null && dragQueuedIdx !== index) {
+                          reorderQueuedPagesTo(dragQueuedIdx, index);
+                        }
+                        setDragQueuedIdx(null);
+                        setDragOverQueuedIdx(null);
+                      }}
+                      onDragEnd={() => {
+                        setDragQueuedIdx(null);
+                        setDragOverQueuedIdx(null);
+                      }}
+                      className={`group relative cursor-grab overflow-hidden rounded-lg border bg-neutral-900 transition active:cursor-grabbing ${
+                        isDragOver
+                          ? "scale-[1.03] border-web-title ring-2 ring-web-title"
+                          : isDragging
+                            ? "border-neutral-600 opacity-45"
+                            : "border-neutral-800 hover:border-neutral-600"
+                      }`}
+                    >
+                      <div className="relative aspect-[3/4] w-full overflow-hidden bg-black">
+                        <img
+                          src={page.previewUrl}
+                          alt={`Trang mới ${index + 1}`}
+                          draggable={false}
+                          className="h-full w-full object-cover"
+                        />
+                        <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          <GripVertical className="h-2.5 w-2.5 text-neutral-300" />
+                          {chapter && replaceMode === "append"
+                            ? `+${existingPages.length + index + 1}`
+                            : `#${index + 1}`}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-1 border-t border-neutral-800 px-1.5 py-1">
+                        <span className="truncate text-[10px] text-neutral-400" title={page.file.name}>
+                          {formatBytes(page.file.size)}
+                        </span>
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => movePage(index, -1)}
+                            disabled={saving || index === 0}
+                            title="Đưa lên trước"
+                            className="rounded p-0.5 text-neutral-400 hover:bg-neutral-800 hover:text-white disabled:opacity-30"
+                          >
+                            <ArrowUp className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => movePage(index, 1)}
+                            disabled={saving || index === pages.length - 1}
+                            title="Đưa xuống sau"
+                            className="rounded p-0.5 text-neutral-400 hover:bg-neutral-800 hover:text-white disabled:opacity-30"
+                          >
+                            <ArrowDown className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removePage(index)}
+                            disabled={saving}
+                            title="Bỏ ảnh này"
+                            className="rounded p-0.5 text-rose-400 hover:bg-rose-950/50 hover:text-rose-300"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+                  );
+                })}
+              </div>
+            </>
           ) : null}
         </div>
 

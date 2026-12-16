@@ -136,7 +136,7 @@ public class AdminController {
 
     @PutMapping("/manga/{id}")
     @Transactional
-    public ResponseEntity<?> updateManga(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+    public ResponseEntity<?> updateManga(@PathVariable("id") Long id, @RequestBody Map<String, Object> body) {
         Manga manga = mangaRepository.findById(id).orElse(null);
         if (manga == null) return ResponseEntity.notFound().build();
         if (body.containsKey("title") && string(body, "title").trim().isEmpty()) return badRequest("Tiêu đề truyện không được rỗng");
@@ -177,7 +177,7 @@ public class AdminController {
 
     @DeleteMapping("/manga/{id}")
     @Transactional
-    public ResponseEntity<?> deleteManga(@PathVariable Long id) {
+    public ResponseEntity<?> deleteManga(@PathVariable("id") Long id) {
         Manga manga = mangaRepository.findById(id).orElse(null);
         if (manga == null) return ResponseEntity.notFound().build();
         deleteMangaContent(manga);
@@ -204,7 +204,7 @@ public class AdminController {
 
     @PostMapping("/manga/{mangaId}/chapters")
     @Transactional
-    public ResponseEntity<?> createChapter(@PathVariable Long mangaId, @RequestBody Map<String, Object> body) throws Exception {
+    public ResponseEntity<?> createChapter(@PathVariable("mangaId") Long mangaId, @RequestBody Map<String, Object> body) throws Exception {
         Manga manga = mangaRepository.findById(mangaId).orElse(null);
         if (manga == null) return ResponseEntity.notFound().build();
         String content = string(body, "content");
@@ -221,7 +221,8 @@ public class AdminController {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Số chương đã tồn tại"));
         }
         String slug = string(body, "slug");
-        if (slug.isBlank()) slug = "chuong-" + number;
+        String slugNum = (number == Math.floor(number)) ? String.valueOf((long) number) : String.valueOf(number).replace('.', '-');
+        if (slug.isBlank()) slug = "chuong-" + slugNum;
         String status = string(body, "status").isBlank() ? "DRAFT" : string(body, "status").toUpperCase();
         if (!status.equals("DRAFT") && !status.equals("PUBLISHED")) return badRequest("Trạng thái chương không hợp lệ");
         Chapter chapter = Chapter.builder()
@@ -244,7 +245,7 @@ public class AdminController {
 
     @PutMapping("/chapters/{id}")
     @Transactional
-    public ResponseEntity<?> updateChapter(@PathVariable Long id, @RequestBody Map<String, Object> body) throws Exception {
+    public ResponseEntity<?> updateChapter(@PathVariable("id") Long id, @RequestBody Map<String, Object> body) throws Exception {
         Chapter chapter = chapterRepository.findById(id).orElse(null);
         if (chapter == null) return ResponseEntity.notFound().build();
         Double chapterNumber = chapter.getChapterNumber();
@@ -289,7 +290,7 @@ public class AdminController {
     @PostMapping("/manga/{mangaId}/chapters/images")
     @Transactional
     public ResponseEntity<?> createImageChapter(
-            @PathVariable Long mangaId,
+            @PathVariable("mangaId") Long mangaId,
             @RequestParam("chapterNumber") String chapterNumberRaw,
             @RequestParam(value = "title", required = false, defaultValue = "") String title,
             @RequestParam(value = "slug", required = false, defaultValue = "") String slug,
@@ -310,7 +311,8 @@ public class AdminController {
         if (chapterRepository.existsByMangaIdAndChapterNumber(mangaId, number)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Số chương đã tồn tại"));
         }
-        String resolvedSlug = slug.trim().isEmpty() ? "chuong-" + number : slug.trim();
+        String slugNum = (number == Math.floor(number)) ? String.valueOf((long) number) : String.valueOf(number).replace('.', '-');
+        String resolvedSlug = slug.trim().isEmpty() ? "chuong-" + slugNum : slug.trim();
         String status = statusRaw.trim().isEmpty() ? "PUBLISHED" : statusRaw.trim().toUpperCase();
         if (!Set.of("DRAFT", "PUBLISHED").contains(status)) return badRequest("Trạng thái chương không hợp lệ");
 
@@ -336,7 +338,7 @@ public class AdminController {
     @RequestMapping(value = "/chapters/{id}/images", method = {RequestMethod.PUT, RequestMethod.POST})
     @Transactional
     public ResponseEntity<?> updateImageChapter(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestParam(value = "chapterNumber", required = false) String chapterNumberRaw,
             @RequestParam(value = "title", required = false) String title,
             @RequestParam(value = "slug", required = false) String slug,
@@ -390,7 +392,7 @@ public class AdminController {
     }
 
     @GetMapping("/chapters/{id}/pages")
-    public ResponseEntity<?> getChapterPagesForAdmin(@PathVariable Long id) {
+    public ResponseEntity<?> getChapterPagesForAdmin(@PathVariable("id") Long id) {
         Chapter chapter = chapterRepository.findById(id).orElse(null);
         if (chapter == null) return ResponseEntity.notFound().build();
         boolean usePresigned = storageService.hasRemoteStorage();
@@ -422,7 +424,7 @@ public class AdminController {
 
     @DeleteMapping("/chapters/{id}/pages/{pageId}")
     @Transactional
-    public ResponseEntity<?> deleteChapterPageForAdmin(@PathVariable Long id, @PathVariable Long pageId) {
+    public ResponseEntity<?> deleteChapterPageForAdmin(@PathVariable("id") Long id, @PathVariable("pageId") Long pageId) {
         Chapter chapter = chapterRepository.findById(id).orElse(null);
         if (chapter == null) return ResponseEntity.notFound().build();
         boolean removed = chapterImageService.deleteSinglePage(chapter, pageId);
@@ -436,7 +438,7 @@ public class AdminController {
 
     @PutMapping("/chapters/{id}/pages/reorder")
     @Transactional
-    public ResponseEntity<?> reorderChapterPagesForAdmin(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+    public ResponseEntity<?> reorderChapterPagesForAdmin(@PathVariable("id") Long id, @RequestBody Map<String, Object> body) {
         Chapter chapter = chapterRepository.findById(id).orElse(null);
         if (chapter == null) return ResponseEntity.notFound().build();
         Object rawIds = body.get("pageIds");
@@ -455,7 +457,7 @@ public class AdminController {
 
     @DeleteMapping("/chapters/{id}")
     @Transactional
-    public ResponseEntity<?> deleteChapter(@PathVariable Long id) {
+    public ResponseEntity<?> deleteChapter(@PathVariable("id") Long id) {
         Chapter chapter = chapterRepository.findById(id).orElse(null);
         if (chapter == null) return ResponseEntity.notFound().build();
         Manga manga = chapter.getManga();
@@ -484,7 +486,7 @@ public class AdminController {
 
     @PutMapping("/users/{id}/role")
     @Transactional
-    public ResponseEntity<?> updateUserRole(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+    public ResponseEntity<?> updateUserRole(@PathVariable("id") Long id, @RequestBody Map<String, Object> body) {
         List<User> activeAdmins = userRepository.lockActiveUsersByRole("ROLE_ADMIN", "ACTIVE");
         User user = userRepository.findById(id).orElse(null);
         if (user == null) return ResponseEntity.notFound().build();
@@ -504,7 +506,7 @@ public class AdminController {
 
     @PutMapping("/users/{id}/status")
     @Transactional
-    public ResponseEntity<?> updateUserStatus(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+    public ResponseEntity<?> updateUserStatus(@PathVariable("id") Long id, @RequestBody Map<String, Object> body) {
         List<User> activeAdmins = userRepository.lockActiveUsersByRole("ROLE_ADMIN", "ACTIVE");
         User user = userRepository.findById(id).orElse(null);
         if (user == null) return ResponseEntity.notFound().build();
@@ -524,7 +526,7 @@ public class AdminController {
 
     @PostMapping("/users/{id}/reset-session")
     @Transactional
-    public ResponseEntity<?> resetUserSession(@PathVariable Long id) {
+    public ResponseEntity<?> resetUserSession(@PathVariable("id") Long id) {
         User user = userRepository.findById(id).orElse(null);
         if (user == null) return ResponseEntity.notFound().build();
         user.setAuthVersion(user.getAuthVersion() + 1);
@@ -540,7 +542,7 @@ public class AdminController {
 
     @PostMapping("/users/{id}/reset-password")
     @Transactional
-    public ResponseEntity<?> resetUserPassword(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+    public ResponseEntity<?> resetUserPassword(@PathVariable("id") Long id, @RequestBody Map<String, Object> body) {
         User user = userRepository.findById(id).orElse(null);
         if (user == null) return ResponseEntity.notFound().build();
         String newPassword = string(body, "newPassword");
@@ -559,7 +561,7 @@ public class AdminController {
 
     @DeleteMapping("/users/{id}")
     @Transactional
-    public ResponseEntity<?> deleteUser(@PathVariable Long id) {
+    public ResponseEntity<?> deleteUser(@PathVariable("id") Long id) {
         List<User> activeAdmins = userRepository.lockActiveUsersByRole("ROLE_ADMIN", "ACTIVE");
         User user = userRepository.findById(id).orElse(null);
         if (user == null) return ResponseEntity.notFound().build();
@@ -591,13 +593,13 @@ public class AdminController {
     }
 
     @GetMapping("/comments")
-    public ResponseEntity<?> getCommentsForModeration(@RequestParam(required = false, defaultValue = "VISIBLE") String status) {
+    public ResponseEntity<?> getCommentsForModeration(@RequestParam(value = "status", required = false, defaultValue = "VISIBLE") String status) {
         return ResponseEntity.ok(commentRepository.findByStatusOrderByCreatedAtDesc(status.toUpperCase()));
     }
 
     @PutMapping("/comments/{id}/status")
     @Transactional
-    public ResponseEntity<?> moderateComment(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+    public ResponseEntity<?> moderateComment(@PathVariable("id") Long id, @RequestBody Map<String, Object> body) {
         Comment comment = commentRepository.findById(id).orElse(null);
         if (comment == null) return ResponseEntity.notFound().build();
         String status = string(body, "status").toUpperCase();

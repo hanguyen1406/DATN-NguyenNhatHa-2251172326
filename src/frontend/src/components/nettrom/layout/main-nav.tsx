@@ -65,7 +65,7 @@ export default function MainNav() {
         </NavigationMenuItem>
         <NavigationMenuItem>
           <Link
-            href={`${Constants.Routes.nettrom.search}?order[createdAt]=desc#results`}
+            href={`${Constants.Routes.nettrom.search}?order[latestUploadedChapter]=desc#results`}
             legacyBehavior
             passHref
           >
@@ -82,30 +82,15 @@ export default function MainNav() {
           </Link>
         </NavigationMenuItem>
         {isAdmin && (
-          <>
-            <NavigationMenuItem>
-              <Link
-                href={Constants.Routes.security}
-                legacyBehavior
-                passHref
+          <NavigationMenuItem>
+            <Link href={Constants.Routes.admin} legacyBehavior passHref>
+              <NavigationMenuLink
+                className={`${navLinkClass} font-bold text-[#ff9601] hover:text-[#ffb34d]`}
               >
-                <NavigationMenuLink
-                  className={`${navLinkClass} font-bold text-[#ff9601] hover:text-[#ffb34d]`}
-                >
-                  Bảo mật & VM
-                </NavigationMenuLink>
-              </Link>
-            </NavigationMenuItem>
-            <NavigationMenuItem>
-              <Link href={Constants.Routes.admin} legacyBehavior passHref>
-                <NavigationMenuLink
-                  className={`${navLinkClass} font-bold text-[#ff9601] hover:text-[#ffb34d]`}
-                >
-                  Quản trị Admin
-                </NavigationMenuLink>
-              </Link>
-            </NavigationMenuItem>
-          </>
+                Quản trị Admin
+              </NavigationMenuLink>
+            </Link>
+          </NavigationMenuItem>
         )}
         {isAuthor && (
           <NavigationMenuItem>
@@ -160,16 +145,6 @@ export default function MainNav() {
               Tìm truyện
             </NavigationMenuLink>
           </Link>
-        </NavigationMenuItem>
-        <NavigationMenuItem>
-          <a
-            href={Constants.Routes.hako}
-            target="_blank"
-            rel="noreferrer"
-            className={navLinkClass}
-          >
-            Light Novel
-          </a>
         </NavigationMenuItem>
       </NavigationMenuList>
     </NavigationMenu>

@@ -8,6 +8,7 @@ import {
   Home,
   MessageSquare,
   PenLine,
+  ShieldCheck,
   Tags,
   Users,
 } from "lucide-react";
@@ -82,6 +83,12 @@ function AdminDashboard({
       onTabChange={(tab) => setActiveTab(tab as AdminTab)}
       actions={
         <>
+          <Button asChild variant="outline">
+            <Link href={Constants.Routes.security}>
+              <ShieldCheck aria-hidden="true" />
+              Giám sát Anti-Bot &amp; VM
+            </Link>
+          </Button>
           <Button asChild variant="outline">
             <Link href={Constants.Routes.author}>
               <PenLine aria-hidden="true" />

@@ -87,7 +87,7 @@ export default function ChapterPages() {
                 MangadexApi.Static.MangaContentRating.EROTICA) && (
               <div className="mb-10">
                 <Alert
-                  title="Phát hiện truyện có thể có nội dung phản cảm theo đánh giá của MangaDex. TruyenDex không chịu trách nhiệm với nội dung của truyện."
+                  title="Truyện có thể chứa nội dung nhạy cảm. Vui lòng cân nhắc trước khi đọc."
                   classNames={{
                     alert: "[&>svg]:text-red-500 text-red-500 bg-red-100",
                   }}

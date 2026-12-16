@@ -346,91 +346,78 @@ Ghi sự kiện tối thiểu:
 - Tách metadata công khai khỏi nội dung cần bảo vệ để hỗ trợ search/index.
 - Dùng foreign key, unique constraint, index, created_at/updated_at.
 
-## 4.2. Các bảng đề xuất
+## 4.2. Các bảng hiện có trong backend
 
-`ĐỀ XUẤT TRIỂN KHAI` – cần điều chỉnh theo ERD cuối cùng.
+`ĐÃ ĐỐI CHIẾU` – lược đồ dưới đây phản ánh các entity JPA trong `backend/src/main/java/com/truyen24h/model`. Các kiểu SQL cụ thể được Hibernate suy ra từ Java type, annotation và dialect (H2 local hoặc PostgreSQL Docker). `Long` ID hiện là identity số nguyên, không phải UUID. Tên cột snake_case là tên vật lý được cấu hình theo convention Spring/Hibernate.
 
-### `users`
+### `users`, `roles`, `user_roles`
 
-| Field | Type gợi ý | Ý nghĩa |
-|---|---|---|
-| id | UUID | Khóa chính |
-| username | VARCHAR | Tên đăng nhập, unique |
-| email | VARCHAR | Email, unique |
-| password_hash | VARCHAR | Password hash; không lưu plaintext |
-| display_name | VARCHAR | Tên hiển thị |
-| status | VARCHAR/ENUM | ACTIVE, LOCKED, PENDING |
-| created_at | TIMESTAMPTZ | Thời điểm tạo |
-| updated_at | TIMESTAMPTZ | Thời điểm cập nhật |
+- `users`: `id`, `username` (bắt buộc, unique, tối đa 50), `password` (bắt buộc, đã hash; tuyệt đối không lưu plaintext), `email` (unique, nullable), `display_name`, `avatar_url`, `avatar_object_key`, `role` (mặc định `ROLE_READER`), `status` (mặc định `ACTIVE`), `auth_version` (mặc định 0), `last_login_at`, `created_at`, `updated_at`.
+- `users.role` là vai trò đơn dạng chuỗi đang dùng song song với tập role RBAC; `roles(id, code, name)` lưu mã `READER`, `AUTHOR`, `ADMIN` và `user_roles(user_id, role_id)` là bảng nối many-to-many, unique theo cặp. Khi triển khai quyền, cần giữ hai biểu diễn này đồng bộ.
+- `authors`: `id`, `user_id` (bắt buộc, unique), `pen_name` (bắt buộc), `bio`, `avatar_object_key`, `avatar_url`, `created_at`, `updated_at`. Mỗi hồ sơ tác giả thuộc một user.
 
-### `roles`, `user_roles`
+### `mangas`, `genres`, `story_genres`, `categories`, `manga_categories`
 
-- `roles(id, code, name)` với code: `READER`, `AUTHOR`, `ADMIN`.
-- `user_roles(user_id, role_id)`; unique theo cặp.
-- Có thể dùng một role chính nếu hệ thống không cần nhiều role/account; quyết định phải nhất quán.
+- `mangas`: `id`, `author_id` nullable (liên kết hồ sơ tác giả), `owner_id`, `title` (bắt buộc), `slug` (bắt buộc, unique), `description`, `cover_url`, `cover_object_key`, `author`, `artist`, `status` (mặc định `ONGOING`; trạng thái tiến độ truyện), `visibility` (mặc định `PUBLISHED`; vòng đời hiển thị gồm `DRAFT`, `PUBLISHED`, `HIDDEN`, `REJECTED`), `genres` (chuỗi cache hiển thị), `views`, `rating`, `published_at`, `created_at`, `updated_at`.
+- Thể loại chuẩn hóa nằm ở `genres(id, name, slug, description, created_at)` với `name` và `slug` unique. `story_genres(manga_id, genre_id)` là bảng nối many-to-many, unique theo cặp. Trường `mangas.genres` chỉ là cache hiển thị, không thay cho quan hệ chuẩn hóa.
+- `categories(id, name, slug, description, created_at, updated_at)` có `name` và `slug` unique. `manga_categories(manga_id, category_id)` là bảng nối có khóa chính ghép hai cột.
+- Backend hiện có cả genre và category với hai bảng nối riêng; không gộp chúng thành một khái niệm nếu chưa có thay đổi nghiệp vụ/model.
 
-### `authors`
+### `chapters`, `chapter_pages`
 
-- `id`, `user_id`, `pen_name`, `bio`, `avatar_object_key` hoặc URL ảnh công khai.
-- Tác giả liên kết với tài khoản.
+- `chapters`: `id`, `manga_id` (bắt buộc), `chapter_number` (bắt buộc, kiểu số thực), `title`, `slug` (bắt buộc), `matrix_seed` (ẩn khi serialize), `ciphertext_path`, `cipher_version` (mặc định 1), `status` (mặc định `DRAFT`), `content_length`, `object_key`, `storage_bucket`, `crypto_version` (mặc định 1), `crypto_algorithm`, `block_size`, `rounds` (mặc định 4), `original_size`, `ciphertext_size`, `nonce`, `encryption_generation` (mặc định 1), `checksum_sha256`, `view_count` (mặc định 0), `total_pages`, `published_at`, `created_at`, `updated_at`.
+- Unique `(manga_id, chapter_number)`. `object_key` và `ciphertext_path` cùng thể hiện đường dẫn object tương thích ngược; model tự đồng bộ một số metadata khi persist/update. Không có cột `plain_content`.
+- Nội dung ảnh trang được biểu diễn riêng trong `chapter_pages`: `id`, `chapter_id` (bắt buộc), `page_number` (bắt buộc), `raw_storage_path`, `scrambled_storage_path` (bắt buộc), `storage_bucket`, `file_size`, `checksum_sha256`, `orig_width`, `orig_height`, `scrambled_width`, `scrambled_height`, `created_at`. Unique `(chapter_id, page_number)`; trang lưu đường dẫn object ảnh đã scramble trên storage.
 
-### `stories`
+### Tiến độ, lịch sử, bookmark và follow
 
-- `id`, `author_id`, `title`, `slug`, `description`, `cover_object_key`, `status`, `published_at`, `created_at`, `updated_at`.
-- `slug` unique.
-- `status`: DRAFT, PUBLISHED, HIDDEN/REJECTED tùy policy.
+- `reading_progress`: `id`, `user_id`, `manga_id`, `chapter_id` (đều bắt buộc), `progress_percent` (mặc định 0), `scroll_offset` (mặc định 0), `last_read_at`. Unique `(user_id, chapter_id)`; index hỗ trợ tra cứu theo `(user_id, manga_id)` và thời điểm đọc gần nhất.
+- `reading_histories`: `id`, `user_id`, `manga_id`, `chapter_id_ref` (các quan hệ có thể null), `username`, `manga_slug`, `manga_title`, `cover_url`, `chapter_id` (chuỗi tương thích dữ liệu/API), `chapter_title`, `progress_percent`, `scroll_position`, `scroll_offset`, `last_read_at`, `updated_at`. Unique `(username, manga_slug)`; đây là snapshot lịch sử đọc theo user/truyện bên cạnh bảng tiến độ theo chapter.
+- `bookmarks` và `follows` là hai bảng riêng, cùng có `id`, `user_id`, `manga_id`, `username`, `manga_slug`, `manga_title`, `cover_url`, `created_at`. Mỗi bảng có unique `(username, manga_slug)`; các liên kết ID hỗ trợ truy vấn trong khi slug/tên/ảnh lưu snapshot phục vụ danh sách.
 
-### `genres`, `story_genres`
+### `comments`, `audit_logs`, `device_fingerprint_logs`
 
-- `genres(id, name, slug)`.
-- `story_genres(story_id, genre_id)` unique cặp.
+- `comments`: `id`, `user_id`, `manga_id`, `chapter_id`, `parent_id` (mặc định 0), `type`, `type_id`, `username`, `content`, `status` (mặc định `VISIBLE`), `likes` (mặc định 0), `created_at`, `updated_at`. `type` phân biệt comment truyện/chapter; `type_id` lưu định danh dạng chuỗi. Model không áp đặt FK vật lý cho một số liên kết user/manga/chapter.
+- `audit_logs`: `id`, `user_id`, `username`, `action`, `target_type`, `target_id`, `details`, `ip_address`, `event_type`, `resource_type`, `resource_id`, `ip_hash`, `user_agent`, `metadata`, `created_at`. Các trường event/resource/metadata có thể được lấp từ action/target/details ở thời điểm tạo. Không ghi token, secret/key thô hoặc plaintext nội dung truyện vào log.
+- `device_fingerprint_logs`: `id`, `user_id`, `fingerprint`, `ip_address`, `user_agent`, `bot_score`, `flags`, `chapter_id`, `allowed`, `block_reason`, `created_at`; lưu kết quả đánh giá thiết bị/bot và quyết định cho phép.
 
-### `chapters`
+### Lưu ý kiến trúc và giới hạn của đối chiếu
 
-- `id`, `story_id`, `chapter_number`, `title`, `status`, `object_key`, `storage_bucket`, `crypto_version`, `crypto_algorithm`, `block_size`, `rounds`, `original_size`, `ciphertext_size`, `nonce`, `published_at`, `created_at`, `updated_at`.
-- Unique `(story_id, chapter_number)` nếu nghiệp vụ yêu cầu.
-- `object_key` trỏ object ciphertext trong MinIO.
-- Không có `plain_content`.
+- Chạy profile `local` dùng H2 in-memory (`create-drop`); Docker dùng PostgreSQL và `ddl-auto: update`. Compose chạy frontend, backend, PostgreSQL và MinIO; MinIO giữ object, còn PostgreSQL giữ metadata/đường dẫn. Local storage disk là fallback theo cấu hình, MinIO mặc định bật trong profile Docker.
+- Model khai báo một số `@Index` và unique constraint như nêu trên. Một số quan hệ legacy của `Bookmark`, `Follow`, `ReadingHistory`, `Comment` dùng `NO_CONSTRAINT`; do đó không giả định mọi cột `*_id` đều được bảo đảm bằng foreign key ở DB.
+- Phần này mô tả model hiện tại, không khẳng định mọi quy tắc bảo mật trong phần kiến trúc đã hoàn tất. Đặc biệt, `ChapterPage.raw_storage_path` tồn tại trong model nên pipeline phải bảo đảm object nguồn không chứa plaintext sau publish hoặc được xóa theo policy; không suy ra chỉ từ tên trường rằng object đó an toàn.
 
-### `reading_progress`
-
-- `id`, `user_id`, `story_id`, `chapter_id`, `position` hoặc `scroll_offset`, `last_read_at`.
-- Unique `(user_id, story_id)` hoặc `(user_id, chapter_id)` tùy cách lưu tiến độ.
-
-### `bookmarks` / `followed_stories`
-
-- `id`, `user_id`, `story_id`, `created_at`.
-- Unique `(user_id, story_id)`.
-
-### `comments`
-
-- `id`, `user_id`, `story_id`, `chapter_id` nullable, `parent_id` nullable nếu cho reply, `content`, `status`, `created_at`, `updated_at`.
-
-### `reading_events` hoặc `audit_logs`
-
-- `id`, `user_id` nullable, `event_type`, `resource_type`, `resource_id`, `ip_hash`/IP theo policy riêng tư, `user_agent` rút gọn nếu cần, `created_at`, `metadata JSONB`.
-- Không ghi token, raw key, plaintext chapter vào log.
-
-## 4.3. Quan hệ chính (ERD logic)
+## 4.3. Quan hệ chính (ERD logic theo model hiện tại)
 
 ```mermaid
 erDiagram
     USERS ||--o{ USER_ROLES : has
     ROLES ||--o{ USER_ROLES : assigned
-    USERS ||--o| AUTHORS : may_be
-    AUTHORS ||--o{ STORIES : writes
-    STORIES ||--o{ CHAPTERS : contains
-    STORIES ||--o{ STORY_GENRES : tagged
+    USERS ||--o| AUTHORS : profile
+    AUTHORS o|--o{ MANGAS : author_profile
+    MANGAS ||--o{ CHAPTERS : contains
+    MANGAS ||--o{ STORY_GENRES : tagged
     GENRES ||--o{ STORY_GENRES : categorizes
+    MANGAS ||--o{ MANGA_CATEGORIES : categorized
+    CATEGORIES ||--o{ MANGA_CATEGORIES : categorizes
+    CHAPTERS ||--o{ CHAPTER_PAGES : pages
     USERS ||--o{ READING_PROGRESS : tracks
+    MANGAS ||--o{ READING_PROGRESS : for_manga
     CHAPTERS ||--o{ READING_PROGRESS : resumes
     USERS ||--o{ BOOKMARKS : saves
-    STORIES ||--o{ BOOKMARKS : bookmarked
+    MANGAS ||--o{ BOOKMARKS : bookmarked
+    USERS ||--o{ FOLLOWS : follows
+    MANGAS ||--o{ FOLLOWS : followed
+    USERS ||--o{ READING_HISTORIES : reads
+    MANGAS ||--o{ READING_HISTORIES : history
     USERS ||--o{ COMMENTS : writes
-    STORIES ||--o{ COMMENTS : receives
+    MANGAS ||--o{ COMMENTS : receives
     CHAPTERS ||--o{ COMMENTS : has
     USERS ||--o{ AUDIT_LOGS : generates
+    USERS o|--o{ DEVICE_FINGERPRINT_LOGS : evaluated
 ```
+
+`story_genres` và `manga_categories` là bảng nối; ERD biểu diễn chúng tường minh để tiện đối chiếu entity. Một số quan hệ trên là quan hệ logic ở mức ứng dụng vì model cũ khai báo không tạo foreign key vật lý.
 
 ---
 

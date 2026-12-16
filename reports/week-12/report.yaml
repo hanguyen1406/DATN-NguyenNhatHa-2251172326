@@ -1,41 +1,71 @@
-# Báo cáo tuần 12 — DATN-K64-SV104 (2026-12-14 → 2026-12-20)
-# Giai đoạn: NGHIỆM THU & VIẾT QUYỂN
-# Trọng tâm tuần (minh hoạ): Nộp gói MVP 6 hạng mục (cửa G2): chạy end-to-end, bảng số, kiểm thử, đối chiếu đề cương, demo, minh chứng.
-# Sản phẩm gợi ý: docs/proposal-compliance.md, defense/demo-script.md
-# Chưa có nhiệm vụ chính thức trên LMS: tự khai việc đã làm bằng mã W12-S01, S02… (bắt buộc có title). GVHD có thể chuyển thành nhiệm vụ chính thức.
-# Cửa thoát tuần này: G2 — Đóng băng MVP, chuyển viết quyển (20/12)
-# BẢN MẪU do LMS sinh. Điền nội dung thật, đổi declaration thành true khi cam kết, rồi XÓA dòng `draft: true`.
-# Hệ thống bỏ qua tệp còn `draft: true` khi quét định kỳ.
 schema_version: '1.0'
 project_id: DATN-K64-SV104
 week: 12
-draft: true
 period:
   start: '2026-12-14'
   end: '2026-12-20'
   phase: 'NGHIỆM THU & VIẾT QUYỂN'
 report:
-  summary: 'Tóm tắt việc đã làm trong tuần — có số liệu, không viết chung chung.'
+  summary: 'Hoàn thiện gói nghiệm thu MVP cửa G2: chuyển lưu trữ ảnh chương sang MinIO-only với presigned URL ngắn hạn, khắc phục 4 lỗi UI/upload (tự mở menu cài đặt, lỗi multipart PUT khi thêm ảnh chương, bổ sung sửa/xóa/sắp xếp từng trang ảnh, thay toàn bộ confirm alert bằng DashboardConfirmModal). Chạy toàn bộ kiểm thử đạt 81/81 PASS (Backend 60/60, Frontend 6/6, VM Engine 6/6, Repo Python 9/9, tsc 0 lỗi), thực hiện benchmark thực tế trên code Java và Obscura VM (13 kịch bản × 30 lượt), hoàn thiện tài liệu chốt MVP, kế hoạch kiểm thử, đối chiếu đề cương, kịch bản demo và checklist G2; còn chờ sinh viên quay video demo đặt vào evidence/week-12/demo/.'
 tasks:
-  -
-    task_id: W12-S01
-    title: 'Sinh viên tự khai: Hoàn thiện gói MVP 6 hạng mục'
-    status: not_started
-    self_reported_progress: 0
+  - task_id: W12-S01
+    title: 'Sinh viên tự khai: Hoàn thiện gói MVP 6 hạng mục, benchmark Java/VM thực tế và hồ sơ cửa G2'
+    status: in_progress
+    self_reported_progress: 90
     result:
-      description: 'Tuần này chưa có nhiệm vụ chính thức trên LMS: đổi title thành việc thật em đã/đang làm, mô tả kết quả. Thêm W12-S02… nếu có nhiều việc.'
-      metrics: {  }
-    evidence_ids: []
+      description: 'Đã hoàn thành 5/6 hạng mục gói MVP cửa G2: chốt phạm vi MVP truyện tranh ảnh (docs/mvp-scope.md), nhật ký chạy E2E (evidence/week-12/logs/e2e-run.md), bộ kiểm thử 81/81 PASS (docs/test-plan.md, evidence/week-12/logs/validation-summary.md), benchmark thực tế trên Java MatrixCipherService/ContentProtectionService và Obscura VM bundle thật (13 kịch bản × 30 lượt, median giải mã 800x1200 = 229.506 ms), bảng đối chiếu đề cương (docs/proposal-compliance.md), kịch bản demo cập nhật (defense/demo-script.md) và checklist G2 (milestones/g2-validation/README.md). Còn 10% là quay video demo thực tế đặt vào evidence/week-12/demo/.'
+      metrics:
+        backend_tests_passed:
+          value: 60
+          unit: tests
+        frontend_tests_passed:
+          value: 6
+          unit: tests
+        vm_tests_passed:
+          value: 6
+          unit: tests
+        repo_unit_tests_passed:
+          value: 9
+          unit: tests
+        total_tests_failed:
+          value: 0
+          unit: tests
+        benchmark_scenarios_measured:
+          value: 13
+          unit: scenarios
+        java_encrypt_800x1200_median:
+          value: 417.788
+          unit: ms
+        vm_decrypt_800x1200_median:
+          value: 229.506
+          unit: ms
+        vm_sign_request_median:
+          value: 69.966
+          unit: ms
+    evidence_ids:
+      - E-W12-001
+      - E-W12-002
+      - E-W12-003
+      - E-W12-004
+      - E-W12-005
+      - E-W12-006
+      - E-W12-007
+      - E-W12-008
 learning:
-  -
-    topic: 'Chủ đề đã học'
-    application: 'Áp dụng vào đồ án thế nào'
-blockers: []
+  - topic: 'Kiến trúc lưu trữ MinIO-only với Presigned URL ngắn hạn và CORS trình duyệt'
+    application: 'Tách MinioClient ký URL theo public URL để tránh lệch chữ ký SigV4 giữa mạng nội bộ Docker (minio:9000) và trình duyệt (localhost:9000), giảm tải băng thông ảnh qua backend.'
+  - topic: 'Đo hiệu năng thực tế tách khỏi I/O trên Java và Obscura VM'
+    application: 'Xây dựng bộ benchmark tái lập 30 lượt sau warm-up trực tiếp trên MatrixCipherService, ContentProtectionService và secure-reader-vm.js thay cho mô phỏng Python thuần.'
+blockers:
+  - description: 'Video quay màn hình demo E2E dự phòng (3–5 phút) đang chờ sinh viên quay trực tiếp trên máy và đặt vào evidence/week-12/demo/ trước khi đóng hoàn toàn cửa G2.'
+    attempted_solution: 'Đã hoàn thiện kịch bản defense/demo-script.md, hướng dẫn quay evidence/week-12/demo/README.md và build sẵn Docker images.'
+    support_required: false
 ai_usage:
   log_path: ai-logs/week-12.yaml
 next_week:
   proposed_tasks:
-    - 'Việc dự kiến tuần sau'
+    - 'Quay và nộp video demo dự phòng vào evidence/week-12/demo/truyen24h-mvp-demo.mp4, cập nhật manifest tuần 12.'
+    - 'Hợp nhất nhánh full-test vào main, gắn tag phiên bản ổn định và chuyển sang giai đoạn viết quyển khóa luận.'
 declaration:
-  evidence_is_authentic: false
-  ai_usage_disclosed: false
+  evidence_is_authentic: true
+  ai_usage_disclosed: true
