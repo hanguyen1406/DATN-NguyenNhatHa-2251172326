@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   BookOpen,
   Clock,
-  LockKeyhole,
   LoaderCircle,
   Trash2,
   ChevronRight,
@@ -13,13 +12,20 @@ import { useEffect, useState } from "react";
 
 import useReadingHistory from "@/hooks/useReadingHistory";
 import { Constants } from "@/constants";
+import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
 import { DataLoader } from "@/components/DataLoader";
 
 import Pagination from "../Pagination";
 import { ErrorDisplay } from "../error-display";
-import { Button } from "../Button";
 
-const FALLBACK_COVER = "/images/truyendex-loading.jpg";
+const FALLBACK_COVER = "/images/placeholder.jpg";
+
+function resolveCoverUrl(url?: string | null): string {
+  if (!url) return FALLBACK_COVER;
+  if (/^https?:\/\//i.test(url)) return url;
+  if (url.startsWith("/api/")) return `${getBackendBaseUrl()}${url}`;
+  return url;
+}
 
 export default function HistoryList() {
   const [page, setPage] = useState(1);
@@ -30,9 +36,6 @@ export default function HistoryList() {
     error,
     mutate,
     isAuthenticated,
-    isSyncing,
-    syncError,
-    retrySync,
     lastPage,
     currentPage,
     total,
@@ -58,50 +61,6 @@ export default function HistoryList() {
           <ErrorDisplay error={error} refresh={() => void mutate()} />
         ) : (
           <>
-            {!isAuthenticated && (
-              <div className="mb-5 flex flex-col items-start justify-between gap-3 rounded-xl border border-border/40 bg-card/30 p-4 text-sm sm:flex-row sm:items-center">
-                <p className="text-muted-foreground">
-                  Lịch sử đang được lưu trên thiết bị này. Đăng nhập để đồng bộ
-                  các chương Truyen24h đã đọc với tài khoản của bạn.
-                </p>
-                <Link
-                  href={Constants.Routes.loginWithRedirect(
-                    Constants.Routes.nettrom.history,
-                  )}
-                  className="shrink-0 font-medium text-primary hover:underline"
-                >
-                  Đăng nhập để đồng bộ
-                </Link>
-              </div>
-            )}
-
-            {isAuthenticated && isSyncing && (
-              <p
-                className="mb-4 text-center text-sm text-muted-foreground"
-                role="status"
-              >
-                Đang đồng bộ lịch sử đọc trên thiết bị...
-              </p>
-            )}
-
-            {isAuthenticated && syncError && (
-              <div
-                className="mb-4 flex flex-col items-start justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm sm:flex-row sm:items-center"
-                role="alert"
-              >
-                <p>
-                  Không thể đồng bộ lịch sử trên thiết bị: {syncError.message}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void retrySync().catch(() => undefined)}
-                >
-                  Thử đồng bộ lại
-                </Button>
-              </div>
-            )}
-
             {deleteError && (
               <div
                 className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm"
@@ -135,16 +94,8 @@ export default function HistoryList() {
               <>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                   <span>
-                    {isAuthenticated
-                      ? `${total} truyện trong lịch sử tài khoản`
-                      : `${historyEntries.length} truyện lưu trên thiết bị`}
+                    {isAuthenticated ? total : historyEntries.length} truyện trong lịch sử đọc
                   </span>
-                  {isAuthenticated && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <LockKeyhole className="h-3.5 w-3.5" />
-                      Đồng bộ với tài khoản
-                    </span>
-                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:gap-5 lg:grid-cols-4 2xl:grid-cols-5">
@@ -170,17 +121,11 @@ export default function HistoryList() {
                         >
                           <img
                             alt={manga.mangaTitle}
-                            src={manga.cover || FALLBACK_COVER}
+                            src={resolveCoverUrl(manga.cover)}
                             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
                             loading="lazy"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-80" />
-
-                          {isAuthenticated && (
-                            <span className="absolute bottom-2 left-2 z-10 rounded-full bg-black/60 px-2 py-1 text-[10px] font-medium text-white backdrop-blur-md">
-                              {serverItem ? "Tài khoản" : "Thiết bị"}
-                            </span>
-                          )}
 
                           <button
                             type="button"
