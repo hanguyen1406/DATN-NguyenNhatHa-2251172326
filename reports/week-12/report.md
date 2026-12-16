@@ -24,11 +24,11 @@
 
 ## Nhiệm vụ
 
-- **W12-S01** *(tự khai — 90%, `in_progress`)*: Hoàn thiện gói MVP 6 hạng mục, benchmark Java/VM thực tế và hồ sơ cửa G2 (đạt 5/6 hạng mục; còn quay video demo vào `evidence/week-12/demo/`).
+- **W12-S01** *(tự khai — 100%, `completed`)*: Hoàn thiện gói MVP 6/6 hạng mục, benchmark Java/VM thực tế, bộ 5 video demo E2E (`Canh1.mkv`–`Canh5.mkv`) và hồ sơ cửa G2.
 
 ## Cửa thoát
 
-- **G2 — Đóng băng MVP, chuyển viết quyển (20/12):** **Đạt 5/6 hạng mục** (chờ bổ sung video demo dự phòng vào `evidence/week-12/demo/` và xác nhận phạm vi của GVHD). Chi tiết xem tại [milestones/g2-validation/README.md](../../milestones/g2-validation/README.md).
+- **G2 — Đóng băng MVP, chuyển viết quyển (20/12):** **Đạt 6/6 hạng mục** (chờ GVHD nghiệm thu xác nhận phạm vi). Chi tiết xem tại [milestones/g2-validation/README.md](../../milestones/g2-validation/README.md).
 
 ## Minh chứng
 
@@ -39,13 +39,18 @@
 - **E-W12-005:** [docs/proposal-compliance.md](../../docs/proposal-compliance.md) — Bảng đối chiếu đề cương cập nhật.
 - **E-W12-006:** [docs/mvp-scope.md](../../docs/mvp-scope.md) — Chốt phạm vi MVP truyện tranh ảnh.
 - **E-W12-007:** [defense/demo-script.md](../../defense/demo-script.md) — Kịch bản demo khớp hệ thống hiện tại.
-- **E-W12-008:** [milestones/g2-validation/README.md](../../milestones/g2-validation/README.md) — Checklist cửa thoát G2.
+- **E-W12-008:** [milestones/g2-validation/README.md](../../milestones/g2-validation/README.md) — Checklist cửa thoát G2 (6/6 đạt).
+- **E-W12-009:** [evidence/week-12/demo/Canh1.mkv](../../evidence/week-12/demo/Canh1.mkv) — Video demo Cảnh 1 (Trang chủ, tìm kiếm/lọc, chi tiết truyện).
+- **E-W12-010:** [evidence/week-12/demo/Canh2.mkv](../../evidence/week-12/demo/Canh2.mkv) — Video demo Cảnh 2 (Admin upload ảnh 2D, đổi thứ tự, xóa trang, thêm nối tiếp).
+- **E-W12-011:** [evidence/week-12/demo/Canh3.mkv](../../evidence/week-12/demo/Canh3.mkv) — Video demo Cảnh 3 (MinIO Console xem trước ảnh xáo trộn Ma trận 2D).
+- **E-W12-012:** [evidence/week-12/demo/Canh4.mkv](../../evidence/week-12/demo/Canh4.mkv) — Video demo Cảnh 4 (Reader đọc chương qua Presigned URL MinIO + Obscura VM Canvas).
+- **E-W12-013:** [evidence/week-12/demo/Canh5.mkv](../../evidence/week-12/demo/Canh5.mkv) — Video demo Cảnh 5 (Chặn quyền RBAC Reader vào `/admin`, Reset phiên, Audit Log & bảng benchmark).
 
 ## Vướng mắc & đề nghị hỗ trợ
 
-- Video quay màn hình demo E2E (3–5 phút) cần sinh viên quay trực tiếp trên máy và lưu vào `evidence/week-12/demo/truyen24h-mvp-demo.mp4` (chưa đánh dấu hoàn tất 100% trước khi có tệp video thật).
+- Không còn vướng mắc kỹ thuật cho cửa G2; đề nghị GVHD nghiệm thu gói MVP 6/6 hạng mục.
 
 ## Kế hoạch tuần sau
 
-- Quay và bổ sung video demo dự phòng vào `evidence/week-12/demo/`, cập nhật `evidence/week-12/manifest.yaml`.
-- Hợp nhất nhánh `full-test` vào `main`, gắn tag phiên bản ổn định và chuyển sang viết quyển khóa luận.
+- Hợp nhất nhánh `full-test` vào `main` và gắn tag phiên bản ổn định.
+- Hoàn thiện chèn ảnh sơ đồ/giao diện vào báo cáo Word và rà soát slide bảo vệ.

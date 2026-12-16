@@ -24,12 +24,12 @@ Trạng thái trong bảng dựa trên **kết quả thực thi và minh chứng
 | Toàn vẹn mật mã (AEAD/MAC) | Phát hiện sửa đổi ciphertext. | T24C-v1 hiện dùng checksum SHA-256 không khóa (phát hiện sửa ngẫu nhiên, không phải MAC có khóa). Ghi rõ giới hạn trong báo cáo. | **Đạt một phần (giới hạn công khai)** | `docs/mvp-scope.md` |
 | Kiểm thử tự động & CI | Bộ test đầy đủ cho backend, frontend, VM và repo. | **81/81 tests PASS** (Backend 60, Frontend 6, VM 6, Python 9) + `tsc --noEmit` 0 lỗi. Workflow `.github/workflows/run-tests.yml` đã cấu hình đủ 4 job. | **Đạt (có minh chứng)** | `evidence/week-12/logs/validation-summary.md`, `.github/workflows/run-tests.yml` |
 | Đánh giá hiệu năng thực tế | Bảng số đo tái lập trên code ứng dụng thật (≥ 30 lượt, median/p95). | Đã triển khai `experiments/run_app_benchmarks.py` đo trực tiếp Java `MatrixCipherService`, `ContentProtectionService` và Obscura VM `secure-reader-vm.js` (13 kịch bản × 30 lượt sau 5 warm-up), xuất CSV/JSON/MD/log. | **Đạt (có minh chứng)** | `experiments/results/app_crypto_vm_benchmark.md`, `experiments/configs/app_crypto_vm_benchmark.json` |
-| Demo E2E & Video dự phòng | Kịch bản demo khớp hệ thống thực + video dự phòng trong repo. | Đã cập nhật kịch bản `defense/demo-script.md` khớp 100% luồng truyện tranh/MinIO/VM hiện tại; **chờ sinh viên quay và bổ sung file video vào `evidence/week-12/demo/`**. | **Chưa hoàn tất (chờ video)** | `defense/demo-script.md`, `evidence/week-12/demo/README.md` |
+| Demo E2E & Video dự phòng | Kịch bản demo khớp hệ thống thực + video dự phòng trong repo. | Đã cập nhật kịch bản `defense/demo-script.md` và quay đủ 5 cảnh video demo E2E (`Canh1.mkv`–`Canh5.mkv`) trong `evidence/week-12/demo/` (`E-W12-009`..`E-W12-013`). | **Đạt (có minh chứng)** | `defense/demo-script.md`, `evidence/week-12/demo/Canh1.mkv`..`Canh5.mkv` |
 | Chống sao chép tuyệt đối / DRM | Bảo vệ nội dung ở mức trình duyệt. | Hệ thống chống cào tự động và đọc trực tiếp file tĩnh; không tuyên bố chống chụp màn hình tuyệt đối (DRM thương mại). | **Không cam kết** | `docs/mvp-scope.md` |
 
 ## 3. Xác nhận
 
 | Vai trò | Trạng thái | Ngày |
 |---|---|---|
-| Sinh viên | Đã rà soát và cập nhật đầy đủ minh chứng tuần 12; còn bổ sung video demo vào `evidence/week-12/demo/`. | 2026-12-15 |
+| Sinh viên | Đã hoàn tất đủ 6/6 hạng mục gói MVP cửa G2, bao gồm bộ 5 video demo `Canh1.mkv`–`Canh5.mkv` trong `evidence/week-12/demo/`. | 2026-12-17 |
 | GVHD | Chờ GVHD kiểm tra gói MVP cửa G2 và xác nhận phạm vi điều chỉnh. | Chưa xác nhận |

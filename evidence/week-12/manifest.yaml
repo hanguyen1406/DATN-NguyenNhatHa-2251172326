@@ -40,4 +40,29 @@ evidence:
     task_id: W12-S01
     type: research_note
     path: milestones/g2-validation/README.md
-    description: 'Checklist nghiệm thu cửa thoát G2 (6 hạng mục gói MVP) kèm liên kết minh chứng và danh sách mục còn chờ video demo.'
+    description: 'Checklist nghiệm thu cửa thoát G2 (hoàn tất 6/6 hạng mục gói MVP) kèm liên kết đầy đủ minh chứng.'
+  - id: E-W12-009
+    task_id: W12-S01
+    type: demo_video
+    path: evidence/week-12/demo/Canh1.mkv
+    description: 'Video demo Cảnh 1: Trang chủ Truyen24h, tìm kiếm/lọc danh mục và mở chi tiết truyện.'
+  - id: E-W12-010
+    task_id: W12-S01
+    type: demo_video
+    path: evidence/week-12/demo/Canh2.mkv
+    description: 'Video demo Cảnh 2: Đăng nhập Admin, thêm chương ảnh mã hóa 2D, đổi thứ tự trang, xóa trang (DashboardConfirmModal) và thêm nối tiếp ảnh.'
+  - id: E-W12-011
+    task_id: W12-S01
+    type: demo_video
+    path: evidence/week-12/demo/Canh3.mkv
+    description: 'Video demo Cảnh 3: MinIO Console bucket truyen24h/chapters/<id>/ chứng minh ảnh PNG lưu trữ tĩnh đã bị xáo trộn Ma trận 2D.'
+  - id: E-W12-012
+    task_id: W12-S01
+    type: demo_video
+    path: evidence/week-12/demo/Canh4.mkv
+    description: 'Video demo Cảnh 4: Reader đọc chương kèm DevTools Network cho thấy POST /api/chapters/{id}/access, Presigned URL MinIO ngắn hạn và giải mã sắc nét trên <canvas> qua Obscura VM.'
+  - id: E-W12-013
+    task_id: W12-S01
+    type: demo_video
+    path: evidence/week-12/demo/Canh5.mkv
+    description: 'Video demo Cảnh 5: Kiểm chứng chặn quyền RBAC khi Reader vào /admin, chức năng Reset phiên/Audit Log của Admin và bảng số liệu benchmark thực tế.'
