@@ -54,6 +54,11 @@ export default function SecureChapterReader({
       fetchReaderChapterDetail(_key[1], {
         preview: _key[2],
       }),
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      revalidateIfStale: false,
+    },
   );
 
   const reader = useSecureChapterReader(chapterId, previewRequested);
@@ -63,13 +68,18 @@ export default function SecureChapterReader({
     Boolean(reader.data) && !previewRequested,
   );
 
+  const restoredScrollChapterRef = useRef<string | null>(null);
+
   useEffect(() => {
     setSelectedChapter(chapterId);
+    restoredScrollChapterRef.current = null;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [chapterId]);
 
   useEffect(() => {
     if (previewRequested || !reader.data) return;
+    if (restoredScrollChapterRef.current === chapterId) return;
+    restoredScrollChapterRef.current = chapterId;
     const controller = new AbortController();
     void fetchReadingProgress(chapterId, controller.signal)
       .then((progress) => {
@@ -311,44 +321,65 @@ export default function SecureChapterReader({
   );
 }
 
-// Bounded decode queue so at most 2 pages fetch/decrypt concurrently,
-// preventing CPU spikes and main-thread jank on long chapters (70+ pages).
-const MAX_CONCURRENT_DECODES = 2;
+// Viewport-priority decode queue: always decodes pages closest to the current
+// viewport first, and drops off-screen queued pages when the user jumps far down.
+const MAX_CONCURRENT_DECODES = 3;
 let activeDecodes = 0;
-const pendingDecodeQueue: Array<() => void> = [];
 
-function scheduleDecodeSlot(task: () => Promise<void>): () => void {
+interface QueuedDecodeEntry {
+  run: () => void;
+  getPriorityDistance: () => number;
+}
+
+const pendingDecodeQueue: QueuedDecodeEntry[] = [];
+
+function scheduleDecodeSlot(
+  task: () => Promise<void>,
+  getPriorityDistance: () => number,
+): () => void {
   let cancelled = false;
-  const run = () => {
-    if (cancelled) {
-      drainDecodeQueue();
-      return;
-    }
-    activeDecodes += 1;
-    void task().finally(() => {
-      activeDecodes = Math.max(0, activeDecodes - 1);
-      // Yield 16ms so Chrome stays responsive and GC can reclaim temp buffers
-      window.setTimeout(drainDecodeQueue, 16);
-    });
+  const entry: QueuedDecodeEntry = {
+    getPriorityDistance,
+    run: () => {
+      if (cancelled) {
+        drainDecodeQueue();
+        return;
+      }
+      activeDecodes += 1;
+      void task().finally(() => {
+        activeDecodes = Math.max(0, activeDecodes - 1);
+        window.setTimeout(drainDecodeQueue, 12);
+      });
+    },
   };
 
   if (activeDecodes < MAX_CONCURRENT_DECODES) {
-    run();
+    entry.run();
   } else {
-    pendingDecodeQueue.push(run);
+    pendingDecodeQueue.push(entry);
   }
 
   return () => {
     cancelled = true;
-    const idx = pendingDecodeQueue.indexOf(run);
+    const idx = pendingDecodeQueue.indexOf(entry);
     if (idx >= 0) pendingDecodeQueue.splice(idx, 1);
   };
 }
 
 function drainDecodeQueue() {
   while (activeDecodes < MAX_CONCURRENT_DECODES && pendingDecodeQueue.length > 0) {
-    const next = pendingDecodeQueue.shift();
-    if (next) next();
+    // Pick the queued page closest to the center of the current viewport
+    let bestIdx = 0;
+    let bestDist = pendingDecodeQueue[0].getPriorityDistance();
+    for (let i = 1; i < pendingDecodeQueue.length; i += 1) {
+      const dist = pendingDecodeQueue[i].getPriorityDistance();
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+    const [next] = pendingDecodeQueue.splice(bestIdx, 1);
+    if (next) next.run();
   }
 }
 
@@ -361,39 +392,44 @@ function EncryptedCanvasPage({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [shouldLoad, setShouldLoad] = useState(page.pageNumber <= 3);
+  const decodedPageIdRef = useRef<number | null>(null);
+  const [inViewportRange, setInViewportRange] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
 
-  // Lazy-load pages near the viewport (~1.5 screens ahead).
-  // Once loaded & decrypted, keep the canvas intact so scrolling back up is instant.
+  // Track whether this page is near the viewport (~1 screen above/below).
+  // Once decoded, keep the canvas intact permanently for this chapter (no reload on tab switch or scroll back).
+  // If the user scrolls past before decoding even starts, dequeue it so pages 20-30 load immediately.
   useEffect(() => {
-    if (shouldLoad) return;
+    if (decodedPageIdRef.current === page.id) return;
     const el = containerRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
-      setShouldLoad(true);
+      setInViewportRange(true);
       return;
     }
 
     const loadObserver = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setShouldLoad(true);
+        if (decodedPageIdRef.current === page.id) {
           loadObserver.disconnect();
+          return;
         }
+        const intersecting = Boolean(entries[0]?.isIntersecting);
+        setInViewportRange(intersecting);
       },
-      { rootMargin: "1200px 0px 1200px 0px" },
+      { rootMargin: "900px 0px 900px 0px" },
     );
 
     loadObserver.observe(el);
     return () => {
       loadObserver.disconnect();
     };
-  }, [shouldLoad]);
+  }, [page.id]);
 
   // Release canvas GPU/RAM backing store only when leaving/unmounting the chapter
   useEffect(() => {
     const canvas = canvasRef.current;
     return () => {
+      decodedPageIdRef.current = null;
       if (canvas && (canvas.width > 0 || canvas.height > 0)) {
         canvas.width = 0;
         canvas.height = 0;
@@ -402,15 +438,25 @@ function EncryptedCanvasPage({
   }, []);
 
   useEffect(() => {
-    if (!shouldLoad) return;
+    if (!inViewportRange) return;
+    if (decodedPageIdRef.current === page.id) return;
 
     let cancelled = false;
     let objectUrl = "";
     const abortController = new AbortController();
     setStatus("loading");
 
+    const getPriorityDistance = () => {
+      const el = containerRef.current;
+      if (!el || typeof window === "undefined") return Number.MAX_SAFE_INTEGER;
+      const rect = el.getBoundingClientRect();
+      const viewportCenter = window.innerHeight / 2;
+      const elementCenter = rect.top + rect.height / 2;
+      return Math.abs(elementCenter - viewportCenter);
+    };
+
     const cancelQueued = scheduleDecodeSlot(async () => {
-      if (cancelled) return;
+      if (cancelled || decodedPageIdRef.current === page.id) return;
       try {
         const isDirectPresignedUrl = /^https?:\/\//i.test(page.scrambledImageUrl);
         const blob: Blob = isDirectPresignedUrl
@@ -448,6 +494,7 @@ function EncryptedCanvasPage({
                 return;
               }
               vmCore.decryptToCanvas(canvas, img, page.origHeight, page.origWidth, matrixSeed);
+              decodedPageIdRef.current = page.id;
               setStatus("ready");
               resolve();
             } catch (decryptErr) {
@@ -481,7 +528,7 @@ function EncryptedCanvasPage({
       } catch {
         if (!cancelled) setStatus("error");
       }
-    });
+    }, getPriorityDistance);
 
     return () => {
       cancelled = true;
@@ -491,8 +538,11 @@ function EncryptedCanvasPage({
         URL.revokeObjectURL(objectUrl);
         objectUrl = "";
       }
+      if (decodedPageIdRef.current !== page.id) {
+        setStatus("idle");
+      }
     };
-  }, [shouldLoad, page.id, page.scrambledImageUrl, page.origHeight, page.origWidth, page.pageNumber, matrixSeed]);
+  }, [inViewportRange, page.id, page.scrambledImageUrl, page.origHeight, page.origWidth, page.pageNumber, matrixSeed]);
 
   const aspectRatio =
     page.origWidth > 0 && page.origHeight > 0

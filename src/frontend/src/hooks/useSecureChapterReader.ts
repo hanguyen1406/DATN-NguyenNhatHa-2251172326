@@ -59,6 +59,12 @@ export default function useSecureChapterReader(
     key,
     async (_key: readonly [string, string, string, boolean]) =>
       loadReaderChapter(_key[1], _key[2], _key[3]),
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      revalidateIfStale: false,
+      dedupingInterval: 60_000,
+    },
   );
 
   useEffect(() => {
