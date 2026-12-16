@@ -114,9 +114,9 @@ export default function SearchInput() {
                         <Link
                           href={Constants.Routes.nettrom.manga(manga.id)}
                           onClick={clearTitle}
-                          className="block p-2.5 text-inherit no-underline hover:text-inherit focus:text-inherit active:text-inherit"
+                          className="flex items-center gap-3 px-3 py-2 text-inherit no-underline hover:text-inherit focus:text-inherit active:text-inherit"
                         >
-                          <div className="float-left mr-3 h-32 w-24 overflow-hidden rounded shadow-sm">
+                          <div className="h-14 w-10 shrink-0 overflow-hidden rounded border border-neutral-800 bg-neutral-950 shadow-sm">
                             <img
                               className="h-full w-full object-cover"
                               src={cover}
@@ -124,38 +124,31 @@ export default function SearchInput() {
                               loading="lazy"
                             />
                           </div>
-                          <div className="overflow-hidden">
-                            <h3 className="mb-1 overflow-hidden text-ellipsis whitespace-nowrap text-xl font-semibold leading-tight text-neutral-200">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="truncate text-sm font-semibold leading-snug text-neutral-100">
                               <TooltipComponent
                                 size="xl"
                                 content={title}
                                 side="top"
                               >
-                                <span className="text-xl font-semibold leading-tight">
+                                <span className="text-sm font-semibold leading-snug">
                                   {title}
                                 </span>
                               </TooltipComponent>
                             </h3>
                             {altTitles.length > 0 && (
-                              <p className="mb-1.5 overflow-hidden text-ellipsis whitespace-nowrap text-base text-neutral-400">
+                              <p className="truncate text-xs text-neutral-400">
                                 {altTitles.join(", ")}
                               </p>
                             )}
-                            <div className="mb-1.5 text-[11px] text-neutral-400">
-                              {manga.author?.attributes?.name && (
-                                <span className="mb-0.5 block overflow-hidden text-ellipsis whitespace-nowrap">
-                                  Tác giả: {manga.author.attributes.name}
-                                </span>
-                              )}
-                              {manga.artist?.attributes?.name && (
-                                <span className="mb-0.5 block overflow-hidden text-ellipsis whitespace-nowrap">
-                                  Họa sĩ: {manga.artist.attributes.name}
-                                </span>
-                              )}
-                            </div>
+                            {manga.author?.attributes?.name && (
+                              <span className="block truncate text-[11px] text-neutral-400">
+                                Tác giả: {manga.author.attributes.name}
+                              </span>
+                            )}
                             {tags.length > 0 && (
-                              <div className="flex flex-wrap gap-1">
-                                {tags.map((tag, index) => (
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {tags.slice(0, 3).map((tag, index) => (
                                   <span
                                     key={index}
                                     className="whitespace-nowrap rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
