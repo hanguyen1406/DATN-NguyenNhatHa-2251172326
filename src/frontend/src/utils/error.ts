@@ -5,9 +5,14 @@ import { toast } from "react-toastify";
 export class ErrorHandlerUtils {
   handleError = (error: any, message?: string) => {
     console.error(error);
-    if (isAxiosError(error) && error.status === 409) {
-      toast.error("Vui lòng xác thực email trước khi sử dụng chức năng này");
-      return;
+    if (isAxiosError(error)) {
+      const serverMessage =
+        error.response?.data?.message ||
+        error.response?.data?.error;
+      if (typeof serverMessage === "string" && serverMessage.trim()) {
+        toast.error(serverMessage);
+        return;
+      }
     }
     if (message) {
       toast.error(message);
@@ -15,7 +20,7 @@ export class ErrorHandlerUtils {
     }
     message = "Đã có lỗi xảy ra";
     if (isAxiosError(error)) {
-      message = error.response?.data.message || error.message;
+      message = error.response?.data?.message || error.message;
     }
     if (error instanceof MangadexApi.Utils.MangaDexError) {
       if (error.status === 429) {
