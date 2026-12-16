@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -443,6 +443,22 @@ export function DashboardModal({
   children,
   maxWidthClass = "max-w-3xl",
 }: DashboardModalProps) {
+  const [mounted, setMounted] = useState(open);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      const raf = requestAnimationFrame(() => {
+        requestAnimationFrame(() => setVisible(true));
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+    setVisible(false);
+    const timer = window.setTimeout(() => setMounted(false), 200);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -457,11 +473,14 @@ export function DashboardModal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className={twMerge(
+        "fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm transition-opacity duration-200 ease-out",
+        visible ? "opacity-100" : "pointer-events-none opacity-0",
+      )}
       role="dialog"
       aria-modal="true"
       onMouseDown={(event) => {
@@ -470,7 +489,10 @@ export function DashboardModal({
     >
       <div
         className={twMerge(
-          "relative max-h-[92vh] w-full overflow-y-auto rounded-2xl border border-neutral-700 bg-neutral-950 p-4 shadow-2xl sm:p-5",
+          "relative max-h-[92vh] w-full overflow-y-auto rounded-2xl border border-neutral-700 bg-neutral-950 p-4 shadow-2xl transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] sm:p-5",
+          visible
+            ? "translate-y-0 scale-100 opacity-100"
+            : "translate-y-2 scale-90 opacity-0",
           maxWidthClass,
         )}
       >

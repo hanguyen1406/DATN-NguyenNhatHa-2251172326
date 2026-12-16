@@ -1,89 +1,43 @@
-# Thiết kế dữ liệu
+# Thiết kế Cơ sở dữ liệu — Truyen24h (Cập nhật G2 — 16/12/2026)
 
-## 1. CSDL hiện tại
+## 1. Hệ quản trị và cấu hình
 
-Backend dùng JPA entities và tự tạo/cập nhật schema theo profile:
+- **Môi trường triển khai (Docker profile `docker`):** **PostgreSQL 16** (`jdbc:postgresql://postgres:5432/truyen24h`, `ddl-auto: update`).
+- **Môi trường kiểm thử tự động (profile `local` / test):** H2 in-memory chế độ tương thích PostgreSQL (`MODE=PostgreSQL`).
+- **Chuẩn mã nguồn:** Toàn bộ **17 entity JPA** trong `src/backend/src/main/java/com/truyen24h/model/` đều sử dụng thống nhất thư viện **Lombok** (`@Getter`, `@Setter`, `@NoArgsConstructor`, `@AllArgsConstructor`, `@Builder`).
 
-- **Local:** H2 in-memory, `ddl-auto: create-drop`.
-- **Docker:** PostgreSQL, `ddl-auto: update`.
+## 2. Danh mục 17 Entity & Bảng dữ liệu
 
-Các bảng dưới đây phản ánh entity đang có trong
-`backend/src/main/java/com/truyen24h/model`, không phải một ERD đã được chuẩn
-hóa/duyệt. Trước khi phát hành nên chốt migration schema thay cho phụ thuộc
-`ddl-auto: update`.
+| Nhóm | Entity (Java) | Tên bảng (SQL) | Khóa / Cột trọng tâm | Vai trò nghiệp vụ |
+|---|---|---|---|---|
+| **Tài khoản & RBAC** | `User` | `users` | `id`, `username` (UK), `email` (UK), `password` (BCrypt), `role`, `status`, `auth_version` | Tài khoản người dùng; `auth_version` phục vụ thu hồi phiên JWT ngay lập tức khi Admin reset phiên/mật khẩu. |
+| | `Role` | `roles` | `id`, `code` (UK), `name` | Danh mục vai trò chuẩn (`READER`, `AUTHOR`, `ADMIN`), nối với `users` qua bảng `user_roles`. |
+| | `Author` | `authors` | `id`, `user_id` (FK, UK), `pen_name`, `bio`, `avatar_url` | Hồ sơ bút danh tác giả gắn 1-1 với tài khoản. |
+| **Truyện & Phân loại** | `Manga` | `mangas` | `id`, `slug` (UK), `owner_id`, `title`, `cover_url`, `cover_object_key`, `status`, `visibility`, `views`, `rating`, `updated_at` | Thông tin đầu truyện; `visibility` (`DRAFT`/`PUBLISHED`/`HIDDEN`) kiểm soát hiển thị; `views` & `updated_at` phục vụ bảng xếp hạng Hot và Mới cập nhật. |
+| | `Category` | `categories` | `id`, `name` (UK), `slug` (UK), `description` | Danh mục quản trị để lọc/phân loại truyện. |
+| | `MangaCategory` + `MangaCategoryId` | `manga_categories` | PK kép `(manga_id, category_id)` | Bảng nối N-N giữa `mangas` và `categories` (`@EmbeddedId` + `@EqualsAndHashCode`). |
+| | `Genre` | `genres` | `id`, `name` (UK), `slug` (UK) | Thể loại thẻ gắn kết N-N với `mangas` qua `story_genres`. |
+| **Chương & Bảo mật nội dung** | `Chapter` | `chapters` | `id`, `manga_id` (FK), `chapter_number`, `slug`, `status`, `matrix_seed`, `total_pages`, `crypto_algorithm`, `view_count`, `published_at` | Siêu dữ liệu chương (ràng buộc duy nhất `(manga_id, chapter_number)`); lưu `matrix_seed` bí mật (ẩn khỏi JSON công khai bằng `@JsonIgnore`) và bộ đếm `view_count`. |
+| | `ChapterPage` | `chapter_pages` | `id`, `chapter_id` (FK), `page_number`, `scrambled_storage_path`, `file_size`, `checksum_sha256`, `orig_width`, `orig_height`, `scrambled_width`, `scrambled_height` | Từng trang ảnh đã xáo trộn Ma trận 2D lưu trên MinIO; hỗ trợ `append`, `replace`, `reorder` (đổi thứ tự an toàn tránh trùng unique `(chapter_id, page_number)`) và xóa từng trang. |
+| **Tương tác độc giả** | `Follow` | `follows` | `id`, `username`, `manga_slug`, `manga_title`, `cover_url`, `created_at` | Danh sách truyện độc giả đang theo dõi (`/nettrom/theo-doi`) và thống kê `follows`. |
+| | `Bookmark` | `bookmarks` | `id`, `username`, `manga_slug`, `manga_title`, `cover_url`, `created_at` | Danh sách truyện yêu thích (`/nettrom/yeu-thich`). |
+| | `ReadingHistory` | `reading_histories` | `id`, `username`, `manga_slug`, `chapter_id`, `progress_percent`, `scroll_position`, `updated_at` | Lịch sử đọc theo từng tài khoản (`/nettrom/lich-su`). |
+| | `ReadingProgress` | `reading_progress` | `id`, `user_id` (FK), `manga_id` (FK), `chapter_id` (FK), `progress_percent`, `scroll_offset`, `last_read_at` | Tiến độ đọc chi tiết theo khóa ngoại chuẩn hóa. |
+| | `Comment` | `comments` | `id`, `user_id`, `parent_id`, `type`, `type_id`, `username`, `content`, `status`, `likes` | Bình luận truyện/chương hỗ trợ trả lời lồng nhau và trạng thái kiểm duyệt (`VISIBLE`/`HIDDEN`/`DELETED`). |
+| **Kiểm toán & An ninh** | `AuditLog` | `audit_logs` | `id`, `user_id`, `username`, `action`, `target_type`, `target_id`, `details`, `ip_address`, `created_at` | Nhật ký thao tác nhạy cảm của Admin/Author (tạo/sửa/xóa truyện, chương, reset phiên, đổi mật khẩu, kiểm duyệt). |
+| | `DeviceFingerprintLog` | `device_fingerprint_logs` | `id`, `user_id` (FK), `fingerprint`, `ip_address`, `user_agent`, `bot_score`, `flags`, `chapter_id`, `allowed`, `block_reason`, `created_at` | Nhật ký đánh giá chống bot cho từng yêu cầu mở chương; hiển thị trên trang giám sát `/bao-mat` (chỉ Admin). |
 
-## 2. Bảng/thực thể hiện có
+## 3. Ràng buộc toàn vẹn & Lưu trữ đối tượng MinIO
 
-| Entity/table | Dữ liệu chính | Quan hệ/ghi chú |
-|---|---|---|
-| `User` / `users` | `id`, `username` (unique), `password`, `email`, `role`, `displayName`, `avatarUrl`, `status`, `authVersion`, `createdAt` | Một role string trên tài khoản; password được encode bởi BCrypt trong luồng đăng ký. |
-| `Manga` / `mangas` | `id`, `title`, unique `slug`, `description`, `coverUrl`, `author`, `artist`, `status`, `genres`, `ownerId`, `visibility`, `views`, `rating`, timestamps | Có chapters và category links; owner lưu bằng ID scalar. |
-| `Chapter` / `chapters` | `id`, `manga_id`, `chapterNumber`, `title`, `slug`, `matrixSeed`, `ciphertextPath`, `cipherVersion`, `status`, `publishedAt`, `contentLength`, `totalPages`, `createdAt` | Unique `(manga_id, chapter_number)`; nội dung ciphertext ở storage, không có cột plaintext. |
-| `Category` / `categories` | `id`, unique `name`, unique `slug`, `description`, timestamps | Nhiều-nhiều với truyện qua bảng nối. |
-| `MangaCategory` / `manga_categories` | cặp truyện/danh mục | Bảng nối có composite ID `MangaCategoryId`. |
-| `ChapterPage` / `chapter_pages` | `id`, `chapter_id`, `pageNumber`, `rawStoragePath`, `scrambledStoragePath`, kích thước ảnh gốc/đã biến đổi, `createdAt` | Metadata đường dẫn object; không nhúng bytes ảnh vào entity. Việc dùng/xóa `rawStoragePath` cần xác minh trong pipeline upload trước khi phát biểu ảnh gốc không tồn tại. |
-| `Comment` / `comments` | `id`, `type`, `typeId`, `parentId`, `username`, `userId`, `content`, `likes`, `status`, `createdAt` | `type` phân biệt chapter/series; reply dùng `parentId`. |
-| `Bookmark` / `bookmarks` | `id`, `username`, `mangaSlug`, `mangaTitle`, `coverUrl`, `createdAt` | Unique theo user và manga slug. |
-| `Follow` / `follows` | `id`, `username`, `mangaSlug`, `mangaTitle`, `coverUrl`, `createdAt` | Theo dõi riêng với bookmark. |
-| `ReadingHistory` / `reading_histories` | `id`, `username`, `mangaSlug`, `mangaTitle`, `coverUrl`, chapter metadata, `progressPercent`, `scrollPosition`, `updatedAt` | Unique `(username, mangaSlug)`; lưu snapshot metadata để hiển thị lịch sử. |
-| `AuditLog` / `audit_logs` | user/action/target/details/IP/time | Ghi thao tác quản trị/nghiệp vụ được audit. |
-| `DeviceFingerprintLog` / `device_fingerprint_logs` | fingerprint, IP, user agent, bot score, flags, chapter, allowed/reason/time | Log kiểm tra request reader/anti-bot. |
+- **Khóa duy nhất quan trọng:**
+  - `users(username)`, `users(email)`
+  - `mangas(slug)`, `categories(slug)`, `categories(name)`
+  - `chapters(manga_id, chapter_number)`
+  - `chapter_pages(chapter_id, page_number)`
+- **Đồng bộ Transaction DB ↔ MinIO:**
+  - Khi upload ảnh trang: nếu ghi MinIO lỗi hoặc Transaction DB rollback, `storageService.deleteFileAfterRollback(objectName)` tự động dọn rác object trên MinIO.
+  - Khi thay thế hoặc xóa trang/chương: `storageService.deleteFileAfterCommit(oldPath)` chỉ xóa object cũ trên MinIO sau khi Transaction DB đã commit thành công, tránh mất dữ liệu nửa vời.
 
-## 3. Quan hệ logic hiện có
+## 4. Sơ đồ ERD đầy đủ
 
-```mermaid
-erDiagram
-    MANGAS ||--o{ CHAPTERS : contains
-    MANGAS ||--o{ MANGA_CATEGORIES : tagged
-    CATEGORIES ||--o{ MANGA_CATEGORIES : categorizes
-    CHAPTERS ||--o{ CHAPTER_PAGES : has
-    USERS ||--o{ COMMENTS : writes
-    USERS ||--o{ BOOKMARKS : saves
-    USERS ||--o{ FOLLOWS : follows
-    USERS ||--o{ READING_HISTORIES : reads
-    USERS ||--o{ AUDIT_LOGS : generates
-```
-
-Trong một số bảng, liên kết user dùng username hoặc ID scalar thay vì foreign
-key JPA rõ ràng. Mô hình này phản ánh implementation hiện tại; không tự ý
-khẳng định có toàn vẹn tham chiếu ở DB nếu migration/schema chưa chứng minh.
-
-## 4. Lưu ciphertext và metadata
-
-`Chapter` giữ đường dẫn object và version/độ dài. `ContentProtectionService`
-hiện tạo container T24C-v1:
-
-| Trường | Mục đích |
-|---|---|
-| Magic `T24C` | Nhận dạng định dạng |
-| Version | Phiên bản định dạng |
-| Chapter ID | Gắn container với chương |
-| Block size / rounds | Tham số giải mã |
-| Block count / original length | Kiểm tra cấu trúc và độ dài |
-| SHA-256 digest | Checksum gói, không phải MAC/tag xác thực |
-| Payload | Metadata block index/length và bytes ciphertext |
-
-Block size hiện tại là 64 byte, 4 vòng. Seed block được tạo từ
-HMAC-SHA256(`CONTENT_MASTER_KEY`, context chương/block); reader endpoint hiện
-trả seed cho client trong phiên. Đây là mô tả code, không phải khuyến nghị
-quản lý khóa cho production.
-
-## 5. Đề xuất hoàn thiện
-
-1. Tạo migration versioned cho PostgreSQL; thêm foreign key/index/unique
-   constraints có chủ đích.
-2. Thống nhất dùng ID thay vì lẫn username/slug nếu cần bảo đảm toàn vẹn.
-3. Rà soát `ChapterPage.rawStoragePath`; xác định chính sách xóa ảnh gốc và
-   quyền truy cập object.
-4. Thêm metadata crypto cần thiết (generation/algorithm/nonce/tag) khi có
-   format mới; không đổi format ngầm.
-5. Dùng AEAD chuẩn hoặc MAC có khóa nếu mục tiêu yêu cầu chống sửa ciphertext;
-   checksum SHA-256 hiện tại không đủ để xác thực.
-6. Không log plaintext chương, key, JWT hoặc thông tin phiên nhạy cảm.
-
-## Nguồn
-
-- Model classes trong `backend/src/main/java/com/truyen24h/model`.
-- `ContentProtectionService`, `MinioStorageService`,
-  `application.yml`.
-- Schema này cần đối chiếu bằng migration/DB thực tế khi triển khai.
+Xem sơ đồ ERD chi tiết (Mermaid `erDiagram`) tại mục **2.7** trong [src/BIEU_DO_PHAN_TICH_THIET_KE.md](../src/BIEU_DO_PHAN_TICH_THIET_KE.md#27-biểu-đồ-erd).

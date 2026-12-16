@@ -2,128 +2,182 @@
 
 > Bộ sơ đồ Mermaid được tổng hợp theo mã nguồn backend/frontend hiện tại và tài liệu `docs/architecture.md`, `docs/use-cases.md`, `docs/database-design.md`. Sơ đồ mô tả hiện trạng đã rà soát; các bước nghiệp vụ là đặc tả luồng, không thay thế kết quả kiểm thử nghiệm thu.
 
-## 2.1. Thiết kế phân chia dịch vụ theo miền nghiệp vụ
+## 2.1. Kiến trúc hệ thống (Next.js + Spring Boot + PostgreSQL + MinIO + Obscura VM)
 
-Hệ thống hiện triển khai theo kiến trúc ứng dụng phân lớp, chưa tách thành microservice. Các miền nghiệp vụ dưới đây là cách nhóm chức năng ở mức thiết kế; cùng chạy trong Spring Boot backend.
+Hệ thống **Truyen24h** triển khai theo kiến trúc phân lớp tách biệt Frontend, Backend API, CSDL quan hệ và Object Storage, tích hợp 3 tầng bảo vệ nội dung (Ma trận hoán vị 2D, MinIO Private Bucket + Presigned URL ngắn hạn, Obscura VM Bytecode).
 
 ```mermaid
 flowchart TB
-    subgraph Client["Miền giao diện người dùng"]
-        Browser["Trình duyệt"]
-        Web["Next.js 14 / React / TypeScript"]
-        ReaderVM["Obscura reader VM"]
+    subgraph Client["Tầng trình duyệt (Next.js 14 + Obscura VM)"]
+        Browser["Trình duyệt người dùng"]
+        Web["Next.js 14 / React / TypeScript<br/>Reader UI · Author/Admin Dashboard"]
+        ReaderVM["Obscura VM (secure-reader-vm.js)<br/>Mangle · Opaque Predicates · XOR Bytecode<br/>signRequest() · decryptToCanvas()"]
+        Canvas["HTML5 Canvas Renderer<br/>Hiển thị pixel gốc trong RAM"]
         Browser --> Web
-        Web --> ReaderVM
+        Web -->|"Ký Anti-Bot & Giải mã 2D"| ReaderVM
+        ReaderVM -->|"Vẽ ảnh giải mã"| Canvas
     end
 
-    subgraph Backend["Ứng dụng Spring Boot"]
-        API["REST Controllers"]
-        Auth["Xác thực và phân quyền<br/>JWT / Spring Security"]
-        Catalog["Catalog truyện<br/>Manga / Genre / Category"]
-        Authoring["Quản lý nội dung<br/>Author / Chapter / ChapterPage"]
-        Reading["Reader session<br/>Progress / History"]
-        Community["Tương tác<br/>Comment / Bookmark / Follow"]
-        Admin["Quản trị và kiểm duyệt"]
-        Protection["Bảo vệ nội dung<br/>Cipher / Signature / Anti-bot"]
-        StorageAdapter["MinIOStorageService"]
-        Repositories["Spring Data JPA Repositories"]
-        API --> Auth
-        API --> Catalog
-        API --> Authoring
-        API --> Reading
-        API --> Community
-        API --> Admin
-        Reading --> Protection
-        Authoring --> Protection
-        Authoring --> StorageAdapter
-        Reading --> StorageAdapter
-        Auth --> Repositories
-        Catalog --> Repositories
-        Authoring --> Repositories
-        Reading --> Repositories
-        Community --> Repositories
-        Admin --> Repositories
+    subgraph Backend["Tầng ứng dụng (Spring Boot 3.3 / Java 21)"]
+        SecFilter["JwtAuthenticationFilter<br/>Xác thực JWT + authVersion + RBAC"]
+        Controllers["REST Controllers<br/>Auth · Manga · Series · Chapter · Author · Admin"]
+        AntiBot["AntiBotSecurityService<br/>Kiểm tra chữ ký SHA-256 · Replay · BotScore"]
+        Cipher["MatrixCipherService & ChapterImageService<br/>Mã hóa Ma trận Hoán vị 2D · Append/Reorder/Delete"]
+        Storage["MinioStorageService<br/>minioClient (internal) · presignMinioClient (public)"]
+        Repos["Spring Data JPA Repositories (17 Entities)"]
+
+        SecFilter --> Controllers
+        Controllers --> AntiBot
+        Controllers --> Cipher
+        Controllers --> Storage
+        Cipher --> Storage
+        Controllers --> Repos
+        AntiBot --> Repos
     end
 
-    subgraph Data["Miền lưu trữ"]
-        DB[(H2 local hoặc PostgreSQL Docker)]
-        ObjectStore[(Local disk hoặc MinIO)]
+    subgraph Data["Tầng lưu trữ (Docker Compose)"]
+        DB[("PostgreSQL 16<br/>Metadata · Users · Chapters · Audit")]
+        MinIO[("MinIO S3 Private Bucket (truyen24h)<br/>Ảnh bìa · Ảnh trang đã xáo trộn 2D")]
     end
 
-    Web -->|"HTTPS / REST + JWT"| API
-    ReaderVM -->|"Giải mã tạm trong trình duyệt"| Web
-    Repositories --> DB
-    StorageAdapter --> ObjectStore
+    Web -->|"1. REST API + Bearer JWT + VM Signature"| SecFilter
+    Storage -->|"2. Upload/Delete qua mạng nội bộ (minio:9000)"| MinIO
+    Storage -.->|"3. Ký Presigned URL ngắn hạn 300s (localhost:9000)"| Web
+    Web -->|"4. Tải trực tiếp ảnh xáo trộn (CORS GET, omit credentials)"| MinIO
+    Repos --> DB
 ```
 
-## 2.2. Biểu đồ use case
+## 2.2. Biểu đồ Use Case tổng quát & phân rã
+
+### 2.2.1. Biểu đồ Use Case tổng quát
 
 ```mermaid
 flowchart LR
-    Guest([Khách])
-    Reader([Reader])
-    Author([Author])
-    Admin([Admin])
+    Guest([Khách vãng lai])
+    Reader([Độc giả - READER])
+    Author([Tác giả - AUTHOR])
+    Admin([Quản trị viên - ADMIN])
 
-    subgraph System["Website đọc truyện Truyen24h"]
-        subgraph Public["Catalog công khai"]
-            UC1([Đăng ký tài khoản])
-            UC2([Đăng nhập])
-            UC3([Duyệt và tìm kiếm truyện])
-            UC4([Xem chi tiết truyện và danh sách chương])
+    subgraph System["Website đọc truyện tranh bảo mật Truyen24h"]
+        subgraph Public["Công khai"]
+            UC1([Đăng ký / Đăng nhập])
+            UC2([Duyệt truyện Hot, Mới cập nhật & Tìm kiếm])
+            UC3([Xem chi tiết truyện & danh sách chương])
         end
-        subgraph ReaderCases["Nghiệp vụ Reader"]
-            UC5([Đọc chương được bảo vệ])
-            UC6([Lưu tiến độ và lịch sử đọc])
-            UC7([Quản lý bookmark và theo dõi])
-            UC8([Viết bình luận và trả lời])
-            UC9([Sửa hoặc xóa bình luận của mình])
+        subgraph ReaderCases["Nhóm Độc giả"]
+            UC4([Đọc chương ảnh mã hóa 2D qua Obscura VM])
+            UC5([Theo dõi, Yêu thích & Lưu lịch sử đọc])
+            UC6([Bình luận & Trả lời bình luận])
         end
-        subgraph AuthorCases["Nghiệp vụ Author"]
-            UC10([Quản lý truyện của mình])
-            UC11([Quản lý chương của truyện mình])
-            UC12([Tải ảnh trang hoặc nội dung chương])
-            UC13([Xem trước và xuất bản chương])
+        subgraph AuthorCases["Nhóm Tác giả"]
+            UC7([Quản lý truyện & upload ảnh bìa MinIO])
+            UC8([Tạo chương ảnh & Quản lý từng trang ảnh])
+            UC9([Xem trước & Công bố / Thu hồi chương])
         end
-        subgraph AdminCases["Nghiệp vụ Admin"]
-            UC14([Quản lý mọi truyện và chương])
-            UC15([Tải nội dung và xuất bản hoặc ẩn chương])
-            UC16([Quản lý người dùng và phân quyền])
-            UC17([Tạo, sửa và xóa danh mục])
-            UC18([Kiểm duyệt mọi bình luận])
-            UC19([Tra cứu nhật ký an ninh và anti-bot])
+        subgraph AdminCases["Nhóm Quản trị viên"]
+            UC10([Quản lý toàn bộ truyện, chương & bộ lọc đa tiêu chí])
+            UC11([Quản lý người dùng, phân quyền & Reset phiên/mật khẩu])
+            UC12([Quản lý danh mục & Kiểm duyệt bình luận])
+            UC13([Giám sát Anti-Bot, Audit Log & trang /bao-mat])
         end
     end
 
     Guest --> UC1
     Guest --> UC2
     Guest --> UC3
-    Guest --> UC4
+    Reader --> UC1
     Reader --> UC2
     Reader --> UC3
     Reader --> UC4
     Reader --> UC5
     Reader --> UC6
-    Reader --> UC7
-    Reader --> UC8
-    Reader --> UC9
-    Author --> UC2
-    Author --> UC3
+    Author --> UC1
     Author --> UC4
-    Author --> UC10
-    Author --> UC11
-    Author --> UC12
-    Author --> UC13
-    Admin --> UC2
-    Admin --> UC3
+    Author --> UC7
+    Author --> UC8
+    Author --> UC9
+    Admin --> UC1
     Admin --> UC4
-    Admin --> UC5
-    Admin --> UC14
-    Admin --> UC15
-    Admin --> UC16
-    Admin --> UC17
-    Admin --> UC18
-    Admin --> UC19
+    Admin --> UC10
+    Admin --> UC11
+    Admin --> UC12
+    Admin --> UC13
+```
+
+### 2.2.2. Biểu đồ phân rã Use Case — Độc giả (Reader)
+
+```mermaid
+flowchart LR
+    Reader([Độc giả])
+    UC4([Đọc chương bảo mật])
+    UC4_1([Sinh vân tay & ký Anti-Bot trong Obscura VM])
+    UC4_2([Xin cấp Presigned URL ngắn hạn từ Backend])
+    UC4_3([Tải ảnh xáo trộn từ MinIO & Giải mã lên Canvas])
+    UC4_4([Tự động lưu tiến độ & tăng lượt xem])
+
+    UC5([Tương tác cá nhân])
+    UC5_1([Theo dõi / Bỏ theo dõi truyện])
+    UC5_2([Lưu yêu thích - Bookmark])
+    UC5_3([Xem & xóa lịch sử đọc])
+
+    Reader --> UC4
+    UC4 -.->|include| UC4_1
+    UC4 -.->|include| UC4_2
+    UC4 -.->|include| UC4_3
+    UC4 -.->|extend| UC4_4
+
+    Reader --> UC5
+    UC5 -.->|include| UC5_1
+    UC5 -.->|include| UC5_2
+    UC5 -.->|include| UC5_3
+```
+
+### 2.2.3. Biểu đồ phân rã Use Case — Tác giả (Author) & Quản lý chương ảnh
+
+```mermaid
+flowchart LR
+    Author([Tác giả])
+    UC8([Quản lý chương ảnh mã hóa 2D])
+    UC8_1([Chọn nhiều ảnh JPG/PNG/WEBP - tự chuyển WEBP sang PNG])
+    UC8_2([Mã hóa Ma trận 2D & lưu lên MinIO Private Bucket])
+    UC8_3([Thêm nối tiếp hoặc Thay thế toàn bộ ảnh chương])
+    UC8_4([Sắp xếp lại thứ tự trang ảnh - Reorder])
+    UC8_5([Xóa từng trang ảnh & đánh số lại 1..N])
+
+    Author --> UC8
+    UC8 -.->|include| UC8_1
+    UC8 -.->|include| UC8_2
+    UC8 -.->|extend| UC8_3
+    UC8 -.->|extend| UC8_4
+    UC8 -.->|extend| UC8_5
+```
+
+### 2.2.4. Biểu đồ phân rã Use Case — Quản trị viên (Admin) & Bảo mật
+
+```mermaid
+flowchart LR
+    Admin([Quản trị viên])
+    UC11([Quản trị tài khoản & bảo mật])
+    UC11_1([Đổi vai trò READER / AUTHOR / ADMIN])
+    UC11_2([Khóa / Mở khóa hoặc Xóa tài khoản])
+    UC11_3([Reset phiên đăng nhập - tăng authVersion])
+    UC11_4([Đặt lại mật khẩu người dùng])
+
+    UC13([Giám sát an ninh - chỉ Admin])
+    UC13_1([Xem thống kê & nhật ký Anti-Bot tại /bao-mat])
+    UC13_2([Xóa bộ nhớ đệm Anti-Bot cache])
+    UC13_3([Tra cứu Audit Log hệ thống])
+
+    Admin --> UC11
+    UC11 -.->|extend| UC11_1
+    UC11 -.->|extend| UC11_2
+    UC11 -.->|extend| UC11_3
+    UC11 -.->|extend| UC11_4
+
+    Admin --> UC13
+    UC13 -.->|include| UC13_1
+    UC13 -.->|extend| UC13_2
+    UC13 -.->|include| UC13_3
 ```
 
 ## 2.3. Đặc tả use case
@@ -323,162 +377,181 @@ flowchart TD
     U --> Z
 ```
 
-## 2.5. Biểu đồ tuần tự
+## 2.5. Biểu đồ tuần tự (Sequence Diagrams)
 
-### 2.5.1. Đọc chương được bảo vệ
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Reader as Reader
-    participant FE as Frontend Next.js
-    participant API as Spring Boot API
-    participant Sec as Reader Security Service
-    participant DB as H2 / PostgreSQL
-    participant Store as Local disk / MinIO
-    participant Audit as Audit / anti-bot log
-    participant VM as Obscura VM
-
-    Reader->>FE: Chọn chương
-    FE->>API: POST yêu cầu access + fingerprint/signature
-    API->>Sec: Xác minh JWT, signature, fingerprint, rate rule
-    Sec->>DB: Đọc user, manga, chapter và trạng thái
-    DB-->>Sec: Metadata và quyền truy cập
-    Sec->>Audit: Ghi sự kiện allow/block nếu áp dụng
-    Sec-->>API: Kết quả xác minh và quyết định truy cập
-    alt Phiên hợp lệ
-        API-->>FE: Session token + metadata/URL nội dung có thời hạn
-        alt Chương văn bản
-            FE->>API: GET ciphertext với session token
-            API->>Sec: Kiểm tra token, user, chapter, fingerprint, auth version
-            Sec-->>API: Cho phép hoặc từ chối
-            API->>Store: Đọc ciphertext
-            Store-->>API: Bytes ciphertext
-            API-->>FE: Ciphertext
-            FE->>VM: Giải mã tạm trong bộ nhớ
-            VM-->>FE: Nội dung đã giải mã
-        else Chương ảnh và MinIO bật
-            FE->>Store: GET ảnh scramble qua URL presigned ngắn hạn
-            Store-->>FE: Ảnh scramble
-            FE->>VM: Khôi phục ảnh bằng metadata phiên
-            VM-->>FE: Ảnh đã khôi phục
-        else Chương ảnh và local storage
-            FE->>API: GET ảnh qua endpoint proxy
-            API->>Sec: Xác minh quyền phiên đọc
-            API->>Store: Đọc ảnh scramble
-            Store-->>API: Bytes ảnh
-            API-->>FE: Ảnh scramble
-            FE->>VM: Khôi phục ảnh trong bộ nhớ
-            VM-->>FE: Ảnh đã khôi phục
-        end
-        FE-->>Reader: Render trang đọc
-        FE->>API: Gửi tiến độ đọc
-        API->>DB: Lưu reading_progress / reading_histories
-        DB-->>API: Đã lưu
-        API-->>FE: Trạng thái cập nhật
-    else Bị từ chối
-        API-->>FE: Lỗi xác thực / quyền / chống bot
-        FE-->>Reader: Hiển thị thông báo
-    end
-```
-
-### 2.5.2. Author/Admin tải nội dung và xuất bản chương
+### 2.5.1. Upload & mã hóa ảnh Ma trận 2D → MinIO (Tạo mới / Thêm nối tiếp / Thay thế)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Editor as Author hoặc Admin
-    participant FE as Frontend quản lý nội dung
-    participant API as Spring Boot API
-    participant Auth as Spring Security / quyền sở hữu
-    participant Protect as ContentProtection / ChapterImageService
-    participant Store as Local disk / MinIO
-    participant DB as H2 / PostgreSQL
+    actor Editor as Author / Admin
+    participant FE as Frontend ChapterEditor (Next.js)
+    participant API as AdminController / AuthorController
+    participant Auth as JwtAuthFilter & Ownership Check
+    participant ImgSvc as ChapterImageService
+    participant Cipher as MatrixCipherService (2D)
+    participant MinIO as MinIO Private Bucket (truyen24h)
+    participant DB as PostgreSQL 16
     participant Audit as AuditService
 
-    Editor->>FE: Tạo/sửa truyện hoặc chương
-    FE->>API: Gửi metadata + nội dung/file
-    API->>Auth: Xác thực JWT và role
-    Auth->>DB: Đọc user, truyện và ownership
-    DB-->>Auth: Thông tin quyền
-    alt Author sở hữu truyện hoặc user là Admin
-        Auth-->>API: Cho phép
-        API->>API: Validate metadata, file và chapter number
-        alt Nội dung văn bản
-            API->>Protect: Mã hóa nội dung chương
-            Protect-->>API: Ciphertext + crypto metadata
-            API->>Store: Upload ciphertext
-        else Nội dung ảnh trang
-            API->>Protect: Kiểm tra và scramble ảnh
-            Protect-->>API: Ảnh đã scramble + metadata trang
-            API->>Store: Upload object ảnh đã scramble
-        end
-        alt Upload thất bại
-            Store-->>API: Lỗi storage
-            API->>API: Dọn object tạm/rollback nếu cần
-            API-->>FE: Lỗi upload; chương chưa xuất bản
-            FE-->>Editor: Hiển thị lỗi và cho phép thử lại
-        else Upload thành công
-            Store-->>API: Object key
-            API->>DB: Lưu Manga/Chapter/ChapterPage metadata
-            DB-->>API: Đã lưu
-            API-->>FE: Metadata chương và trạng thái hiện tại
-            FE-->>Editor: Hiển thị preview
-            Editor->>FE: Yêu cầu xuất bản
-            FE->>API: Publish chapter
-            API->>Auth: Kiểm tra quyền và trạng thái nội dung
-            Auth-->>API: Cho phép publish
-            API->>DB: Cập nhật status=PUBLISHED, publishedAt
-            API->>Audit: Ghi nhận thao tác publish theo policy
-            API-->>FE: Kết quả xuất bản
-            FE-->>Editor: Hiển thị trạng thái PUBLISHED
-        end
-    else Không sở hữu truyện và không phải Admin
+    Editor->>FE: Chọn nhiều ảnh (JPG/PNG/WEBP) + chế độ (append / replace)
+    opt File có định dạng WEBP
+        FE->>FE: Chuyển đổi WEBP → PNG trên offscreen Canvas
+    end
+    FE->>API: POST /api/{admin|author}/chapters/{id}/images (Multipart FormData + Bearer JWT)
+    API->>Auth: Xác thực JWT, authVersion, Role & Ownership truyện
+    alt Không có quyền
         Auth-->>API: Từ chối
         API-->>FE: 403 Forbidden
-        FE-->>Editor: Không có quyền thao tác
+        FE-->>Editor: Hiển thị lỗi phân quyền
+    else Hợp lệ
+        Auth-->>API: Cho phép
+        API->>ImgSvc: validateFiles(files) (MIME, ≤ 10MB/trang, ≤ 120 trang)
+        ImgSvc->>DB: Lấy danh sách ChapterPage hiện có & matrixSeed
+        alt Chế độ replace hoặc tạo mới
+            ImgSvc->>ImgSvc: Sinh matrixSeed ngẫu nhiên mới (SecureRandom)
+        else Chế độ append
+            ImgSvc->>ImgSvc: Giữ nguyên matrixSeed cũ, tiếp tục số trang N+1
+        end
+        loop Với mỗi tệp ảnh tải lên
+            ImgSvc->>Cipher: encryptImage(BufferedImage, matrixSeed)
+            Cipher-->>ImgSvc: Scrambled PNG bytes + origW/origH + scrambledW/H
+            ImgSvc->>MinIO: putObject("chapters/{id}/page-{n}-{uuid}.png", bytes)
+            alt Lỗi lưu trữ MinIO
+                MinIO-->>ImgSvc: IOException
+                ImgSvc->>MinIO: Đăng ký deleteFileAfterRollback(objectName)
+                ImgSvc-->>API: Ném lỗi & rollback Transaction
+                API-->>FE: 500 Internal Server Error
+            else Thành công
+                MinIO-->>ImgSvc: 200 OK
+                ImgSvc->>DB: Lưu ChapterPage (pageNumber, objectKey, sha256, dims)
+            end
+        end
+        opt Chế độ replace có trang cũ
+            ImgSvc->>MinIO: Xóa object trang cũ sau khi DB commit (afterCommit)
+        end
+        ImgSvc->>DB: Cập nhật Chapter (totalPages, matrixSeed, sizes, updatedAt)
+        API->>Audit: Ghi AuditLog (CHAPTER_IMAGE_CREATE / UPDATE)
+        API-->>FE: 200/201 ChapterDto
+        FE-->>Editor: Cập nhật danh sách chương & trang ảnh
     end
 ```
 
-### 2.5.3. Admin quản lý danh mục, bình luận và nhật ký an ninh
+### 2.5.2. Reader ký Anti-Bot → Presigned URL MinIO → Giải mã Canvas trong Obscura VM
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Admin as Admin
-    participant FE as Frontend Admin
-    participant API as Admin API
-    participant Sec as Spring Security
-    participant Service as Category / Comment / Audit service
-    participant DB as H2 / PostgreSQL
+    actor Reader as Độc giả (READER)
+    participant FE as SecureChapterReader (Next.js)
+    participant VM as Obscura VM (secure-reader-vm.js)
+    participant API as ChapterController (Spring Boot)
+    participant AntiBot as AntiBotSecurityService
+    participant DB as PostgreSQL 16
+    participant MinIO as MinIO Private Bucket (CORS)
 
-    Admin->>FE: Chọn chức năng quản trị
-    FE->>API: Gửi yêu cầu kèm JWT
-    API->>Sec: Kiểm tra token và ROLE_ADMIN
-    alt Không có quyền Admin
-        Sec-->>API: Từ chối
-        API-->>FE: 401/403
-        FE-->>Admin: Hiển thị lỗi quyền
-    else Có quyền Admin
-        Sec-->>API: Cho phép
-        alt Quản lý danh mục
-            API->>Service: Tạo/sửa/xóa category
-            Service->>DB: Kiểm tra unique name/slug và lưu
-            DB-->>Service: Kết quả
-            Service-->>API: Category hoặc lỗi validation/conflict
-        else Kiểm duyệt bình luận
-            API->>Service: Lấy danh sách / đổi status comment
-            Service->>DB: Truy vấn hoặc cập nhật comments
-            DB-->>Service: Kết quả
-            Service-->>API: Comment cập nhật
-        else Tra cứu nhật ký an ninh
-            API->>Service: Truy vấn audit/device fingerprint logs
-            Service->>DB: Lọc theo user, action, resource, thời gian
-            DB-->>Service: Nhật ký và allow/block events
-            Service-->>API: Kết quả truy vấn
+    Reader->>FE: Mở trang đọc chương (/nettrom/chuong/{chapterId})
+    FE->>VM: __TRUYEN24H_VM_CORE__.signRequest(chapterId)
+    VM->>VM: Thu thập browser fingerprint, kiểm tra webdriver/headless, sinh nonce + SHA-256 signature
+    VM-->>FE: { fingerprint, timestamp, nonce, botScore, flags, signature }
+
+    FE->>API: POST /api/chapters/{id}/access (Bearer JWT + VM Payload)
+    API->>AntiBot: verifyReaderRequest(payload, ip, userAgent)
+    AntiBot->>AntiBot: Kiểm tra chữ ký SHA-256, replay window (≤ 60s), chống trùng nonce, botScore
+    AntiBot->>DB: Ghi DeviceFingerprintLog (allowed / blocked)
+
+    alt Bị chặn (Sai chữ ký / Replay / Bot / Chưa đăng nhập)
+        AntiBot-->>API: valid = false (blockReason)
+        API-->>FE: 401 / 403 / 429 + thông báo lỗi
+        FE-->>Reader: Hiển thị cảnh báo từ chối truy cập
+    else Hợp lệ
+        AntiBot-->>API: valid = true
+        API->>DB: Kiểm tra Chapter PUBLISHED, tăng chapter.viewCount & manga.views
+        API->>API: Ký ngắn hạn Presigned URL (300s) qua presignMinioClient cho từng ChapterPage
+        API-->>FE: { verified: true, matrixSeed, pages: [{ pageNumber, scrambledImageUrl, origWidth, origHeight }] }
+
+        loop Với từng trang ảnh của chương
+            FE->>MinIO: GET scrambledImageUrl (mode: "cors", credentials: "omit")
+            MinIO-->>FE: Scrambled PNG Blob (ảnh bị xáo trộn 2D)
+            FE->>VM: decryptToCanvas(canvas, scrambledImg, origHeight, origWidth, matrixSeed)
+            VM->>VM: Sinh PRNG Mulberry32 + hoán vị ngược hàng/cột + blit pixel vào ImageData
+            VM-->>FE: Vẽ ảnh gốc sắc nét 100% lên HTML5 Canvas
         end
-        API-->>FE: Trả kết quả
-        FE-->>Admin: Hiển thị dữ liệu/trạng thái
+
+        FE-->>Reader: Hiển thị toàn bộ trang truyện trên Canvas
+        FE->>API: PUT /api/user/reading-progress (chapterId, progressPercent)
+        API->>DB: Lưu reading_histories & reading_progress
+    end
+```
+
+### 2.5.3. Quản lý từng trang ảnh của chương đang có (Đổi thứ tự & Xóa từng trang)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Editor as Author / Admin
+    participant FE as ChapterEditor + DashboardConfirmModal
+    participant API as AdminController / AuthorController
+    participant ImgSvc as ChapterImageService
+    participant DB as PostgreSQL 16
+    participant MinIO as MinIO Private Bucket
+
+    Editor->>FE: Mở popup sửa chương đang có
+    FE->>API: GET /api/{admin|author}/chapters/{id}/pages
+    API->>ImgSvc: listPages(chapterId)
+    API-->>FE: Danh sách trang (id, pageNumber, dims, fileSize)
+
+    alt Đổi thứ tự trang (Lên / Xuống)
+        Editor->>FE: Bấm nút Đưa lên / Đưa xuống
+        FE->>API: PUT /api/{admin|author}/chapters/{id}/pages/reorder { pageIds }
+        API->>ImgSvc: reorderPages(chapter, pageIds)
+        ImgSvc->>DB: Dịch tạm pageNumber + offset (tránh trùng unique constraint)
+        ImgSvc->>DB: Gán lại pageNumber 1..N theo thứ tự mới
+        API-->>FE: 200 OK { success: true }
+    else Xóa 1 trang ảnh
+        Editor->>FE: Bấm nút Xóa trang → Xác nhận trên DashboardConfirmModal
+        FE->>API: DELETE /api/{admin|author}/chapters/{id}/pages/{pageId}
+        API->>ImgSvc: deleteSinglePage(chapter, pageId)
+        ImgSvc->>DB: Xóa bản ghi ChapterPage & đánh số lại các trang còn lại 1..N
+        ImgSvc->>MinIO: Xóa object trang trên MinIO sau khi DB commit (afterCommit)
+        ImgSvc->>DB: Cập nhật chapter.totalPages & ciphertextSize
+        API-->>FE: 200 OK { success: true, totalPages }
+    end
+```
+
+### 2.5.4. Admin quản trị, Reset phiên (`authVersion`) & Giám sát Anti-Bot (`/bao-mat`)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as Admin (ROLE_ADMIN)
+    participant FE as Admin Dashboard / Trang /bao-mat (RoleGuard)
+    participant API as AdminController
+    participant Sec as JwtAuthenticationFilter
+    participant DB as PostgreSQL 16
+    participant AntiBot as AntiBotSecurityService
+
+    Admin->>FE: Mở /admin hoặc /bao-mat
+    FE->>API: Gửi request quản trị kèm Bearer JWT
+    API->>Sec: Xác thực JWT, authVersion & ROLE_ADMIN
+    alt Không phải ROLE_ADMIN hoặc JWT đã bị thu hồi
+        Sec-->>API: Từ chối
+        API-->>FE: 401 Unauthorized / 403 Forbidden
+        FE-->>Admin: Chặn truy cập (RoleGuard)
+    else Hợp lệ (ROLE_ADMIN)
+        alt Reset phiên đăng nhập người dùng
+            API->>DB: Tăng user.authVersion = authVersion + 1
+            Note over Sec,DB: Mọi JWT cũ có authVersion thấp hơn lập tức bị trả 401
+            API->>DB: Ghi AuditLog (USER_SESSION_RESET)
+        else Đặt lại mật khẩu người dùng
+            API->>DB: Cập nhật BCrypt password mới & tăng authVersion
+            API->>DB: Ghi AuditLog (USER_PASSWORD_RESET)
+        else Xóa cache Anti-Bot / Xem thống kê /bao-mat
+            API->>AntiBot: clearCache() / getStats()
+            AntiBot->>DB: Truy vấn DeviceFingerprintLog & thống kê chặn bot
+        end
+        API-->>FE: 200 OK + kết quả cập nhật
+        FE-->>Admin: Hiển thị thông báo & làm mới bảng dữ liệu
     end
 ```
 
@@ -700,6 +773,8 @@ erDiagram
         varchar title
         varchar slug
         varchar status
+        bigint matrix_seed
+        integer total_pages
         varchar object_key
         varchar ciphertext_path
         varchar storage_bucket
@@ -708,6 +783,7 @@ erDiagram
         bigint original_size
         bigint ciphertext_size
         bigint view_count
+        timestamp published_at
     }
     CHAPTER_PAGES {
         bigint id PK
@@ -716,7 +792,12 @@ erDiagram
         varchar raw_storage_path
         varchar scrambled_storage_path
         varchar storage_bucket
+        bigint file_size
         varchar checksum_sha256
+        integer orig_width
+        integer orig_height
+        integer scrambled_width
+        integer scrambled_height
     }
     READING_PROGRESS {
         bigint id PK

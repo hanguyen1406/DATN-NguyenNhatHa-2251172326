@@ -97,61 +97,65 @@ export default function TopNav() {
         </button>
       </div>
 
-      {openMenu ? (
-        <div className="border-t border-neutral-800 bg-neutral-950 px-4 py-3 md:hidden">
-          <div className="flex flex-col gap-1.5">
-            <Link
-              href={Constants.Routes.nettrom.index}
-              onClick={toggleMenu}
-              className="rounded-lg px-3 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-900"
-            >
-              Đọc truyện
-            </Link>
-            <Link
-              href={Constants.Routes.nettrom.search}
-              onClick={toggleMenu}
-              className="rounded-lg px-3 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-900"
-            >
-              Tìm truyện
-            </Link>
-            <Link
-              href={Constants.Routes.termsOfService}
-              onClick={toggleMenu}
-              className="rounded-lg px-3 py-2 text-sm font-semibold text-neutral-300 hover:bg-neutral-900"
-            >
-              Điều khoản dịch vụ
-            </Link>
-            <div className="mt-2 flex gap-2 border-t border-neutral-800 pt-3">
-              {user ? (
+      <div
+        className={`origin-top overflow-hidden border-t border-neutral-800 bg-neutral-950 px-4 transition-all duration-200 ease-out md:hidden ${
+          openMenu
+            ? "max-h-96 scale-100 py-3 opacity-100"
+            : "pointer-events-none max-h-0 scale-95 border-t-0 py-0 opacity-0"
+        }`}
+      >
+        <div className="flex flex-col gap-1.5">
+          <Link
+            href={Constants.Routes.nettrom.index}
+            onClick={toggleMenu}
+            className="rounded-lg px-3 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-900"
+          >
+            Đọc truyện
+          </Link>
+          <Link
+            href={Constants.Routes.nettrom.search}
+            onClick={toggleMenu}
+            className="rounded-lg px-3 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-900"
+          >
+            Tìm truyện
+          </Link>
+          <Link
+            href={Constants.Routes.termsOfService}
+            onClick={toggleMenu}
+            className="rounded-lg px-3 py-2 text-sm font-semibold text-neutral-300 hover:bg-neutral-900"
+          >
+            Điều khoản dịch vụ
+          </Link>
+          <div className="mt-2 flex gap-2 border-t border-neutral-800 pt-3">
+            {user ? (
+              <Link
+                href={Constants.Routes.dashboard.index}
+                onClick={toggleMenu}
+                className="flex-1 rounded-lg bg-neutral-900 px-3 py-2 text-center text-sm font-semibold text-white"
+              >
+                {user.displayName || user.username}
+              </Link>
+            ) : (
+              <>
                 <Link
-                  href={Constants.Routes.dashboard.index}
+                  href={Constants.Routes.login}
                   onClick={toggleMenu}
-                  className="flex-1 rounded-lg bg-neutral-900 px-3 py-2 text-center text-sm font-semibold text-white"
+                  className="flex-1 rounded-lg border border-neutral-700 px-3 py-2 text-center text-sm font-semibold text-neutral-200"
                 >
-                  {user.displayName || user.username}
+                  Đăng nhập
                 </Link>
-              ) : (
-                <>
-                  <Link
-                    href={Constants.Routes.login}
-                    onClick={toggleMenu}
-                    className="flex-1 rounded-lg border border-neutral-700 px-3 py-2 text-center text-sm font-semibold text-neutral-200"
-                  >
-                    Đăng nhập
-                  </Link>
-                  <Link
-                    href={Constants.Routes.signup}
-                    onClick={toggleMenu}
-                    className="flex-1 rounded-lg bg-amber-500 px-3 py-2 text-center text-sm font-bold text-neutral-950"
-                  >
-                    Đăng ký
-                  </Link>
-                </>
-              )}
-            </div>
+                <Link
+                  href={Constants.Routes.signup}
+                  onClick={toggleMenu}
+                  className="flex-1 rounded-lg bg-amber-500 px-3 py-2 text-center text-sm font-bold text-neutral-950"
+                >
+                  Đăng ký
+                </Link>
+              </>
+            )}
           </div>
         </div>
-      ) : null}
+      </div>
     </header>
   );
 }
