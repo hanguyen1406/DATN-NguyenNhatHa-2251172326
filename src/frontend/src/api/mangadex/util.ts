@@ -229,9 +229,9 @@ function getCatalogSort(order: any): [string, string] {
   if (order?.latestUploadedChapter) return ["updatedAt", order.latestUploadedChapter];
   if (order?.createdAt) return ["createdAt", order.createdAt];
   if (order?.year) return ["createdAt", order.year];
-  if (order?.followedCount) return ["views", order.followedCount];
+  if (order?.followedCount) return ["monthly", order.followedCount];
   if (order?.title) return ["title", order.title];
-  if (order?.rating) return ["rating", order.rating];
+  if (order?.rating) return ["bookmarks", order.rating];
   if (order?.relevance) return ["updatedAt", order.relevance];
   return ["updatedAt", "desc"];
 }

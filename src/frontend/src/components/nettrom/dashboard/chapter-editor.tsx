@@ -81,8 +81,8 @@ type PendingReorder =
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_PAGE_SIZE = 10 * 1024 * 1024;
 
-// Bounded concurrency queue for admin thumbnail decryption so scrolling stays 60fps smooth
-const MAX_CONCURRENT_THUMB_DECODES = 2;
+// Bounded concurrency queue for admin thumbnail decryption so loading finishes fast without freezing UI
+const MAX_CONCURRENT_THUMB_DECODES = 3;
 let activeThumbDecodes = 0;
 const thumbDecodeQueue: Array<() => void> = [];
 
@@ -123,15 +123,19 @@ function DecryptedPageThumb({
   matrixSeed,
   thumbCache,
   eager = false,
+  onSettled,
   className = "aspect-[3/4] w-full",
 }: {
   page: ChapterPageItem;
   matrixSeed: number;
   thumbCache: Map<number, string>;
   eager?: boolean;
+  onSettled?: (pageId: number) => void;
   className?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const onSettledRef = useRef(onSettled);
+  onSettledRef.current = onSettled;
   const cachedUrl = thumbCache.get(page.id) || "";
   const [thumbUrl, setThumbUrl] = useState<string>(cachedUrl);
   const [shouldLoad, setShouldLoad] = useState(eager || Boolean(cachedUrl));
@@ -144,6 +148,7 @@ function DecryptedPageThumb({
     if (existing) {
       setThumbUrl(existing);
       setStatus("ready");
+      onSettledRef.current?.(page.id);
       return;
     }
     setThumbUrl("");
@@ -295,8 +300,12 @@ function DecryptedPageThumb({
         thumbCache.set(page.id, generatedThumbUrl);
         setThumbUrl(generatedThumbUrl);
         setStatus("ready");
+        onSettledRef.current?.(page.id);
       } catch {
-        if (!cancelled) setStatus("error");
+        if (!cancelled) {
+          setStatus("error");
+          onSettledRef.current?.(page.id);
+        }
       }
     });
 
@@ -374,6 +383,24 @@ export function ChapterEditor({
   // Per-modal-session thumbnail cache: keeps decrypted thumbnails across tab switches
   // and reorder popups; revoked cleanly only when the chapter modal closes.
   const thumbCacheRef = useRef<Map<number, string>>(new Map());
+  const [settledThumbIds, setSettledThumbIds] = useState<Set<number>>(() => new Set());
+
+  const handleThumbSettled = useCallback((pageId: number) => {
+    setSettledThumbIds((prev) => {
+      if (prev.has(pageId)) return prev;
+      const next = new Set(prev);
+      next.add(pageId);
+      return next;
+    });
+  }, []);
+
+  const existingPreviewLoadedCount = existingPages.reduce(
+    (count, item) =>
+      count + (thumbCacheRef.current.has(item.id) || settledThumbIds.has(item.id) ? 1 : 0),
+    0,
+  );
+  const isExistingPreviewReady =
+    existingPages.length === 0 || existingPreviewLoadedCount >= existingPages.length;
 
   useEffect(() => {
     const cache = thumbCacheRef.current;
@@ -469,7 +496,8 @@ export function ChapterEditor({
     setError("");
     const incoming = Array.from(fileList);
     for (const file of incoming) {
-      if (!ALLOWED_TYPES.has(file.type)) {
+      const extOk = /\.(jpe?g|png|webp|avif)$/i.test(file.name);
+      if (!ALLOWED_TYPES.has(file.type) && !extOk) {
         setError(`Tệp “${file.name}” không hợp lệ. Chỉ chấp nhận ảnh JPG, PNG hoặc WEBP.`);
         return;
       }
@@ -479,34 +507,59 @@ export function ChapterEditor({
       }
     }
 
+    const isTruePng = async (f: File): Promise<boolean> => {
+      const header = new Uint8Array(await f.slice(0, 8).arrayBuffer());
+      return (
+        header.length >= 8 &&
+        header[0] === 0x89 &&
+        header[1] === 0x50 &&
+        header[2] === 0x4e &&
+        header[3] === 0x47
+      );
+    };
+
     try {
       const nextPages = await Promise.all(
         incoming.map(async (file, i): Promise<QueuedPage> => {
           let uploadFile = file;
-          if (file.type === "image/webp") {
+          // True PNG is always decoded natively by Java ImageIO; any other image
+          // (including WebP/AVIF disguised with .jpg extension or CMYK JPEG) is
+          // normalized via browser canvas into standard sRGB JPEG/PNG so Java
+          // ImageIO.read() never fails.
+          const truePng = await isTruePng(file);
+          if (!truePng) {
             const bitmap = await createImageBitmap(file);
             const canvas = document.createElement("canvas");
             canvas.width = bitmap.width;
             canvas.height = bitmap.height;
             const context = canvas.getContext("2d");
-            if (!context) throw new Error(`Canvas không khả dụng cho “${file.name}”`);
+            if (!context) {
+              bitmap.close();
+              throw new Error(`Canvas không khả dụng cho “${file.name}”`);
+            }
             context.drawImage(bitmap, 0, 0);
             bitmap.close();
-            const png = await new Promise<Blob>((resolve, reject) => {
+
+            const normalizedBlob = await new Promise<Blob>((resolve, reject) => {
               canvas.toBlob(
                 (blob) =>
                   blob
                     ? resolve(blob)
-                    : reject(new Error(`Không thể chuyển ảnh WEBP “${file.name}”`)),
-                "image/png",
+                    : reject(new Error(`Không thể chuẩn hóa ảnh “${file.name}”`)),
+                "image/jpeg",
+                0.95,
               );
             });
-            uploadFile = new File([png], file.name.replace(/\.webp$/i, ".png"), {
-              type: "image/png",
+            canvas.width = 0;
+            canvas.height = 0;
+
+            const baseName = file.name.replace(/\.[^.]+$/, "");
+            uploadFile = new File([normalizedBlob], `${baseName}.jpg`, {
+              type: "image/jpeg",
             });
             if (uploadFile.size > MAX_PAGE_SIZE) {
               throw new Error(
-                `Ảnh “${file.name}” sau khi chuyển sang PNG vượt quá giới hạn 10 MB.`,
+                `Ảnh “${file.name}” sau khi chuẩn hóa vượt quá giới hạn 10 MB.`,
               );
             }
           }
@@ -903,37 +956,71 @@ export function ChapterEditor({
             ) : null}
 
             {existingPages.length > 0 && existingTab === "preview" ? (
-              <div className="grid max-h-64 grid-cols-3 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4 md:grid-cols-5">
-                {existingPages.map((item) => (
-                  <div
-                    key={item.id}
-                    className="overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950"
-                  >
-                    <div className="relative">
-                      <DecryptedPageThumb
-                        page={item}
-                        matrixSeed={existingMatrixSeed}
-                        thumbCache={thumbCacheRef.current}
-                        className="aspect-[3/4] w-full"
-                      />
-                      <span className="absolute left-1.5 top-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                        Trang #{item.pageNumber}
-                      </span>
+              <div className="relative">
+                {!isExistingPreviewReady ? (
+                  <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-lg border border-neutral-800 bg-neutral-950/90 px-4 text-center">
+                    <LoaderCircle className="h-7 w-7 animate-spin text-web-title" />
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-white">
+                        Đang tải và giải mã toàn bộ ảnh ({existingPreviewLoadedCount}/{existingPages.length})...
+                      </p>
+                      <p className="text-[11px] text-neutral-400">
+                        Vui lòng chờ hoàn tất để cuộn xem mượt mà không bị giật
+                      </p>
                     </div>
-                    <div className="flex items-center justify-between border-t border-neutral-800 px-2 py-1 text-[10px] text-neutral-400">
-                      <span>{item.origWidth}×{item.origHeight}</span>
-                      <button
-                        type="button"
-                        onClick={() => setPendingDeletePage(item)}
-                        disabled={saving || mutatingPageId === item.id}
-                        title="Xóa trang này"
-                        className="rounded p-0.5 text-rose-400 hover:bg-rose-950/50 hover:text-rose-300"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
+                    <div className="h-1.5 w-52 overflow-hidden rounded-full bg-neutral-800">
+                      <div
+                        className="h-full rounded-full bg-web-title transition-all duration-200"
+                        style={{
+                          width: `${Math.round(
+                            (existingPreviewLoadedCount / Math.max(1, existingPages.length)) * 100,
+                          )}%`,
+                        }}
+                      />
                     </div>
                   </div>
-                ))}
+                ) : null}
+
+                <div
+                  className={
+                    isExistingPreviewReady
+                      ? "grid max-h-64 grid-cols-3 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4 md:grid-cols-5"
+                      : "pointer-events-none hidden"
+                  }
+                >
+                  {existingPages.map((item) => (
+                    <div
+                      key={item.id}
+                      className="overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950"
+                    >
+                      <div className="relative">
+                        <DecryptedPageThumb
+                          page={item}
+                          matrixSeed={existingMatrixSeed}
+                          thumbCache={thumbCacheRef.current}
+                          eager
+                          onSettled={handleThumbSettled}
+                          className="aspect-[3/4] w-full"
+                        />
+                        <span className="absolute left-1.5 top-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          Trang #{item.pageNumber}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between border-t border-neutral-800 px-2 py-1 text-[10px] text-neutral-400">
+                        <span>{item.origWidth}×{item.origHeight}</span>
+                        <button
+                          type="button"
+                          onClick={() => setPendingDeletePage(item)}
+                          disabled={saving || mutatingPageId === item.id}
+                          title="Xóa trang này"
+                          className="rounded p-0.5 text-rose-400 hover:bg-rose-950/50 hover:text-rose-300"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : null}
           </div>

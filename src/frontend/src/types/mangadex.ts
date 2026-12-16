@@ -1105,6 +1105,9 @@ export type MangaStatistic = {
     bayesian: number;
   };
   follows: number;
+  views?: number;
+  bookmarks?: number;
+  monthlyScore?: number;
 };
 
 export type GetMangasStatisticResponse = {
