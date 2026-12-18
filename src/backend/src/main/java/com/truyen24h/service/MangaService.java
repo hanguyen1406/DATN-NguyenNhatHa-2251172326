@@ -12,6 +12,7 @@ import com.truyen24h.model.MangaCategory;
 import com.truyen24h.repository.BookmarkRepository;
 import com.truyen24h.repository.ChapterPageRepository;
 import com.truyen24h.repository.ChapterRepository;
+import com.truyen24h.repository.CommentRepository;
 import com.truyen24h.repository.FollowRepository;
 import com.truyen24h.repository.MangaRepository;
 import lombok.RequiredArgsConstructor;
@@ -53,6 +54,7 @@ public class MangaService {
     private final ChapterPageRepository chapterPageRepository;
     private final FollowRepository followRepository;
     private final BookmarkRepository bookmarkRepository;
+    private final CommentRepository commentRepository;
 
     public List<MangaDto> getAllMangas() {
         return mangaRepository.findByVisibilityOrderByUpdatedAtDesc("PUBLISHED").stream()
@@ -402,6 +404,33 @@ public class MangaService {
                 .sorted(Comparator.comparing(Category::getName, String.CASE_INSENSITIVE_ORDER))
                 .map(CategoryDto::from)
                 .toList();
+    }
+
+    public Map<String, Object> getMangaStatistics(List<String> slugs) {
+        Map<String, Object> statistics = new java.util.HashMap<>();
+        if (slugs != null) {
+            for (String rawSlug : slugs) {
+                if (rawSlug == null || rawSlug.isBlank()) continue;
+                String slug = rawSlug.trim();
+                Manga manga = mangaRepository.findBySlug(slug).orElse(null);
+                if (manga == null || !"PUBLISHED".equalsIgnoreCase(manga.getVisibility())) continue;
+                long follows = followRepository.countByMangaSlug(slug);
+                long bookmarks = bookmarkRepository.countByMangaSlug(slug);
+                long views = manga.getViews() == null ? 0L : manga.getViews();
+                long monthlyScore = views + follows * 5L + bookmarks * 3L;
+                double rating = manga.getRating() == null ? 5.0 : manga.getRating();
+                long comments = commentRepository.countByTypeAndTypeIdAndStatus("series", slug, "VISIBLE");
+                statistics.put(slug, Map.of(
+                        "views", views,
+                        "follows", follows,
+                        "bookmarks", bookmarks,
+                        "monthlyScore", monthlyScore,
+                        "rating", Map.of("average", rating, "bayesian", rating),
+                        "comments", Map.of("repliesCount", comments)
+                ));
+            }
+        }
+        return Map.of("result", "ok", "statistics", statistics);
     }
 
     public ChapterPageDto toPageDto(ChapterPage p) {

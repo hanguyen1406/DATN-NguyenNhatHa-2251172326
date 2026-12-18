@@ -7,6 +7,8 @@ import { Truyen24hLogo } from "@/components/brand/truyen24h-logo";
 import { Constants } from "@/constants";
 import { useAuth } from "@/hooks/useAuth";
 import { useToggle } from "@/hooks/useToggle";
+import { Utils } from "@/utils";
+import { DEFAULT_AVATAR_URL } from "@/utils/url";
 
 export default function TopNav() {
   const [openMenu, toggleMenu] = useToggle(false);
@@ -62,10 +64,21 @@ export default function TopNav() {
               ) : null}
               <Link
                 href={Constants.Routes.dashboard.index}
-                className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-sm font-semibold text-white transition hover:border-amber-500/60"
+                className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-sm font-semibold text-white transition hover:border-amber-500/60"
               >
-                <User className="h-4 w-4 text-amber-400" aria-hidden="true" />
-                {user.displayName || user.username}
+                <img
+                  src={Utils.Url.getAvatarUrl(user.avatar_path)}
+                  alt={user.displayName || user.username}
+                  onError={(event) => {
+                    if (!event.currentTarget.src.endsWith(DEFAULT_AVATAR_URL)) {
+                      event.currentTarget.src = DEFAULT_AVATAR_URL;
+                    }
+                  }}
+                  className="h-6 w-6 shrink-0 rounded-full border border-neutral-700 object-cover"
+                />
+                <span className="max-w-[140px] truncate">
+                  {user.displayName || user.username}
+                </span>
               </Link>
             </>
           ) : (

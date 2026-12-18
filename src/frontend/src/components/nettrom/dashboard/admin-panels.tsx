@@ -1,14 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import {
   Activity as ActivityIcon,
   Ban,
+  BookOpen,
+  ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
   LoaderCircle,
+  Lock,
   LogOut,
+  Mail,
   MessageSquare,
   Pencil,
   Plus,
@@ -20,12 +24,17 @@ import {
   ShieldCheck,
   Tags,
   Trash2,
+  Unlock,
   Users,
   X,
 } from "lucide-react";
 import { Alert } from "@/components/nettrom/Alert";
 import { Button } from "@/components/nettrom/Button";
 import Input from "@/components/nettrom/input";
+import { SearchableSelect } from "@/components/nettrom/Select";
+import { Constants } from "@/constants";
+import { Utils } from "@/utils";
+import { DEFAULT_AVATAR_URL } from "@/utils/url";
 import {
   createAdminCategory,
   deleteAdminCategory,
@@ -35,6 +44,7 @@ import {
   getAdminComments,
   getAdminUsers,
   getDashboardErrorMessage,
+  getDashboardStories,
   moderateAdminComment,
   resetAdminAntiBotCache,
   resetAdminUserPassword,
@@ -65,6 +75,7 @@ import {
   type BackendRole,
   type CategoryPayload,
   type CommentStatus,
+  type DashboardStory,
   type UserStatus,
 } from "./types";
 
@@ -72,11 +83,6 @@ const roleItems: { value: BackendRole; label: string }[] = [
   { value: "ROLE_READER", label: "Độc giả" },
   { value: "ROLE_AUTHOR", label: "Tác giả" },
   { value: "ROLE_ADMIN", label: "Quản trị viên" },
-];
-
-const statusItems: { value: UserStatus; label: string }[] = [
-  { value: "ACTIVE", label: "Hoạt động" },
-  { value: "LOCKED", label: "Khóa tài khoản" },
 ];
 
 export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
@@ -125,7 +131,7 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
     }
   };
 
-  const handleStatusChange = async (user: AdminUser, status: UserStatus) => {
+  const executeStatusChange = async (user: AdminUser, status: UserStatus) => {
     setBusyAction(`status-${user.id}`);
     setError("");
     setNotice("");
@@ -134,12 +140,34 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
       setUsers((current) =>
         current.map((item) => (item.id === user.id ? { ...item, status } : item)),
       );
-      setNotice(`Đã cập nhật trạng thái của ${user.username}.`);
+      setNotice(
+        status === "LOCKED"
+          ? `Đã khóa tài khoản ${user.username}.`
+          : `Đã mở khóa tài khoản ${user.username}.`,
+      );
+      setUserConfirm(null);
     } catch (updateError) {
       setError(getDashboardErrorMessage(updateError, "Không thể cập nhật trạng thái tài khoản."));
+      setUserConfirm(null);
     } finally {
       setBusyAction("");
     }
+  };
+
+  const handleToggleLock = (user: AdminUser) => {
+    const isLocked = user.status === "LOCKED";
+    const nextStatus: UserStatus = isLocked ? "ACTIVE" : "LOCKED";
+    setUserConfirm({
+      title: isLocked
+        ? `Mở khóa tài khoản “${user.username}”?`
+        : `Khóa tài khoản “${user.username}”?`,
+      description: isLocked
+        ? "Bạn có chắc chắn muốn mở khóa tài khoản này? Người dùng sẽ có thể đăng nhập và sử dụng hệ thống trở lại."
+        : "Bạn có chắc chắn muốn khóa tài khoản này? Toàn bộ phiên đăng nhập hiện tại sẽ bị thu hồi và người dùng không thể đăng nhập.",
+      confirmLabel: isLocked ? "Mở khóa tài khoản" : "Khóa tài khoản",
+      variant: isLocked ? "warning" : "danger",
+      onConfirm: () => executeStatusChange(user, nextStatus),
+    });
   };
 
   const [userConfirm, setUserConfirm] = useState<{
@@ -284,38 +312,87 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
             description="Danh sách tài khoản trả về từ máy chủ đang trống."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-sm">
+          <div className="overflow-hidden rounded-xl border border-neutral-800/80">
+            <table className="w-full table-fixed border-collapse text-left text-sm">
               <caption className="sr-only">Danh sách người dùng và quyền truy cập</caption>
-              <thead className="border-b border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-500">
+              <thead className="border-b border-neutral-800 bg-neutral-900/70 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
                 <tr>
-                  <th scope="col" className="px-3 py-3">Tài khoản</th>
-                  <th scope="col" className="px-3 py-3">Email</th>
-                  <th scope="col" className="px-3 py-3">Vai trò</th>
-                  <th scope="col" className="px-3 py-3">Trạng thái</th>
-                  <th scope="col" className="px-3 py-3">Ngày tạo</th>
-                  <th scope="col" className="px-3 py-3 text-right">Thao tác</th>
+                  <th scope="col" className="w-[23%] px-3 py-3">Tài khoản</th>
+                  <th scope="col" className="w-[27%] px-3 py-3">Email</th>
+                  <th scope="col" className="w-[18%] px-3 py-3">Vai trò</th>
+                  <th scope="col" className="w-[14%] px-3 py-3">Ngày tạo</th>
+                  <th scope="col" className="w-[18%] px-3 py-3 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-800">
+              <tbody className="divide-y divide-neutral-800/80">
                 {paginatedUsers.map((user) => {
                   const self = user.id === currentUserId;
+                  const isLocked = user.status === "LOCKED";
                   const roleBusy = busyAction === `role-${user.id}`;
                   const statusBusy = busyAction === `status-${user.id}`;
                   const deleteBusy = busyAction === `delete-${user.id}`;
                   const sessionBusy = busyAction === `session-${user.id}`;
                   const rowBusy = roleBusy || statusBusy || deleteBusy || sessionBusy;
                   return (
-                    <tr key={user.id} className="align-middle hover:bg-neutral-900/50">
-                      <td className="px-3 py-4">
-                        <p className="font-bold text-white">{user.displayName || user.username}</p>
-                        <p className="mt-0.5 text-xs text-neutral-500">@{user.username} · #{user.id}</p>
-                        {self ? <span className="mt-1 inline-block text-[11px] font-semibold text-web-title">Tài khoản của bạn</span> : null}
+                    <tr
+                      key={user.id}
+                      className={`align-middle transition-colors hover:bg-neutral-900/60 ${isLocked ? "bg-rose-950/10" : ""}`}
+                    >
+                      <td className="px-3 py-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <img
+                            src={Utils.Url.getAvatarUrl(user.avatarUrl)}
+                            alt={user.displayName || user.username}
+                            onError={(event) => {
+                              if (!event.currentTarget.src.endsWith(DEFAULT_AVATAR_URL)) {
+                                event.currentTarget.src = DEFAULT_AVATAR_URL;
+                              }
+                            }}
+                            className="h-9 w-9 shrink-0 rounded-full border border-neutral-700 bg-neutral-800 object-cover"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <p className="truncate font-bold text-white" title={user.displayName || user.username}>
+                                {user.displayName || user.username}
+                              </p>
+                              {isLocked ? (
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300">
+                                  <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                                  Đã khóa
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-neutral-500">
+                              <span className="truncate">@{user.username}</span>
+                              <span className="shrink-0">· #{user.id}</span>
+                              {self ? (
+                                <span className="shrink-0 rounded-md bg-web-title/15 px-1.5 py-0.5 text-[10px] font-semibold text-web-title">
+                                  Bạn
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
                       </td>
-                      <td className="max-w-[220px] break-all px-3 py-4 text-xs text-neutral-400">
-                        {user.email || "Chưa có email"}
+                      <td className="px-3 py-3">
+                        {user.email ? (
+                          <div
+                            className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-900/70 px-2.5 py-1.5 text-xs text-neutral-300"
+                            title={user.email}
+                          >
+                            <Mail className="h-3.5 w-3.5 shrink-0 text-neutral-500" aria-hidden="true" />
+                            <span className="truncate font-mono text-[12px] tracking-tight">
+                              {user.email}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-dashed border-neutral-800 px-2.5 py-1.5 text-xs italic text-neutral-500">
+                            <Mail className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+                            <span className="truncate">Chưa cập nhật</span>
+                          </span>
+                        )}
                       </td>
-                      <td className="px-3 py-4">
+                      <td className="px-3 py-3">
                         <label htmlFor={`user-role-${user.id}`} className="sr-only">
                           Vai trò của {user.username}
                         </label>
@@ -328,61 +405,80 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
                             }
                           }}
                           disabled={roleBusy || statusBusy || deleteBusy}
-                          className="h-9 w-40"
+                          className="h-9 w-full rounded-lg px-2.5 text-xs"
                           items={roleItems}
                         />
                       </td>
-                      <td className="px-3 py-4">
-                        <label htmlFor={`user-status-${user.id}`} className="sr-only">
-                          Trạng thái của {user.username}
-                        </label>
-                        <DashboardSelect
-                          id={`user-status-${user.id}`}
-                          value={user.status}
-                          onChange={(value) => {
-                            if (value === "ACTIVE" || value === "LOCKED") {
-                              void handleStatusChange(user, value);
-                            }
-                          }}
-                          disabled={statusBusy || roleBusy || deleteBusy}
-                          className="h-9 w-36"
-                          items={statusItems}
-                        />
+                      <td className="px-3 py-3 text-xs text-neutral-400">
+                        <span className="block truncate" title={formatDashboardDate(user.createdAt)}>
+                          {formatDashboardDate(user.createdAt)}
+                        </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 text-xs text-neutral-400">
-                        {formatDashboardDate(user.createdAt)}
-                      </td>
-                      <td className="px-3 py-4 text-right">
+                      <td className="px-3 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <Button
                             type="button"
-                            variant="outline"
-                            size="sm"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => void handleResetSession(user)}
                             disabled={rowBusy}
-                            title="Thu hồi toàn bộ JWT & phiên đọc"
+                            aria-label={`Reset phiên của ${user.username}`}
+                            title="Reset phiên (thu hồi toàn bộ JWT & phiên đọc)"
+                            className="text-sky-400 hover:bg-sky-500/10 hover:text-sky-300"
                           >
                             {sessionBusy ? (
                               <LoaderCircle className="animate-spin" aria-hidden="true" />
                             ) : (
                               <LogOut aria-hidden="true" />
                             )}
-                            Reset phiên
                           </Button>
                           <Button
                             type="button"
-                            variant="outline"
-                            size="sm"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => {
                               setPasswordModalUser(user);
                               setNewPassword("");
                               setPasswordError("");
                             }}
                             disabled={rowBusy}
+                            aria-label={`Đổi mật khẩu của ${user.username}`}
                             title="Đặt lại mật khẩu mới"
+                            className="text-indigo-400 hover:bg-indigo-500/10 hover:text-indigo-300"
                           >
                             <KeyRound aria-hidden="true" />
-                            Đổi MK
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleToggleLock(user)}
+                            disabled={(self && !isLocked) || rowBusy}
+                            aria-label={
+                              isLocked
+                                ? `Mở khóa tài khoản ${user.username}`
+                                : `Khóa tài khoản ${user.username}`
+                            }
+                            title={
+                              self && !isLocked
+                                ? "Không thể tự khóa tài khoản của bạn"
+                                : isLocked
+                                  ? "Mở khóa tài khoản"
+                                  : "Khóa tài khoản"
+                            }
+                            className={
+                              isLocked
+                                ? "text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300"
+                                : "text-amber-400 hover:bg-amber-500/10 hover:text-amber-300"
+                            }
+                          >
+                            {statusBusy ? (
+                              <LoaderCircle className="animate-spin" aria-hidden="true" />
+                            ) : isLocked ? (
+                              <Unlock aria-hidden="true" />
+                            ) : (
+                              <Lock aria-hidden="true" />
+                            )}
                           </Button>
                           <Button
                             type="button"
@@ -392,13 +488,13 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
                             disabled={self || rowBusy}
                             aria-label={`Xóa tài khoản ${user.username}`}
                             title={self ? "Không thể xóa tài khoản này" : "Xóa tài khoản"}
-                          className="text-rose-400 hover:text-rose-300"
-                        >
-                          {deleteBusy ? (
-                            <LoaderCircle className="animate-spin" aria-hidden="true" />
-                          ) : (
-                            <Trash2 aria-hidden="true" />
-                          )}
+                            className="text-rose-400 hover:bg-rose-500/10 hover:text-rose-300"
+                          >
+                            {deleteBusy ? (
+                              <LoaderCircle className="animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Trash2 aria-hidden="true" />
+                            )}
                           </Button>
                         </div>
                       </td>
@@ -492,7 +588,11 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
         description={userConfirm?.description || ""}
         confirmLabel={userConfirm?.confirmLabel}
         variant={userConfirm?.variant || "danger"}
-        busy={busyAction.startsWith("delete-") || busyAction.startsWith("session-")}
+        busy={
+          busyAction.startsWith("delete-") ||
+          busyAction.startsWith("session-") ||
+          busyAction.startsWith("status-")
+        }
         onConfirm={() => {
           if (userConfirm) void userConfirm.onConfirm();
         }}
@@ -508,9 +608,36 @@ const commentFilters: { value: CommentStatus; label: string }[] = [
   { value: "DELETED", label: "Đã xóa" },
 ];
 
+function CommentAvatar({
+  avatarUrl,
+  name,
+}: {
+  avatarUrl?: string | null;
+  name: string;
+}) {
+  const [src, setSrc] = useState(() => Utils.Url.getAvatarUrl(avatarUrl));
+
+  useEffect(() => {
+    setSrc(Utils.Url.getAvatarUrl(avatarUrl));
+  }, [avatarUrl]);
+
+  return (
+    <img
+      src={src}
+      alt={name}
+      onError={() => {
+        if (src !== DEFAULT_AVATAR_URL) setSrc(DEFAULT_AVATAR_URL);
+      }}
+      className="h-10 w-10 shrink-0 rounded-full border border-neutral-700 bg-neutral-800 object-cover"
+    />
+  );
+}
+
 export function CommentsPanel() {
   const [filter, setFilter] = useState<CommentStatus>("VISIBLE");
+  const [mangaFilter, setMangaFilter] = useState<string>("ALL");
   const [comments, setComments] = useState<AdminComment[]>([]);
+  const [stories, setStories] = useState<DashboardStory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -534,6 +661,63 @@ export function CommentsPanel() {
   useEffect(() => {
     void loadComments();
   }, [loadComments]);
+
+  useEffect(() => {
+    getDashboardStories("admin")
+      .then((list) => setStories(list))
+      .catch(() => undefined);
+  }, []);
+
+  const mangaFilterItems = useMemo(() => {
+    const counts = new Map<string, number>();
+    const titles = new Map<string, string>();
+    for (const story of stories) {
+      if (story.slug) titles.set(story.slug, story.title);
+    }
+    for (const c of comments) {
+      const slug = c.mangaSlug || (c.type === "series" ? c.typeId : "");
+      if (!slug) continue;
+      counts.set(slug, (counts.get(slug) || 0) + 1);
+      if (c.mangaTitle && !titles.has(slug)) {
+        titles.set(slug, c.mangaTitle);
+      }
+    }
+    const entries = Array.from(titles.entries())
+      .map(([slug, title]) => ({
+        value: slug,
+        count: counts.get(slug) || 0,
+        title,
+      }))
+      .sort((a, b) => {
+        if (b.count !== a.count) return b.count - a.count;
+        return a.title.localeCompare(b.title, "vi");
+      });
+
+    return [
+      { value: "ALL", label: `Tất cả truyện (${comments.length})` },
+      ...entries.map((entry) => ({
+        value: entry.value,
+        label: entry.count > 0 ? `${entry.title} (${entry.count})` : entry.title,
+      })),
+    ];
+  }, [stories, comments]);
+
+  const filteredComments = useMemo(() => {
+    if (mangaFilter === "ALL") return comments;
+    return comments.filter((c) => {
+      const slug = c.mangaSlug || (c.type === "series" ? c.typeId : "");
+      return slug === mangaFilter;
+    });
+  }, [comments, mangaFilter]);
+
+  const safeCommentPage = Math.min(
+    commentPage,
+    Math.max(1, Math.ceil(filteredComments.length / COMMENTS_PER_PAGE)),
+  );
+  const paginatedComments = filteredComments.slice(
+    (safeCommentPage - 1) * COMMENTS_PER_PAGE,
+    safeCommentPage * COMMENTS_PER_PAGE,
+  );
 
   const [pendingDeleteComment, setPendingDeleteComment] = useState<AdminComment | null>(null);
 
@@ -564,27 +748,48 @@ export function CommentsPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
         <div>
           <h2 className="text-lg font-extrabold text-white">Kiểm duyệt bình luận</h2>
           <p className="mt-1 text-sm text-neutral-500">Ẩn, khôi phục hoặc xóa bình luận vi phạm.</p>
         </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc trạng thái bình luận">
-          {commentFilters.map((item) => (
-            <Button
-              key={item.value}
-              type="button"
-              size="sm"
-              variant={filter === item.value ? "default" : "outline"}
-              aria-pressed={filter === item.value}
-              onClick={() => {
-                setFilter(item.value);
-                setNotice("");
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-[220px] shrink-0">
+            <label htmlFor="admin-comment-manga-filter" className="sr-only">
+              Lọc bình luận theo truyện
+            </label>
+            <SearchableSelect
+              id="admin-comment-manga-filter"
+              value={mangaFilter}
+              onValueChange={(value) => {
+                setMangaFilter(value);
+                setCommentPage(1);
               }}
-            >
-              {item.label}
-            </Button>
-          ))}
+              placeholder="Chọn truyện..."
+              searchPlaceholder="Tìm tên truyện..."
+              emptyText="Không tìm thấy truyện phù hợp"
+              className="h-9 rounded-lg text-xs"
+              contentClassName="w-[280px]"
+              items={mangaFilterItems}
+            />
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc trạng thái bình luận">
+            {commentFilters.map((item) => (
+              <Button
+                key={item.value}
+                type="button"
+                size="sm"
+                variant={filter === item.value ? "default" : "outline"}
+                aria-pressed={filter === item.value}
+                onClick={() => {
+                  setFilter(item.value);
+                  setNotice("");
+                }}
+              >
+                {item.label}
+              </Button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -594,33 +799,87 @@ export function CommentsPanel() {
       <DashboardPanel>
         {loading && comments.length === 0 ? (
           <LoadingState label="Đang tải bình luận..." />
-        ) : comments.length === 0 ? (
+        ) : filteredComments.length === 0 ? (
           <EmptyState
             icon={MessageSquare}
             title="Không có bình luận"
-            description={`Không có bình luận nào ở trạng thái “${commentFilters.find((item) => item.value === filter)?.label}”.`}
+            description={
+              mangaFilter !== "ALL"
+                ? "Không có bình luận nào thuộc truyện đã chọn ở trạng thái này."
+                : `Không có bình luận nào ở trạng thái “${commentFilters.find((item) => item.value === filter)?.label}”.`
+            }
           />
         ) : (
           <ul className="space-y-3">
-            {comments
-              .slice(
-                (Math.min(commentPage, Math.max(1, Math.ceil(comments.length / COMMENTS_PER_PAGE))) - 1) * COMMENTS_PER_PAGE,
-                Math.min(commentPage, Math.max(1, Math.ceil(comments.length / COMMENTS_PER_PAGE))) * COMMENTS_PER_PAGE,
-              )
-              .map((comment) => {
+            {paginatedComments.map((comment) => {
               const busy = busyId === comment.id;
+              const authorName = comment.displayName || comment.username;
+              const resolvedSlug =
+                comment.mangaSlug || (comment.type === "series" ? comment.typeId : null);
+              const mangaHref = resolvedSlug
+                ? Constants.Routes.nettrom.manga(resolvedSlug)
+                : null;
+              const displayMangaTitle =
+                comment.mangaTitle || resolvedSlug || `${comment.type === "chapter" ? "Chương" : "Truyện"} ${comment.typeId}`;
               return (
                 <li key={comment.id} className="rounded-xl border border-neutral-800 bg-neutral-900/50 p-4">
                   <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-bold text-white">{comment.username}</p>
-                        <StatusBadge status={comment.status} />
-                        {comment.parentId ? <span className="text-[11px] text-neutral-500">Bình luận trả lời</span> : null}
+                    <div className="flex min-w-0 items-start gap-3">
+                      <CommentAvatar avatarUrl={comment.avatarUrl} name={authorName} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="max-w-full truncate text-sm font-bold text-white" title={authorName}>
+                            {authorName}
+                          </p>
+                          {comment.displayName && comment.displayName !== comment.username ? (
+                            <span className="max-w-[180px] truncate text-xs text-neutral-500" title={`@${comment.username}`}>
+                              @{comment.username}
+                            </span>
+                          ) : null}
+                          <StatusBadge status={comment.status} />
+                          {comment.parentId ? (
+                            <span className="rounded-md bg-neutral-800 px-1.5 py-0.5 text-[11px] text-neutral-400">
+                              Trả lời
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-400">
+                          {mangaHref ? (
+                            <a
+                              href={mangaHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-w-0 max-w-full items-center gap-1 font-medium text-web-title transition-colors hover:underline"
+                              title={`Mở truyện: ${displayMangaTitle}`}
+                            >
+                              <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{displayMangaTitle}</span>
+                              <ExternalLink className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
+                            </a>
+                          ) : (
+                            <span className="inline-flex min-w-0 max-w-full items-center gap-1 text-neutral-400">
+                              <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{displayMangaTitle}</span>
+                            </span>
+                          )}
+                          {comment.type === "chapter" ? (
+                            <>
+                              <span className="text-neutral-600">·</span>
+                              <a
+                                href={Constants.Routes.nettrom.chapter(comment.typeId)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="max-w-[240px] truncate text-neutral-300 transition-colors hover:text-white hover:underline"
+                                title={comment.chapterTitle || `Chương #${comment.typeId}`}
+                              >
+                                {comment.chapterTitle || `Chương #${comment.typeId}`}
+                              </a>
+                            </>
+                          ) : null}
+                          <span className="text-neutral-600">·</span>
+                          <span className="shrink-0 text-neutral-500">{formatDashboardDate(comment.createdAt)}</span>
+                        </div>
                       </div>
-                      <p className="mt-1 text-xs text-neutral-500">
-                        {comment.type === "chapter" ? "Chương" : "Truyện"} {comment.typeId} · {formatDashboardDate(comment.createdAt)}
-                      </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
                       {comment.status !== "VISIBLE" ? (
@@ -642,7 +901,7 @@ export function CommentsPanel() {
                       ) : null}
                     </div>
                   </div>
-                  <p className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-neutral-950 p-3 text-sm leading-6 text-neutral-300">
+                  <p className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-neutral-950 p-3 text-sm leading-6 text-neutral-300 [overflow-wrap:anywhere]">
                     {comment.content}
                   </p>
                 </li>
@@ -651,9 +910,9 @@ export function CommentsPanel() {
           </ul>
         )}
         <DashboardPagination
-          page={commentPage}
+          page={safeCommentPage}
           pageSize={COMMENTS_PER_PAGE}
-          totalItems={comments.length}
+          totalItems={filteredComments.length}
           onPageChange={setCommentPage}
         />
       </DashboardPanel>
@@ -1074,20 +1333,20 @@ export function CategoriesPanel({
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left text-sm">
+            <div className="overflow-hidden rounded-xl border border-neutral-800/80">
+              <table className="w-full table-fixed border-collapse text-left text-sm">
                 <caption className="sr-only">Danh sách danh mục truyện</caption>
-                <thead className="border-b border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-500">
+                <thead className="border-b border-neutral-800 bg-neutral-900/70 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
                   <tr>
-                    <th scope="col" className="px-3 py-3">Tên danh mục</th>
-                    <th scope="col" className="px-3 py-3">Đường dẫn</th>
-                    <th scope="col" className="px-3 py-3">Mô tả</th>
-                    <th scope="col" className="px-3 py-3">Truyện công bố</th>
-                    <th scope="col" className="px-3 py-3">Cập nhật</th>
-                    <th scope="col" className="px-3 py-3 text-right">Thao tác</th>
+                    <th scope="col" className="w-[20%] px-3 py-3">Tên danh mục</th>
+                    <th scope="col" className="w-[18%] px-3 py-3">Đường dẫn</th>
+                    <th scope="col" className="w-[30%] px-3 py-3">Mô tả</th>
+                    <th scope="col" className="w-[11%] px-3 py-3">Truyện</th>
+                    <th scope="col" className="w-[12%] px-3 py-3">Cập nhật</th>
+                    <th scope="col" className="w-[9%] px-3 py-3 text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-800">
+                <tbody className="divide-y divide-neutral-800/80">
                   {categories
                     .slice(
                       (Math.min(categoryPage, Math.max(1, Math.ceil(categories.length / CATEGORIES_PER_PAGE))) - 1) * CATEGORIES_PER_PAGE,
@@ -1096,29 +1355,33 @@ export function CategoriesPanel({
                     .map((category) => {
                     const deleting = busyAction === `delete-${category.id}`;
                     return (
-                      <tr key={category.id} className="align-middle hover:bg-neutral-900/50">
-                        <td className="px-3 py-4">
-                          <p className="font-bold text-white">{category.name}</p>
+                      <tr key={category.id} className="align-middle transition-colors hover:bg-neutral-900/60">
+                        <td className="px-3 py-3.5">
+                          <p className="truncate font-bold text-white" title={category.name}>{category.name}</p>
                           <p className="mt-0.5 text-xs text-neutral-500">#{category.id}</p>
                         </td>
-                        <td className="max-w-[190px] break-all px-3 py-4 font-mono text-xs text-neutral-400">
-                          /{category.slug}
+                        <td className="px-3 py-3.5 font-mono text-xs text-neutral-400">
+                          <span className="block truncate" title={`/${category.slug}`}>
+                            /{category.slug}
+                          </span>
                         </td>
-                        <td className="max-w-[280px] px-3 py-4">
+                        <td className="px-3 py-3.5">
                           <p
-                            className="line-clamp-3 whitespace-pre-wrap break-words text-xs leading-5 text-neutral-400"
+                            className="line-clamp-2 whitespace-pre-wrap break-words text-xs leading-5 text-neutral-400 [overflow-wrap:anywhere]"
                             title={category.description || undefined}
                           >
                             {category.description || "Chưa có mô tả"}
                           </p>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-4 text-xs font-semibold text-neutral-300">
+                        <td className="whitespace-nowrap px-3 py-3.5 text-xs font-semibold text-neutral-300">
                           {category.mangaCount} truyện
                         </td>
-                        <td className="whitespace-nowrap px-3 py-4 text-xs text-neutral-400">
-                          {formatDashboardDate(category.updatedAt || category.createdAt)}
+                        <td className="px-3 py-3.5 text-xs text-neutral-400">
+                          <span className="block truncate" title={formatDashboardDate(category.updatedAt || category.createdAt)}>
+                            {formatDashboardDate(category.updatedAt || category.createdAt)}
+                          </span>
                         </td>
-                        <td className="px-3 py-4 text-right">
+                        <td className="px-3 py-3.5 text-right">
                           <div className="flex justify-end gap-1">
                             <Button
                               type="button"
@@ -1300,35 +1563,55 @@ export function ActivityPanel() {
           <h3 className="text-sm font-bold text-white">Nhật ký kiểm toán gần đây</h3>
         </div>
         {activity && activity.auditLogs.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-xs">
+          <div className="overflow-hidden rounded-xl border border-neutral-800/80">
+            <table className="w-full table-fixed border-collapse text-left text-xs">
               <caption className="sr-only">Nhật ký kiểm toán hệ thống</caption>
-              <thead className="border-b border-neutral-800 text-[10px] uppercase tracking-wider text-neutral-500">
+              <thead className="border-b border-neutral-800 bg-neutral-900/70 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
                 <tr>
-                  <th scope="col" className="px-3 py-3">Thời gian</th>
-                  <th scope="col" className="px-3 py-3">Người thực hiện</th>
-                  <th scope="col" className="px-3 py-3">Hành động</th>
-                  <th scope="col" className="px-3 py-3">Đối tượng</th>
-                  <th scope="col" className="px-3 py-3">Chi tiết</th>
-                  <th scope="col" className="px-3 py-3">IP</th>
+                  <th scope="col" className="w-[15%] px-3 py-3">Thời gian</th>
+                  <th scope="col" className="w-[13%] px-3 py-3">Người thực hiện</th>
+                  <th scope="col" className="w-[18%] px-3 py-3">Hành động</th>
+                  <th scope="col" className="w-[13%] px-3 py-3">Đối tượng</th>
+                  <th scope="col" className="w-[29%] px-3 py-3">Chi tiết</th>
+                  <th scope="col" className="w-[12%] px-3 py-3">IP</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-800">
+              <tbody className="divide-y divide-neutral-800/80">
                 {activity.auditLogs
                   .slice(
                     (Math.min(auditPage, Math.max(1, Math.ceil(activity.auditLogs.length / LOGS_PER_PAGE))) - 1) * LOGS_PER_PAGE,
                     Math.min(auditPage, Math.max(1, Math.ceil(activity.auditLogs.length / LOGS_PER_PAGE))) * LOGS_PER_PAGE,
                   )
                   .map((log) => (
-                  <tr key={log.id} className="align-top hover:bg-neutral-900/50">
-                    <td className="whitespace-nowrap px-3 py-3 text-neutral-400">{formatDashboardDate(log.createdAt)}</td>
-                    <td className="px-3 py-3 text-neutral-300">{log.username || (log.userId ? `#${log.userId}` : "Hệ thống")}</td>
-                    <td className="px-3 py-3 font-mono font-semibold text-web-title">{log.action}</td>
-                    <td className="px-3 py-3 text-neutral-400">{log.targetType} {log.targetId ? `#${log.targetId}` : ""}</td>
-                    <td className="max-w-[280px] px-3 py-3">
-                      <p className="whitespace-pre-wrap break-words text-neutral-400">{log.details || "—"}</p>
+                  <tr key={log.id} className="align-top transition-colors hover:bg-neutral-900/60">
+                    <td className="px-3 py-3 text-neutral-400">
+                      <span className="block truncate" title={formatDashboardDate(log.createdAt)}>
+                        {formatDashboardDate(log.createdAt)}
+                      </span>
                     </td>
-                    <td className="px-3 py-3 font-mono text-neutral-500">{log.ipAddress || "—"}</td>
+                    <td className="px-3 py-3 text-neutral-300">
+                      <span className="block truncate" title={log.username || (log.userId ? `#${log.userId}` : "Hệ thống")}>
+                        {log.username || (log.userId ? `#${log.userId}` : "Hệ thống")}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 font-mono font-semibold text-web-title">
+                      <span className="block truncate" title={log.action}>{log.action}</span>
+                    </td>
+                    <td className="px-3 py-3 text-neutral-400">
+                      <span className="block truncate" title={`${log.targetType} ${log.targetId ? `#${log.targetId}` : ""}`}>
+                        {log.targetType} {log.targetId ? `#${log.targetId}` : ""}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      <p className="line-clamp-3 whitespace-pre-wrap break-words text-neutral-400 [overflow-wrap:anywhere]" title={log.details || undefined}>
+                        {log.details || "—"}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3 font-mono text-neutral-500">
+                      <span className="block truncate" title={log.ipAddress || undefined}>
+                        {log.ipAddress || "—"}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1353,36 +1636,44 @@ export function ActivityPanel() {
           <h3 className="text-sm font-bold text-white">Yêu cầu chống bot gần đây</h3>
         </div>
         {recentLogs.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-xs">
+          <div className="overflow-hidden rounded-xl border border-neutral-800/80">
+            <table className="w-full table-fixed border-collapse text-left text-xs">
               <caption className="sr-only">Nhật ký yêu cầu chống bot gần đây</caption>
-              <thead className="border-b border-neutral-800 text-[10px] uppercase tracking-wider text-neutral-500">
+              <thead className="border-b border-neutral-800 bg-neutral-900/70 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
                 <tr>
-                  <th scope="col" className="px-3 py-3">Thời gian</th>
-                  <th scope="col" className="px-3 py-3">IP</th>
-                  <th scope="col" className="px-3 py-3">Điểm bot</th>
-                  <th scope="col" className="px-3 py-3">Kết quả</th>
-                  <th scope="col" className="px-3 py-3">Lý do / cờ phát hiện</th>
+                  <th scope="col" className="w-[18%] px-3 py-3">Thời gian</th>
+                  <th scope="col" className="w-[16%] px-3 py-3">IP</th>
+                  <th scope="col" className="w-[12%] px-3 py-3">Điểm bot</th>
+                  <th scope="col" className="w-[12%] px-3 py-3">Kết quả</th>
+                  <th scope="col" className="w-[42%] px-3 py-3">Lý do / cờ phát hiện</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-800">
+              <tbody className="divide-y divide-neutral-800/80">
                 {recentLogs
                   .slice(
                     (Math.min(botPage, Math.max(1, Math.ceil(recentLogs.length / LOGS_PER_PAGE))) - 1) * LOGS_PER_PAGE,
                     Math.min(botPage, Math.max(1, Math.ceil(recentLogs.length / LOGS_PER_PAGE))) * LOGS_PER_PAGE,
                   )
                   .map((log) => (
-                  <tr key={log.id} className="hover:bg-neutral-900/50">
-                    <td className="whitespace-nowrap px-3 py-3 text-neutral-400">{formatDashboardDate(log.createdAt)}</td>
-                    <td className="px-3 py-3 font-mono text-neutral-400">{log.ipAddress || "—"}</td>
+                  <tr key={log.id} className="align-top transition-colors hover:bg-neutral-900/60">
+                    <td className="px-3 py-3 text-neutral-400">
+                      <span className="block truncate" title={formatDashboardDate(log.createdAt)}>
+                        {formatDashboardDate(log.createdAt)}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 font-mono text-neutral-400">
+                      <span className="block truncate" title={log.ipAddress || undefined}>
+                        {log.ipAddress || "—"}
+                      </span>
+                    </td>
                     <td className="px-3 py-3 font-bold text-neutral-300">{log.botScore ?? "—"}</td>
                     <td className="px-3 py-3">
                       <span className={`font-semibold ${log.allowed ? "text-emerald-400" : "text-rose-400"}`}>
                         {log.allowed ? "Hợp lệ" : "Bị chặn"}
                       </span>
                     </td>
-                    <td className="max-w-[320px] px-3 py-3">
-                      <p className="whitespace-pre-wrap break-words text-neutral-400">
+                    <td className="px-3 py-3">
+                      <p className="line-clamp-3 whitespace-pre-wrap break-words text-neutral-400 [overflow-wrap:anywhere]">
                         {[log.blockReason, log.flags].filter(Boolean).join(" · ") || "—"}
                       </p>
                     </td>

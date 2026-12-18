@@ -194,3 +194,110 @@ Toàn bộ các hàm dưới đây được biên dịch vào bytecode VM và xu
 
 - **Mục tiêu bảo vệ:** Cơ chế `T24C-v1` + `Obscura VM` giúp nâng cao đáng kể chi phí cào dữ liệu tự động (anti-scraping), bảo vệ nội dung ở tầng truyền tải/lưu trữ và làm rối logic giải mã ở client.
 - **Không phải DRM tuyệt đối:** Vì nội dung bắt buộc phải được giải mã để hiển thị trên trình duyệt người dùng, hệ thống không tuyên bố chống chụp màn hình (screenshot) hay sao chép thủ công tuyệt đối; checksum SHA-256 không khóa đóng vai trò kiểm tra toàn vẹn dữ liệu, không thay thế chuẩn AEAD thương mại.
+
+
+---
+
+## 6. Giải thích chi tiết mã nguồn gốc `secure-reader-core.js` (Từng hàm & Từng khối dòng code)
+
+Tệp nguồn [src/vm-engine/src-client/secure-reader-core.js](../src/vm-engine/src-client/secure-reader-core.js) (**512 dòng**) là trái tim bảo mật phía máy khách của Truyen24h. Trước khi phát hành, [compile-secure-vm.ts](../src/vm-engine/compile-secure-vm.ts) sẽ thay thế khóa muối `__VM_SIGNATURE_SALT__` rồi biên dịch toàn bộ tệp này qua **Obscura VM** thành mã bytecode đa hình mã hóa XOR + Base64 tại `src/frontend/public/secure-reader-vm.js` (`101.593 bytes`).
+
+### 6.1. Bảng tổng hợp toàn bộ 14 hàm và 8 khối chức năng
+
+| Khối | Tên hàm / thành phần | Dòng code | Vai trò chính |
+|---|---|---:|---|
+| **0. Khởi tạo** | IIFE `(function(global){ ... })(...)` | `1–2`, `512` | Cô lập toàn bộ biến/hàm nội bộ khỏi `window`, tránh bị truy cập trực tiếp từ DevTools Console. |
+| **1. PRNG & Hoán vị** | `createPrng(seed)` | `5–19` | Bộ sinh số giả ngẫu nhiên tất định **Mulberry32**, khớp từng bit với `MatrixCipherService` ở Backend Java. |
+| | `generatePermutation(size, prng)` | `21–31` | Sinh mảng hoán vị `Int32Array` độ dài `size` bằng thuật toán **Fisher–Yates Shuffle**. |
+| **2. Băm SHA-256** | `sha256Bytes(bytes)` | `34–102` | Cài đặt đầy đủ hàm băm **SHA-256 (RFC-6234)** chạy đồng bộ ngay bên trong bytecode VM. |
+| | `utf8Bytes(str)` | `104–128` | Chuyển chuỗi Unicode/UTF-16 (kể cả tiếng Việt & emoji 4 byte) sang mảng byte UTF-8 chuẩn. |
+| | `sha256(str)` | `130–132` | Hàm tiện ích kết hợp `utf8Bytes` → `sha256Bytes` trả về chuỗi hex 64 ký tự. |
+| **3. Anti-Bot** | `collectFingerprint()` | `135–244` | Thu thập vân tay thiết bị (Screen, Navigator, Canvas, WebGL, Timezone) và chấm điểm nghi ngờ bot (`botScore`, `flags`). |
+| **4. Ký Request** | `SECRET_SALT` & `signReaderRequest(...)` | `247–272` | Ký yêu cầu mở chương bằng SHA-256 gắn khóa muối `VM_SIGNATURE_SALT` khớp 100% `AntiBotSecurityService.java`. |
+| **5. Giải mã ảnh 2D** | `__novm_blitPermutedPixels(...)` *(// @no-vm)* | `274–284` | Vòng lặp sao chép pixel 32-bit (`Uint32Array`) chạy tốc độ native để khôi phục hàng triệu pixel không bị nghẽn VM. |
+| | `decryptToCanvas(...)` | `288–325` | Tái tạo hoán vị `pRow`, `pCol`, tính bảng ánh xạ ngược `origRowMap` trong VM rồi vẽ ảnh gốc lên `<canvas>`. |
+| **6. Giải mã T24C-v1** | `readU32`, `readU64` | `328–337` | Đọc số nguyên không dấu 32-bit và 64-bit theo thứ tự byte Big-Endian từ header gói `.t24c`. |
+| | `mix32`, `permutationSeed`, `keystreamSeed` | `339–356` | Khuếch tán bit (Murmur3 finalizer) sinh hạt giống riêng cho từng vòng hoán vị và dòng khóa. |
+| | `decryptTextBlock(input, seed)` | `358–369` | Giải mã ngược 4 vòng (`round = 3..0`) một khối 64 byte (giải hoán vị → XOR dòng khóa). |
+| | `decodeUtf8(bytes)` | `371–409` | Giải mã mảng byte UTF-8 về chuỗi văn bản, kiểm tra chặt lỗi thiếu byte / overlong / surrogate. |
+| | `decryptChapter(encrypted, metadata)` | `411–475` | Kiểm tra header 68 byte `T24C`, xác minh SHA-256 32 byte, giải mã từng khối và ghép văn bản gốc. |
+| **7. Anti-Debug** | `antiDebugCheck()` | `478–489` | Bẫy đo thời gian thực thi (timing trap) để phát hiện môi trường đặt breakpoint làm chậm luồng VM. |
+| **8. Export API** | `SecurityAPI` (`__TRUYEN24H_VM_CORE__`) | `492–510` | Chỉ xuất đúng 5 phương thức công khai ra `window`/`globalThis`, giữ kín toàn bộ hàm lõi bên trong closure. |
+
+---
+
+### 6.2. Phân tích chi tiết từng dòng / khối dòng code
+
+#### Khối 1 — Bộ sinh số giả ngẫu nhiên Mulberry32 & Hoán vị Fisher–Yates (`dòng 1–31`)
+- **Dòng `1–2` & `512`:** Bọc toàn bộ mã trong IIFE `(function(global) { 'use strict'; ... })(typeof window !== 'undefined' ? window : globalThis);` để hoạt động được cả trên trình duyệt (`window`) lẫn môi trường kiểm thử Node.js (`globalThis`), đồng thời ẩn mọi biến nội bộ khỏi scope toàn cục.
+- **Dòng `5–19` (`createPrng`):**
+  - `dòng 6`: `var s = (typeof seed === 'number' ? seed : 12345678) >>> 0;` — ép `seed` về số nguyên không dấu 32-bit (tránh lỗi dấu âm của JavaScript).
+  - `dòng 9–10`: `s = (s + 0x6d2b79f5) | 0;` — cộng hằng số bước nhảy Weyl của Mulberry32 và giữ trong miền int32.
+  - `dòng 11–12`: `Math.imul(s ^ (s >>> 15), 1 | s)` và `Math.imul(t ^ (t >>> 7), 61 | t)` — nhân 32-bit chính xác theo bit (khớp tuyệt đối với phép nhân `int` 32-bit trong Java `MatrixCipherService`).
+  - `dòng 13`: `((t ^ (t >>> 14)) >>> 0) / 4294967296;` — chuẩn hóa kết quả về số thực đều trong nửa khoảng `[0, 1)`.
+  - `dòng 15–17`: `nextInt(max)` nhân với `max` rồi `Math.floor` để lấy chỉ số ngẫu nhiên trong `[0, max - 1]`.
+- **Dòng `21–31` (`generatePermutation`):**
+  - `dòng 22–23`: Khởi tạo mảng đơn vị `[0, 1, 2, ..., size - 1]` bằng `Int32Array` (tối ưu bộ nhớ và tốc độ truy cập).
+  - `dòng 24–29`: Vòng lặp **Fisher–Yates** chạy ngược từ `size - 1` về `1`, hoán đổi `perm[i]` với `perm[j]` (`0 <= j <= i`) tạo ra một song ánh (bijection) tất định hoàn toàn phụ thuộc `prng`.
+
+#### Khối 2 — Hàm băm SHA-256 thuần bên trong VM (`dòng 33–132`)
+- **Lý do cài đặt thuần thay vì dùng `window.crypto.subtle.digest`:** (1) `crypto.subtle` chạy bất đồng bộ (`Promise`) và không tồn tại trên HTTP không phải localhost; (2) Tự cài đặt trong VM khiến toàn bộ bước tính chữ ký Anti-Bot và checksum `.t24c` bị biên dịch thành bytecode khó bị hook/chặn sửa ở trình duyệt.
+- **Dòng `35–46`:** Khai báo 64 hằng số vòng `K[0..63]` (phần thập phân căn bậc ba của 64 số nguyên tố đầu) và 8 thanh ghi khởi tạo `H[0..7]` theo chuẩn **FIPS 180-4 / RFC-6234**.
+- **Dòng `48–54`:** Đóng gói mảng byte đầu vào thành các từ 32-bit Big-Endian (`words[i >> 2] |= bytes[i] << (24 - (i % 4) * 8)`), chèn bit đệm `0x80` và ghi tổng độ dài bit `len` vào cuối khối 512-bit.
+- **Dòng `56–91`:** Với mỗi khối 512-bit (16 từ 32-bit):
+  - `dòng 60–66`: Mở rộng lịch thông điệp `W[0..63]` bằng hai hàm xoay bit `s0`, `s1`.
+  - `dòng 67–82`: 64 vòng nén chính sử dụng hàm `S1`, hàm chọn `ch = (e & f) ^ (~e & g)`, hàm `S0` và hàm đa số `maj = (a & b) ^ (a & c) ^ (b & c)`, cập nhật 8 biến trạng thái `a..h`.
+  - `dòng 83–90`: Cộng dồn `a..h` vào `H[0..7]` theo modulo $2^{32}$ (`| 0`).
+- **Dòng `93–101`:** Chuyển 8 từ 32-bit `H[0..7]` thành chuỗi thập lục phân 64 ký tự (mỗi lần dịch `j * 4` lấy 4 bit nibble).
+- **Dòng `104–128` (`utf8Bytes`):** Mã hóa chuỗi JavaScript sang UTF-8 chuẩn (1 byte ASCII `< 0x80`, 2 byte `< 0x800`, 3 byte BMP, và 4 byte cho cặp surrogate UTF-16 `0xD800–0xDFFF`; ký tự lỗi thay bằng `U+FFFD` `[0xEF, 0xBF, 0xBD]`).
+
+#### Khối 3 — Vân tay thiết bị & Phát hiện Bot (`dòng 134–244`)
+- **Dòng `136–138`:** Khởi tạo mảng thành phần vân tay `components`, điểm nghi ngờ bot `botScore = 0` và danh sách cờ vi phạm `flags`.
+- **Dòng `141–152`:** Thu thập thông số màn hình (`screen.width x height x colorDepth`) và thuộc tính trình duyệt (`userAgent`, `language`, `hardwareConcurrency`, `deviceMemory`, `platform`).
+- **Dòng `154–165` (Kiểm tra Navigator):**
+  - `navigator.webdriver === true` (Selenium/Playwright/Puppeteer mặc định) → cộng **+60 điểm** (`webdriver_true`).
+  - Không có ngôn ngữ (`!navigator.languages || length === 0`) → cộng **+20 điểm** (`no_languages`).
+  - Trình duyệt desktop có `0` plugin → cộng **+15 điểm** (`zero_plugins`).
+- **Dòng `169–182` (Kiểm tra biến toàn cục automation):**
+  - Phát hiện `window.__nightmare`, `callPhantom`, `_phantom`, `__selenium_evaluate` hoặc `document.__webdriver_evaluate` → cộng **+90 điểm** (`automation_globals` / `doc_webdriver`).
+  - Cửa sổ kích thước `0×0` (headless browser) → cộng **+40 điểm** (`zero_window`).
+- **Dòng `185–204` (Canvas Fingerprint):** Vẽ hình chữ nhật màu `#f60` và dòng chữ `"Truyen24h Security <canvas> 1.0"` lên canvas ẩn `200×50`, xuất `toDataURL()` rồi lấy 16 ký tự đầu mã băm SHA-256 làm đặc trưng GPU/font của máy.
+- **Dòng `207–226` (WebGL Fingerprint):** Lấy `UNMASKED_VENDOR_WEBGL` và `UNMASKED_RENDERER_WEBGL`; nếu phát hiện trình dựng phần mềm headless (`swiftshader`, `llvmpipe`, `virtualbox`) → cộng **+30 điểm** (`headless_gl_renderer`).
+- **Dòng `229–243`:** Gắn thêm múi giờ (`Intl.DateTimeFormat().resolvedOptions().timeZone`), nối tất cả bằng dấu `;` rồi băm `sha256(rawString)` trả về `{ fingerprint, botScore, flags, rawSummary }`.
+
+#### Khối 4 — Ký yêu cầu mở chương Anti-Bot (`dòng 246–272`)
+- **Dòng `247`:** `var SECRET_SALT = __VM_SIGNATURE_SALT__;` — khi biên dịch bằng `compile-secure-vm.ts`, placeholder này được thay bằng giá trị `VM_SIGNATURE_SALT` trong `.env` và mã hóa vào bảng hằng của bytecode VM.
+- **Dòng `249–272` (`signReaderRequest`):**
+  - `dòng 250–252`: Nếu chưa có `fpInfo`, tự gọi `collectFingerprint()`.
+  - `dòng 253–262`: Ghép chuỗi đúng định dạng `fingerprint:timestamp:chapterId:nonce:botScore:SECRET_SALT` rồi băm `sha256(payload)` — khớp 100% công thức xác minh bên `AntiBotSecurityService.java`.
+  - `dòng 264–271`: Trả về gói dữ liệu ký gửi lên `POST /api/chapters/{id}/access`.
+
+#### Khối 5 — Giải mã ảnh Ma trận Hoán vị 2D lên HTML5 Canvas (`dòng 274–325`)
+- **Dòng `274–284` (`// @no-vm` — `__novm_blitPermutedPixels`):**
+  - Chú thích `// @no-vm` báo cho trình biên dịch Obscura giữ hàm này ở tốc độ JavaScript native thay vì chạy vòng lặp thông dịch bytecode cho hàng triệu pixel (giúp giải mã ảnh `800×1200` chỉ mất ~229 ms thay vì nhiều giây).
+  - `dòng 276–277`: Tạo view `Uint32Array` trỏ trực tiếp vào cùng vùng nhớ `ArrayBuffer` của ảnh xáo trộn `C` và ảnh đích `A` → mỗi phép gán sao chép trọn **1 pixel (4 byte RGBA)** cùng lúc thay vì 4 phép gán byte rời.
+  - `dòng 278–283`: Duyệt qua từng cột `c` (`0..N-1`) và hàng `k` (`0..M-1`), thực hiện ánh xạ nghịch đảo chuyển vị + hoán vị trong **1 lượt quét duy nhất**: `A[origRowMap[k] * N + c] = C[srcRowOffset + k]`.
+- **Dòng `288–325` (`decryptToCanvas`):**
+  - `dòng 289–290`: Vì ảnh mã hóa đã qua phép chuyển vị $B = (P_{row} \cdot A)^T$, chiều rộng ảnh xáo trộn là `M = origHeight` và chiều cao ảnh xáo trộn là `N = origWidth`.
+  - `dòng 292–300` *(chạy hoàn toàn trong bytecode VM)*: Khởi tạo `createPrng(seed)` bằng `matrixSeed` nhận từ Backend, tái tạo đúng hai vector hoán vị `pRow` và `pCol` (đều bậc `M`), rồi gộp thành bảng ánh xạ ngược `origRowMap[k] = pRow[pCol[k]]`.
+  - `dòng 303–313`: Nếu đầu vào là thẻ `<img>` (`HTMLImageElement`), vẽ ra một `<canvas>` tạm kích thước `M × N` để trích xuất mảng pixel `ImageData.data`.
+  - `dòng 316–324`: Đặt kích thước thật `N × M` cho `targetCanvas`, cấp phát `outputImgData`, gọi `__novm_blitPermutedPixels(...)` khôi phục 100% pixel gốc và gọi `ctx.putImageData(outputImgData, 0, 0)` hiển thị lên màn hình (ảnh gốc chỉ tồn tại tạm trong RAM của Canvas).
+
+#### Khối 6 — Giải mã container nhị phân `T24C-v1` (`dòng 327–475`)
+- **Dòng `328–337` (`readU32`, `readU64`):** Đọc số nguyên Big-Endian từ mảng `Uint8Array` (khớp `ByteBuffer` mặc định Big-Endian của Java).
+- **Dòng `339–356` (`mix32`, `permutationSeed`, `keystreamSeed`):** Áp dụng bộ trộn bit Murmur3 (`0x7FEB352D`, `0x846CA68B`, `0x9E3779B9`, `0x85EBCA6B`, `0xC2B2AE35`) để dẫn xuất hạt giống độc lập cho mỗi vòng hoán vị và dòng khóa từ `baseSeed` của từng khối.
+- **Dòng `358–369` (`decryptTextBlock`):** Chạy ngược 4 vòng (`round = 3` về `0`): ở mỗi vòng, đảo ngược phép hoán vị vị trí (`unpermuted[i] = state[permutation[i]]`) rồi XOR ngược với dòng khóa PRNG (`state[j] = unpermuted[j] ^ Math.floor(streamPrng.next() * 256)`).
+- **Dòng `371–409` (`decodeUtf8`):** Chuyển mảng byte kết quả sang chuỗi UTF-8, từ chối mọi chuỗi byte bị cắt cụt, sai bit tiếp nối `(next & 0xc0) !== 0x80`, mã hóa overlong hoặc surrogate không hợp lệ.
+- **Dòng `411–475` (`decryptChapter`):**
+  - `dòng 412`: Gọi `antiDebugCheck()` kiểm tra môi trường gỡ lỗi.
+  - `dòng 414–423`: Chuẩn hóa đầu vào (`ArrayBuffer`, `TypedArray`, hoặc `Array`) về `Uint8Array`.
+  - `dòng 424–441`: Xác thực 4 byte chữ ký `MAGIC` (`84, 50, 52, 67` = `"T24C"`), `version === 1`, `chapterId === metadata.chapterId`, `blockSize === 64`, `rounds === 4`, giới hạn kích thước an toàn và số lượng `blockSeeds`.
+  - `dòng 443–452`: Ghép 36 byte đầu Header + toàn bộ Payload từ byte `68` trở đi, tính `sha256Bytes(covered)` và đối chiếu từng byte với 32 byte checksum lưu tại vị trí `36..67` — phát hiện ngay nếu bản mã bị sửa đổi.
+  - `dòng 454–474`: Duyệt từng khối từ offset `68`, đọc `index` (4B) và `length` (4B), kiểm tra khớp `blockIndex`, gọi `decryptTextBlock(...)` ghép vào bộ đệm `plaintext` rồi trả về `decodeUtf8(plaintext)`.
+
+#### Khối 7 — Bẫy chống gỡ lỗi theo thời gian (`dòng 477–489`)
+- **Dòng `478–489` (`antiDebugCheck`):** Chạy vòng lặp 5.000 phép toán đơn giản `acc = (acc + ((i * 3) ^ 0x5a)) | 0` (bình thường chỉ mất vài mili-giây). Nếu thời gian đo `Date.now() - t0 > 1500 ms` (dấu hiệu trình duyệt bị tạm dừng bởi breakpoint hoặc stepping trong DevTools), hàm lập tức ném lỗi `Error('Debugger detected')` và dừng giải mã.
+
+#### Khối 8 — Xuất giao diện `SecurityAPI` (`dòng 491–511`)
+- **Dòng `492–499`:** Đóng gói đối tượng `SecurityAPI` phiên bản `'3.0.0'` chỉ phơi bày đúng 5 hàm cần thiết cho Frontend (`getFingerprint`, `signRequest`, `decryptToCanvas`, `decryptChapter`, `checkDebug`).
+- **Dòng `501–510`:** Gán `SecurityAPI` vào `globalThis.__TRUYEN24H_VM_CORE__`, `window.__TRUYEN24H_VM_CORE__` và `global.__TRUYEN24H_VM_CORE__` để Next.js gọi trực tiếp sau khi tải xong `secure-reader-vm.js`.

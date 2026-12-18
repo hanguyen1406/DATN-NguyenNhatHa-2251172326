@@ -140,6 +140,7 @@ export interface AdminUser {
   username: string;
   displayName?: string;
   email?: string | null;
+  avatarUrl?: string | null;
   role: BackendRole | string;
   status: UserStatus | string;
   createdAt?: string;
@@ -151,11 +152,16 @@ export interface AdminComment {
   typeId: string;
   parentId?: number;
   username: string;
+  displayName?: string | null;
+  avatarUrl?: string | null;
   userId?: number | null;
   content: string;
   likes?: number;
   status: CommentStatus | string;
   createdAt?: string;
+  mangaSlug?: string | null;
+  mangaTitle?: string | null;
+  chapterTitle?: string | null;
 }
 
 export interface AuditLog {

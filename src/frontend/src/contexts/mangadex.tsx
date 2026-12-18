@@ -1,7 +1,9 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useState } from "react";
-import { uniq } from "lodash";
+function uniqIds(ids: string[]): string[] {
+  return Array.from(new Set(ids));
+}
 
 import {
   ExtendManga,
@@ -48,7 +50,7 @@ export const MangadexContextProvider = ({
         options.includes = [MangadexApi.Static.Includes.COVER_ART];
       }
       if (options.ids) {
-        options.ids = uniq(
+        options.ids = uniqIds(
           options.ids.filter((id) => {
             if (!mangas[id]) return true;
             if (options.includes?.length === 1) return false;
@@ -133,7 +135,7 @@ export const MangadexContextProvider = ({
 
   const updateMangaStatistics = useCallback(
     async (options: MangadexApi.Statistic.GetMangasStatisticRequestOptions) => {
-      options.manga = uniq(options.manga.filter((id) => !mangaStatistics[id]));
+      options.manga = uniqIds(options.manga.filter((id) => !mangaStatistics[id]));
       if (options.manga.length === 0) return;
       try {
         const { data } =

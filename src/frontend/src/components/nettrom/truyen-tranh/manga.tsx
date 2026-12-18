@@ -255,11 +255,11 @@ export default function Manga({
             </div>
 
             {/* Right Column: Meta Info */}
-            <div className="flex flex-col">
+            <div className="flex min-w-0 flex-col">
               {/* Title */}
               <h1
                 className={cn(
-                  "mb-4 text-center font-bold tracking-tight text-foreground md:text-left",
+                  "mb-4 break-words text-center font-bold tracking-tight text-foreground [overflow-wrap:anywhere] md:text-left",
                   title.length < 50 && "text-3xl md:text-4xl lg:text-5xl",
                   title.length >= 50 &&
                     title.length < 100 &&
@@ -280,7 +280,9 @@ export default function Manga({
                     <span className="font-medium text-foreground">
                       Tên khác:
                     </span>
-                    <span className="italic">{altTitles.join(", ")}</span>
+                    <span className="min-w-0 break-words italic [overflow-wrap:anywhere]">
+                      {altTitles.join(", ")}
+                    </span>
                   </div>
                 )}
 
@@ -316,7 +318,7 @@ export default function Manga({
                     <span className="w-28 shrink-0 font-medium text-muted-foreground">
                       Tác giả
                     </span>
-                    <span className="font-medium">
+                    <span className="min-w-0 break-words font-medium [overflow-wrap:anywhere]">
                       {manga?.author?.attributes
                         ? manga?.author?.attributes.name
                         : "N/A"}{" "}

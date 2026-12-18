@@ -29,13 +29,22 @@ export const LayoutWrapper = async ({
   id: string;
 }) => {
   const settings = await detectSettings();
+  const hasRealGtm =
+    Boolean(Constants.GTM_ID) &&
+    /^GTM-[A-Z0-9]+$/.test(Constants.GTM_ID) &&
+    Constants.GTM_ID !== "GTM-TRUYEN24H";
+
   return (
     <html lang="vi" className="dark" suppressHydrationWarning>
-      <GoogleTagManager gtmId={Constants.GTM_ID} />
+      {hasRealGtm && <GoogleTagManager gtmId={Constants.GTM_ID} />}
       <head>
-        <link rel="dns-prefetch" href="https://www.google.com" />
-        <link rel="dns-prefetch" href="https://www.gstatic.com" />
-        <script src="/secure-reader-vm.js" />
+        {hasRealGtm && (
+          <>
+            <link rel="dns-prefetch" href="https://www.google.com" />
+            <link rel="dns-prefetch" href="https://www.gstatic.com" />
+          </>
+        )}
+        <script src="/secure-reader-vm.js" defer />
       </head>
       <body data-layout-id={props.id}>
         <SettingsProvider settings={settings}>

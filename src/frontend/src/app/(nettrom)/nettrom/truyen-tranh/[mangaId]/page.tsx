@@ -1,4 +1,4 @@
-import { MangadexApi } from "@/api";
+import { AppApi, MangadexApi } from "@/api";
 import CommentSection from "@/components/nettrom/binh-luan/comment-section";
 import TopTitles from "@/components/nettrom/trang-chu/top-titles";
 import Manga from "@/components/nettrom/truyen-tranh/manga";
@@ -7,27 +7,13 @@ import { Utils } from "@/utils";
 import { MangaDexError } from "@/api/mangadex/util";
 import { notFound } from "next/navigation";
 
-const BACKEND_URL = process.env.BACKEND_INTERNAL_URL || "http://localhost:8080";
-
-async function fetchInternalManga(slug: string) {
-  try {
-    const res = await fetch(`${BACKEND_URL}/api/manga/${slug}`, { cache: "no-store" });
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch (e) {
-    console.error("Failed to fetch internal manga:", e);
-  }
-  return null;
-}
-
 export default async function TruyenTranh({
   params,
 }: {
   params: { mangaId: string };
 }) {
   // 1. Try internal backend first
-  const internal = await fetchInternalManga(params.mangaId);
+  const internal = await AppApi.Manga.getMangaBySlugOrNull(params.mangaId);
   if (internal) {
     const mockManga: any = {
       id: internal.slug,

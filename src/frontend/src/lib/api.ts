@@ -11,7 +11,7 @@ import {
   VerifiedReaderSession,
   DecryptedReaderChapter,
 } from "@/types/reader";
-import { axios } from "@/api/core/axios";
+import { AppApi } from "@/api";
 import { Constants } from "@/constants";
 import { getAccessToken } from "@/lib/auth";
 import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
@@ -33,34 +33,23 @@ export function isReaderChapterId(chapterId: string | null): chapterId is string
 }
 
 export async function fetchAllMangas(): Promise<MangaDto[]> {
-  const res = await fetch(`${getBackendBaseUrl()}/api/manga`, { cache: "no-store" });
-  if (!res.ok) throw new Error("Failed to fetch mangas");
-  return res.json();
+  return AppApi.Manga.getAllMangas();
 }
 
 export async function fetchFeaturedMangas(): Promise<MangaDto[]> {
-  const res = await fetch(`${getBackendBaseUrl()}/api/manga/featured`, {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error("Failed to fetch featured mangas");
-  return res.json();
+  return AppApi.Manga.getFeaturedMangas();
 }
 
 export async function fetchLatestMangas(): Promise<MangaDto[]> {
-  const res = await fetch(`${getBackendBaseUrl()}/api/manga/latest`, { cache: "no-store" });
-  if (!res.ok) throw new Error("Failed to fetch latest mangas");
-  return res.json();
+  return AppApi.Manga.getLatestMangas();
 }
 
 export async function fetchMangaBySlug(slug: string): Promise<MangaDto> {
-  const res = await fetch(`${getBackendBaseUrl()}/api/manga/${slug}`, { cache: "no-store" });
-  if (!res.ok) throw new Error("Failed to fetch manga detail");
-  return res.json();
+  return AppApi.Manga.getMangaBySlug(slug);
 }
 
 export async function fetchAntiBotStats(): Promise<AntiBotStats> {
-  const { data } = await axios.get<AntiBotStats>("/api/admin/antibot/stats");
-  return data;
+  return AppApi.Reader.getAntiBotStats();
 }
 
 /**
@@ -111,9 +100,7 @@ export async function verifyChapterSessionWithVM(
   };
 
   try {
-    const { data } = await axios.post<unknown>("/api/reader/verify-session", payload, {
-      signal,
-    });
+    const data = await AppApi.Reader.verifySession(payload, signal);
     return validateReaderSession(data, Number(chapterId));
   } catch (error) {
     if (error instanceof ReaderError) throw error;
@@ -127,11 +114,7 @@ export async function authorizeChapterPreview(
   signal?: AbortSignal,
 ): Promise<ReaderPreviewAuthorization> {
   try {
-    const { data } = await axios.post<ReaderPreviewAuthorization>(
-      `/api/author/chapters/${encodeURIComponent(String(chapterId))}/preview`,
-      {},
-      { signal },
-    );
+    const data = await AppApi.Reader.authorizePreview(chapterId, signal);
     if (
       !data ||
       typeof data.previewUrl !== "string" ||
@@ -163,10 +146,7 @@ export async function fetchReaderChapterDetail(
 ): Promise<ReaderChapterDetail> {
   const { preview = false, signal } = options;
   try {
-    const { data } = await axios.get<ReaderChapterDetail>(
-      `/api/chapter/${encodeURIComponent(chapterId)}`,
-      { params: preview ? { preview: true } : undefined, signal },
-    );
+    const data = await AppApi.Reader.getChapterDetail(chapterId, { preview, signal });
     return validateReaderChapterDetail(data, Number(chapterId));
   } catch (error) {
     if (error instanceof ReaderError) throw error;
@@ -224,11 +204,7 @@ export async function fetchReadingProgress(
   chapterId: string,
   signal?: AbortSignal,
 ): Promise<ReadingProgressResponse> {
-  const { data } = await axios.get<ReadingProgressResponse>(
-    `/api/user/reading-progress/${encodeURIComponent(chapterId)}`,
-    { signal },
-  );
-  return data;
+  return AppApi.Reader.getReadingProgress(chapterId, signal);
 }
 
 export async function saveReadingProgress(
@@ -236,12 +212,7 @@ export async function saveReadingProgress(
   signal?: AbortSignal,
 ): Promise<ReadingProgressResponse> {
   try {
-    const { data } = await axios.put<ReadingProgressResponse>(
-      "/api/user/reading-progress",
-      payload,
-      { signal },
-    );
-    return data;
+    return await AppApi.Reader.updateReadingProgress(payload, signal);
   } catch (error) {
     throw normalizeReaderError(error, "Không thể lưu tiến độ đọc");
   }

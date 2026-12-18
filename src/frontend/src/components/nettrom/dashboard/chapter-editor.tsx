@@ -26,7 +26,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { axios } from "@/api/core/axios";
+import { AppApi } from "@/api";
 import { Alert } from "@/components/nettrom/Alert";
 import { Button } from "@/components/nettrom/Button";
 import Input from "@/components/nettrom/input";
@@ -199,22 +199,10 @@ function DecryptedPageThumb({
         return;
       }
       try {
-        const isDirectUrl = /^https?:\/\//i.test(page.scrambledImageUrl);
-        const blob: Blob = isDirectUrl
-          ? await fetch(page.scrambledImageUrl, {
-              mode: "cors",
-              credentials: "omit",
-              signal: abortController.signal,
-            }).then((res) => {
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
-              return res.blob();
-            })
-          : (
-              await axios.get<Blob>(page.scrambledImageUrl, {
-                responseType: "blob",
-                signal: abortController.signal,
-              })
-            ).data;
+        const blob = await AppApi.Reader.fetchScrambledPageBlob(
+          page.scrambledImageUrl,
+          abortController.signal,
+        );
 
         if (cancelled) return;
         srcObjectUrl = URL.createObjectURL(blob);
