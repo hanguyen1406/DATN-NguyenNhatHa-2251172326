@@ -39,6 +39,8 @@ import java.util.stream.Collectors;
 public class ContentManagementService {
 
     private static final Set<String> COVER_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
+    private static final Set<String> COVER_CONTENT_TYPES = Set.of("image/jpeg", "image/jpg", "image/png", "image/webp");
+    private static final Pattern SAFE_SLUG_PATTERN = Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
     private static final Set<String> VALID_VISIBILITIES = Set.of("DRAFT", "HIDDEN", "PUBLISHED");
     private static final Set<String> VALID_CHAPTER_STATUSES = Set.of("DRAFT", "PUBLISHED");
 
@@ -70,9 +72,20 @@ public class ContentManagementService {
         if (title.isEmpty()) throw ApiException.badRequest("Tiêu đề truyện không được rỗng");
 
         String slug = string(body, "slug").trim();
-        if (slug.isEmpty()) slug = generateSlug(title);
+        if (slug.isEmpty()) {
+            slug = generateSlug(title);
+        } else {
+            slug = slug.toLowerCase(Locale.ROOT);
+            if (slug.length() > 160 || !SAFE_SLUG_PATTERN.matcher(slug).matches()) {
+                throw ApiException.badRequest("Slug truyện chỉ được gồm chữ thường không dấu, số và dấu gạch ngang");
+            }
+        }
         if (mangaRepository.findBySlug(slug).isPresent()) {
             slug = slug + "-" + System.currentTimeMillis() % 10000;
+        }
+        String coverUrl = string(body, "coverUrl").trim();
+        if (!coverUrl.isEmpty() && !isSafeCoverUrl(coverUrl)) {
+            throw ApiException.badRequest("Đường dẫn ảnh bìa không hợp lệ");
         }
 
         Long ownerId = actor.getId();
@@ -135,10 +148,19 @@ public class ContentManagementService {
             throw ApiException.badRequest("Tiêu đề truyện không được rỗng");
         }
         if (body.containsKey("slug")) {
-            String slug = string(body, "slug").trim();
+            String slug = string(body, "slug").trim().toLowerCase(Locale.ROOT);
             if (slug.isEmpty()) throw ApiException.badRequest("Slug truyện không được rỗng");
+            if (slug.length() > 160 || !SAFE_SLUG_PATTERN.matcher(slug).matches()) {
+                throw ApiException.badRequest("Slug truyện chỉ được gồm chữ thường không dấu, số và dấu gạch ngang");
+            }
             if (mangaRepository.findBySlug(slug).filter(candidate -> !candidate.getId().equals(id)).isPresent()) {
                 throw ApiException.conflict("Slug truyện đã tồn tại");
+            }
+        }
+        if (body.containsKey("coverUrl")) {
+            String coverUrl = string(body, "coverUrl").trim();
+            if (!coverUrl.isEmpty() && !isSafeCoverUrl(coverUrl)) {
+                throw ApiException.badRequest("Đường dẫn ảnh bìa không hợp lệ");
             }
         }
         if (body.containsKey("visibility")) {
@@ -152,9 +174,9 @@ public class ContentManagementService {
         List<Category> categories = categoryIds == null ? null : categoryService.findCategoriesByIds(categoryIds);
 
         if (body.containsKey("title")) manga.setTitle(string(body, "title").trim());
-        if (body.containsKey("slug")) manga.setSlug(string(body, "slug").trim());
+        if (body.containsKey("slug")) manga.setSlug(string(body, "slug").trim().toLowerCase(Locale.ROOT));
         if (body.containsKey("description")) manga.setDescription(string(body, "description"));
-        if (body.containsKey("coverUrl")) manga.setCoverUrl(string(body, "coverUrl"));
+        if (body.containsKey("coverUrl")) manga.setCoverUrl(string(body, "coverUrl").trim());
         if (body.containsKey("author")) manga.setAuthor(string(body, "author"));
         if (body.containsKey("artist")) manga.setArtist(string(body, "artist"));
         if (body.containsKey("status")) manga.setStatus(string(body, "status"));
@@ -207,6 +229,11 @@ public class ContentManagementService {
         if (file.getSize() > 5 * 1024 * 1024) throw ApiException.badRequest("Ảnh bìa không được vượt quá 5 MB");
         String extension = getFileExtension(file.getOriginalFilename());
         if (!COVER_EXTENSIONS.contains(extension)) throw ApiException.badRequest("Chỉ chấp nhận JPG, PNG hoặc WEBP");
+        String contentType = file.getContentType();
+        if (contentType != null && !contentType.isBlank()
+                && !COVER_CONTENT_TYPES.contains(contentType.toLowerCase(Locale.ROOT))) {
+            throw ApiException.badRequest("Loại tệp ảnh bìa không hợp lệ");
+        }
         String fileName = UUID.randomUUID() + "." + extension;
         String objectName = "covers/" + fileName;
         try {
@@ -622,6 +649,13 @@ public class ContentManagementService {
     private String getFileExtension(String filename) {
         if (filename == null || filename.lastIndexOf('.') < 0) return "";
         return filename.substring(filename.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+    }
+
+    private boolean isSafeCoverUrl(String url) {
+        if (url.length() > 1000 || url.contains("..")) return false;
+        if (url.startsWith("/api/images/cover/") || url.startsWith("/images/")) return true;
+        String lower = url.toLowerCase(Locale.ROOT);
+        return lower.startsWith("https://") || lower.startsWith("http://");
     }
 
     private String generateSlug(String input) {

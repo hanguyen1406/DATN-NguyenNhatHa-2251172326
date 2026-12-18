@@ -11,8 +11,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 @Service
@@ -21,17 +23,26 @@ import java.util.regex.Pattern;
 public class AuthService {
 
     private static final Pattern USERNAME_PATTERN = Pattern.compile("^[A-Za-z0-9_.-]{3,50}$");
+    private static final long LOGIN_WINDOW_MS = 60_000L;
+    private static final int MAX_FAILED_LOGINS_PER_WINDOW = 20;
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final Map<String, FailedLoginWindow> failedLogins = new ConcurrentHashMap<>();
 
     public AuthResponse login(AuthRequest request) {
         if (request == null || request.getUsername() == null || request.getPassword() == null) {
             throw ApiException.badRequest("Vui lòng nhập tên đăng nhập và mật khẩu");
         }
-        Optional<User> userOpt = userRepository.findByUsername(request.getUsername().trim());
+        String normalizedUsername = request.getUsername().trim();
+        String rateKey = normalizedUsername.toLowerCase(Locale.ROOT);
+        if (isLoginRateLimited(rateKey)) {
+            throw ApiException.tooManyRequests("Đăng nhập sai quá nhiều lần, vui lòng thử lại sau 1 phút");
+        }
+        Optional<User> userOpt = userRepository.findByUsername(normalizedUsername);
         if (userOpt.isEmpty() || !passwordEncoder.matches(request.getPassword(), userOpt.get().getPassword())) {
+            recordFailedLogin(rateKey);
             throw ApiException.unauthorized(
                     "Tên đăng nhập hoặc mật khẩu không đúng",
                     AuthResponse.builder().message("Tên đăng nhập hoặc mật khẩu không đúng").build());
@@ -42,7 +53,42 @@ public class AuthService {
                     "Tài khoản đã bị khóa",
                     AuthResponse.builder().message("Tài khoản đã bị khóa").build());
         }
+        failedLogins.remove(rateKey);
         return buildAuthResponse(user, "Đăng nhập thành công");
+    }
+
+    private boolean isLoginRateLimited(String key) {
+        FailedLoginWindow window = failedLogins.get(key);
+        if (window == null) return false;
+        if (System.currentTimeMillis() - window.windowStart > LOGIN_WINDOW_MS) {
+            failedLogins.remove(key);
+            return false;
+        }
+        return window.attempts >= MAX_FAILED_LOGINS_PER_WINDOW;
+    }
+
+    private void recordFailedLogin(String key) {
+        long now = System.currentTimeMillis();
+        failedLogins.compute(key, (ignored, current) -> {
+            if (current == null || now - current.windowStart > LOGIN_WINDOW_MS) {
+                return new FailedLoginWindow(now, 1);
+            }
+            current.attempts++;
+            return current;
+        });
+        if (failedLogins.size() > 10_000) {
+            failedLogins.entrySet().removeIf(entry -> now - entry.getValue().windowStart > LOGIN_WINDOW_MS * 2);
+        }
+    }
+
+    private static final class FailedLoginWindow {
+        private final long windowStart;
+        private int attempts;
+
+        private FailedLoginWindow(long windowStart, int attempts) {
+            this.windowStart = windowStart;
+            this.attempts = attempts;
+        }
     }
 
     @Transactional

@@ -21,6 +21,8 @@ import com.truyen24h.repository.ReadingHistoryRepository;
 import com.truyen24h.repository.ReadingProgressRepository;
 import com.truyen24h.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,6 +77,10 @@ public class AdminManagementService {
             throw ApiException.badRequest("Vai trò không hợp lệ");
         }
         if ("ROLE_ADMIN".equals(user.getRole()) && !role.equals("ROLE_ADMIN")
+                && isCurrentActor(user.getId())) {
+            throw ApiException.badRequest("Không thể tự hạ quyền tài khoản quản trị đang đăng nhập");
+        }
+        if ("ROLE_ADMIN".equals(user.getRole()) && !role.equals("ROLE_ADMIN")
                 && "ACTIVE".equalsIgnoreCase(user.getStatus())
                 && activeAdmins.size() <= 1) {
             throw ApiException.badRequest("Không thể hạ quyền quản trị viên cuối cùng");
@@ -93,6 +99,9 @@ public class AdminManagementService {
         String status = rawStatus == null ? "" : rawStatus.toUpperCase();
         if (!Set.of("ACTIVE", "LOCKED").contains(status)) {
             throw ApiException.badRequest("Trạng thái không hợp lệ");
+        }
+        if ("LOCKED".equals(status) && isCurrentActor(user.getId())) {
+            throw ApiException.badRequest("Không thể tự khóa tài khoản đang đăng nhập");
         }
         if ("ROLE_ADMIN".equals(user.getRole()) && status.equals("LOCKED")
                 && "ACTIVE".equalsIgnoreCase(user.getStatus())
@@ -140,6 +149,9 @@ public class AdminManagementService {
     public Map<String, Object> deleteUser(Long id) {
         List<User> activeAdmins = userRepository.lockActiveUsersByRole("ROLE_ADMIN", "ACTIVE");
         User user = userRepository.findById(id).orElseThrow(ApiException::notFound);
+        if (isCurrentActor(user.getId())) {
+            throw ApiException.badRequest("Không thể tự xóa tài khoản đang đăng nhập");
+        }
         if ("ROLE_ADMIN".equals(user.getRole()) && "ACTIVE".equalsIgnoreCase(user.getStatus())
                 && activeAdmins.size() <= 1) {
             throw ApiException.badRequest("Không thể xóa quản trị viên đang hoạt động cuối cùng");
@@ -232,6 +244,14 @@ public class AdminManagementService {
             item.put("chapterTitle", chapterTitle);
             return item;
         }).toList();
+    }
+
+    private boolean isCurrentActor(Long targetUserId) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof User currentUser) {
+            return targetUserId != null && targetUserId.equals(currentUser.getId());
+        }
+        return false;
     }
 
     private Long parsePositiveLong(String raw) {

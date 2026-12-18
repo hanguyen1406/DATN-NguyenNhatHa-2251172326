@@ -58,6 +58,7 @@ public class CommentService {
                 .findRecentVisibleComments(PageRequest.of(0, safeLimit))
                 .getContent()
                 .stream()
+                .filter(this::isTargetVisible)
                 .map(comment -> mapCommentToDto(comment, false))
                 .toList();
         return Map.of("comments", comments, "data", comments);
@@ -107,8 +108,12 @@ public class CommentService {
         String content = body.get("content") == null ? "" : body.get("content").toString().trim();
         if (content.isEmpty() || content.length() > 5000) throw ApiException.badRequest("Nội dung bình luận không hợp lệ");
         Comment comment = commentRepository.findById(id).orElseThrow(ApiException::notFound);
-        if (!Objects.equals(comment.getUserId(), user.getId()) && !"ROLE_ADMIN".equals(user.getRole())) {
+        boolean isAdmin = "ROLE_ADMIN".equals(user.getRole());
+        if (!Objects.equals(comment.getUserId(), user.getId()) && !isAdmin) {
             throw ApiException.forbidden("Bạn không thể sửa bình luận này");
+        }
+        if (!isAdmin && !"VISIBLE".equals(comment.getStatus())) {
+            throw ApiException.forbidden("Không thể chỉnh sửa bình luận đã bị ẩn hoặc xóa");
         }
         comment.setContent(content);
         commentRepository.save(comment);
@@ -120,8 +125,12 @@ public class CommentService {
         Long id = parseId(body.get("id"), null);
         if (id == null) throw ApiException.badRequest("Mã bình luận không hợp lệ");
         Comment comment = commentRepository.findById(id).orElseThrow(ApiException::notFound);
-        if (!Objects.equals(comment.getUserId(), user.getId()) && !"ROLE_ADMIN".equals(user.getRole())) {
+        boolean isAdmin = "ROLE_ADMIN".equals(user.getRole());
+        if (!Objects.equals(comment.getUserId(), user.getId()) && !isAdmin) {
             throw ApiException.forbidden("Bạn không thể xóa bình luận này");
+        }
+        if (!isAdmin && !"VISIBLE".equals(comment.getStatus())) {
+            throw ApiException.forbidden("Không thể xóa bình luận đã bị ẩn hoặc xóa");
         }
         comment.setStatus("DELETED");
         commentRepository.save(comment);
@@ -131,6 +140,10 @@ public class CommentService {
     public Map<String, Object> getReplies(Map<String, Object> body) {
         Long parentId = parseId(body.get("parent_id") != null ? body.get("parent_id") : body.get("parentId"), null);
         if (parentId == null) throw ApiException.badRequest("Thiếu bình luận cha");
+        Comment parent = commentRepository.findById(parentId).orElse(null);
+        if (parent == null || !"VISIBLE".equals(parent.getStatus()) || !isTargetVisible(parent)) {
+            return Map.of("replies", List.of(), "last_id", 0L);
+        }
         Long lastId = parseId(body.get("last_id") != null ? body.get("last_id") : body.get("lastId"), 0L);
         int limit = parseLimit(body.get("limit"), 50);
         List<Map<String, Object>> replies = commentRepository

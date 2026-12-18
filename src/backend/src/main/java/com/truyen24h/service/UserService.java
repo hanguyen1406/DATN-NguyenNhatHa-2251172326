@@ -36,6 +36,11 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class UserService {
 
+    private static final java.util.regex.Pattern EMAIL_PATTERN =
+            java.util.regex.Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    private static final Set<String> ALLOWED_IMAGE_CONTENT_TYPES =
+            Set.of("image/jpeg", "image/jpg", "image/png", "image/webp");
+
     private final UserRepository userRepository;
     private final ReadingHistoryRepository readingHistoryRepository;
     private final FollowRepository followRepository;
@@ -247,9 +252,35 @@ public class UserService {
     @Transactional
     public Map<String, Object> updateProfile(Long userId, Map<String, Object> body) {
         User user = findCurrentUser(userId);
-        if (body.containsKey("displayName")) user.setDisplayName(body.get("displayName").toString().trim());
-        if (body.containsKey("email")) user.setEmail(body.get("email").toString().trim());
-        if (body.containsKey("avatarUrl")) user.setAvatarUrl(body.get("avatarUrl").toString().trim());
+        if (body.containsKey("displayName")) {
+            String displayName = value(body.get("displayName")).trim();
+            if (displayName.isEmpty() || displayName.length() > 80) {
+                throw ApiException.badRequest("Tên hiển thị phải có từ 1 đến 80 ký tự");
+            }
+            user.setDisplayName(displayName);
+        }
+        if (body.containsKey("email")) {
+            String email = value(body.get("email")).trim();
+            if (email.isEmpty()) {
+                user.setEmail(null);
+            } else {
+                if (email.length() > 255 || !EMAIL_PATTERN.matcher(email).matches()) {
+                    throw ApiException.badRequest("Email không hợp lệ");
+                }
+                user.setEmail(email);
+            }
+        }
+        if (body.containsKey("avatarUrl")) {
+            String avatarUrl = value(body.get("avatarUrl")).trim();
+            if (avatarUrl.isEmpty()) {
+                user.setAvatarUrl(null);
+            } else {
+                if (!isSafeImageUrl(avatarUrl, "/api/images/avatar/")) {
+                    throw ApiException.badRequest("Đường dẫn ảnh đại diện không hợp lệ");
+                }
+                user.setAvatarUrl(avatarUrl);
+            }
+        }
         userRepository.save(user);
         return Map.of("message", "Đã cập nhật hồ sơ", "user", toMap(toDto(user)));
     }
@@ -266,6 +297,11 @@ public class UserService {
         if (!Set.of("jpg", "jpeg", "png", "webp").contains(extension)) {
             throw ApiException.badRequest("Định dạng ảnh không hợp lệ");
         }
+        String contentType = file.getContentType();
+        if (contentType != null && !contentType.isBlank()
+                && !ALLOWED_IMAGE_CONTENT_TYPES.contains(contentType.toLowerCase(Locale.ROOT))) {
+            throw ApiException.badRequest("Loại tệp ảnh không hợp lệ");
+        }
         String fileName = UUID.randomUUID() + "." + extension;
         String objectName = "avatars/" + fileName;
         storageService.uploadFile(objectName, file.getBytes(), file.getContentType());
@@ -273,6 +309,15 @@ public class UserService {
         user.setAvatarUrl("/api/images/avatar/" + fileName);
         userRepository.save(user);
         return Map.of("message", "Đã cập nhật ảnh đại diện", "avatarUrl", user.getAvatarUrl());
+    }
+
+    private boolean isSafeImageUrl(String url, String allowedLocalPrefix) {
+        if (url.length() > 500) return false;
+        if (url.startsWith(allowedLocalPrefix)) {
+            return !url.contains("..");
+        }
+        String lower = url.toLowerCase(Locale.ROOT);
+        return lower.startsWith("https://") || lower.startsWith("http://");
     }
 
     private User findCurrentUser(Long userId) {
