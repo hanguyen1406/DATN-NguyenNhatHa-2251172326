@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { AppApi } from "@/api";
+import { Select } from "@/components/nettrom/Select";
 import CommentSection from "@/components/nettrom/binh-luan/comment-section";
 import { Constants } from "@/constants";
 import useSecureChapterReader, {
@@ -243,18 +244,18 @@ export default function SecureChapterReader({
             <List size={18} />
             Danh sách chương
           </label>
-          <select
-            id="secure-chapter-select"
-            value={selectedChapter}
-            onChange={(event) => goToChapter(event.target.value)}
-            className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-web-title focus:ring-2 focus:ring-web-title/20"
-          >
-            {detail.chapters.map((chapter) => (
-              <option key={chapter.id} value={chapter.id}>
-                {chapter.title || `Chương ${chapter.chapterNumber}`}
-              </option>
-            ))}
-          </select>
+          <div className="min-w-0 flex-1">
+            <Select
+              id="secure-chapter-select"
+              value={String(selectedChapter)}
+              onValueChange={(value) => goToChapter(value)}
+              placeholder="Chọn chương..."
+              items={detail.chapters.map((chapter) => ({
+                value: String(chapter.id),
+                label: chapter.title || `Chương ${chapter.chapterNumber}`,
+              }))}
+            />
+          </div>
         </div>
       )}
 

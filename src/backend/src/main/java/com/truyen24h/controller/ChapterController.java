@@ -10,6 +10,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,6 +24,7 @@ public class ChapterController {
     private final ChapterAccessService chapterAccessService;
 
     @GetMapping("/{id}")
+    @PreAuthorize("permitAll()")
     public ResponseEntity<?> getChapterDetail(@PathVariable("id") Long id,
                                               @RequestParam(value = "preview", defaultValue = "false") boolean preview,
                                               Authentication authentication) {
@@ -31,6 +33,7 @@ public class ChapterController {
     }
 
     @PostMapping("/{id}/access")
+    @PreAuthorize("hasAnyRole('READER', 'AUTHOR', 'ADMIN')")
     public ResponseEntity<?> requestChapterAccess(@PathVariable("id") Long id,
                                                   @RequestBody(required = false) VerifySignatureRequest request,
                                                   HttpServletRequest servletRequest,
@@ -47,6 +50,7 @@ public class ChapterController {
     }
 
     @GetMapping("/{id}/content")
+    @PreAuthorize("permitAll()")
     public ResponseEntity<?> getEncryptedContent(@PathVariable("id") Long id,
                                                  @RequestHeader(value = "Authorization", required = false) String authorization,
                                                  @RequestHeader(value = "X-Device-Fingerprint", required = false) String fingerprint) {
@@ -62,6 +66,7 @@ public class ChapterController {
     }
 
     @GetMapping("/{id}/pages")
+    @PreAuthorize("hasAnyRole('READER', 'AUTHOR', 'ADMIN')")
     public ResponseEntity<?> getLegacyChapterPages(@PathVariable("id") Long id, Authentication authentication) {
         return ResponseEntity.ok(chapterAccessService.getLegacyChapterPages(id, (User) authentication.getPrincipal()));
     }

@@ -4,12 +4,14 @@ import com.truyen24h.model.User;
 import com.truyen24h.service.BookmarkService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/user/bookmarks")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('READER', 'AUTHOR', 'ADMIN')")
 public class BookmarkController {
 
     private final BookmarkService bookmarkService;

@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import jakarta.annotation.PostConstruct;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -24,6 +25,7 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -106,13 +108,15 @@ public class SecurityConfig {
                             response.getWriter().write("{\"message\":\"Bạn không có quyền thực hiện thao tác này\"}");
                         }))
                 .authorizeHttpRequests(auth -> {
-                    auth.requestMatchers("/api/auth/**").permitAll()
+                    auth.requestMatchers("/api/auth/logout").authenticated()
+                            .requestMatchers("/api/auth/**").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/manga/**", "/api/chapter/*").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/chapters/*/pages").authenticated()
                             .requestMatchers("/api/chapters/*/content").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/chapters/*").permitAll()
-                            .requestMatchers(HttpMethod.GET, "/api/comment", "/api/comment/list", "/api/comment/recent").permitAll()
-                            .requestMatchers(HttpMethod.POST, "/api/comment/fetch-reply").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/comment", "/api/comment/list", "/api/comment/recent",
+                                    "/api/comments", "/api/comments/list", "/api/comments/recent").permitAll()
+                            .requestMatchers(HttpMethod.POST, "/api/comment/fetch-reply", "/api/comments/fetch-reply").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/categories/**", "/api/series/homepage").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/images/cover/**", "/api/images/avatar/**").permitAll()
                             .requestMatchers("/api/admin/**").hasRole("ADMIN")

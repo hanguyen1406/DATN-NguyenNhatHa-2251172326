@@ -7,6 +7,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,6 +19,7 @@ public class ImageController {
     private final ImageService imageService;
 
     @GetMapping("/avatar/{fileName}")
+    @PreAuthorize("permitAll()")
     public ResponseEntity<byte[]> getAvatarImage(@PathVariable("fileName") String fileName) {
         ImageService.ImagePayload payload = imageService.getAvatarImage(fileName);
         return ResponseEntity.ok()
@@ -28,6 +30,7 @@ public class ImageController {
     }
 
     @GetMapping("/cover/{fileName}")
+    @PreAuthorize("permitAll()")
     public ResponseEntity<byte[]> getCoverImage(@PathVariable("fileName") String fileName) {
         ImageService.ImagePayload payload = imageService.getCoverImage(fileName);
         return ResponseEntity.ok()
@@ -38,6 +41,7 @@ public class ImageController {
     }
 
     @GetMapping("/page/{pageId}")
+    @PreAuthorize("hasAnyRole('READER', 'AUTHOR', 'ADMIN')")
     public ResponseEntity<byte[]> getScrambledPageImage(@PathVariable("pageId") Long pageId,
                                                         Authentication authentication) {
         byte[] imageBytes = imageService.getScrambledPageImage(pageId, (User) authentication.getPrincipal());

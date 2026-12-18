@@ -8,7 +8,9 @@ import {
   EyeOff,
   KeyRound,
   LoaderCircle,
+  Lock,
   LogOut,
+  Mail,
   MessageSquare,
   Pencil,
   Plus,
@@ -20,6 +22,7 @@ import {
   ShieldCheck,
   Tags,
   Trash2,
+  Unlock,
   Users,
   X,
 } from "lucide-react";
@@ -74,11 +77,6 @@ const roleItems: { value: BackendRole; label: string }[] = [
   { value: "ROLE_ADMIN", label: "Quản trị viên" },
 ];
 
-const statusItems: { value: UserStatus; label: string }[] = [
-  { value: "ACTIVE", label: "Hoạt động" },
-  { value: "LOCKED", label: "Khóa tài khoản" },
-];
-
 export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,7 +123,7 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
     }
   };
 
-  const handleStatusChange = async (user: AdminUser, status: UserStatus) => {
+  const executeStatusChange = async (user: AdminUser, status: UserStatus) => {
     setBusyAction(`status-${user.id}`);
     setError("");
     setNotice("");
@@ -134,12 +132,34 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
       setUsers((current) =>
         current.map((item) => (item.id === user.id ? { ...item, status } : item)),
       );
-      setNotice(`Đã cập nhật trạng thái của ${user.username}.`);
+      setNotice(
+        status === "LOCKED"
+          ? `Đã khóa tài khoản ${user.username}.`
+          : `Đã mở khóa tài khoản ${user.username}.`,
+      );
+      setUserConfirm(null);
     } catch (updateError) {
       setError(getDashboardErrorMessage(updateError, "Không thể cập nhật trạng thái tài khoản."));
+      setUserConfirm(null);
     } finally {
       setBusyAction("");
     }
+  };
+
+  const handleToggleLock = (user: AdminUser) => {
+    const isLocked = user.status === "LOCKED";
+    const nextStatus: UserStatus = isLocked ? "ACTIVE" : "LOCKED";
+    setUserConfirm({
+      title: isLocked
+        ? `Mở khóa tài khoản “${user.username}”?`
+        : `Khóa tài khoản “${user.username}”?`,
+      description: isLocked
+        ? "Bạn có chắc chắn muốn mở khóa tài khoản này? Người dùng sẽ có thể đăng nhập và sử dụng hệ thống trở lại."
+        : "Bạn có chắc chắn muốn khóa tài khoản này? Toàn bộ phiên đăng nhập hiện tại sẽ bị thu hồi và người dùng không thể đăng nhập.",
+      confirmLabel: isLocked ? "Mở khóa tài khoản" : "Khóa tài khoản",
+      variant: isLocked ? "warning" : "danger",
+      onConfirm: () => executeStatusChange(user, nextStatus),
+    });
   };
 
   const [userConfirm, setUserConfirm] = useState<{
@@ -284,38 +304,73 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
             description="Danh sách tài khoản trả về từ máy chủ đang trống."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-sm">
+          <div className="overflow-hidden rounded-xl border border-neutral-800/80">
+            <table className="w-full table-fixed border-collapse text-left text-sm">
               <caption className="sr-only">Danh sách người dùng và quyền truy cập</caption>
-              <thead className="border-b border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-500">
+              <thead className="border-b border-neutral-800 bg-neutral-900/70 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
                 <tr>
-                  <th scope="col" className="px-3 py-3">Tài khoản</th>
-                  <th scope="col" className="px-3 py-3">Email</th>
-                  <th scope="col" className="px-3 py-3">Vai trò</th>
-                  <th scope="col" className="px-3 py-3">Trạng thái</th>
-                  <th scope="col" className="px-3 py-3">Ngày tạo</th>
-                  <th scope="col" className="px-3 py-3 text-right">Thao tác</th>
+                  <th scope="col" className="w-[23%] px-3 py-3">Tài khoản</th>
+                  <th scope="col" className="w-[27%] px-3 py-3">Email</th>
+                  <th scope="col" className="w-[18%] px-3 py-3">Vai trò</th>
+                  <th scope="col" className="w-[14%] px-3 py-3">Ngày tạo</th>
+                  <th scope="col" className="w-[18%] px-3 py-3 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-800">
+              <tbody className="divide-y divide-neutral-800/80">
                 {paginatedUsers.map((user) => {
                   const self = user.id === currentUserId;
+                  const isLocked = user.status === "LOCKED";
                   const roleBusy = busyAction === `role-${user.id}`;
                   const statusBusy = busyAction === `status-${user.id}`;
                   const deleteBusy = busyAction === `delete-${user.id}`;
                   const sessionBusy = busyAction === `session-${user.id}`;
                   const rowBusy = roleBusy || statusBusy || deleteBusy || sessionBusy;
                   return (
-                    <tr key={user.id} className="align-middle hover:bg-neutral-900/50">
-                      <td className="px-3 py-4">
-                        <p className="font-bold text-white">{user.displayName || user.username}</p>
-                        <p className="mt-0.5 text-xs text-neutral-500">@{user.username} · #{user.id}</p>
-                        {self ? <span className="mt-1 inline-block text-[11px] font-semibold text-web-title">Tài khoản của bạn</span> : null}
+                    <tr
+                      key={user.id}
+                      className={`align-middle transition-colors hover:bg-neutral-900/60 ${isLocked ? "bg-rose-950/10" : ""}`}
+                    >
+                      <td className="px-3 py-3">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <p className="truncate font-bold text-white" title={user.displayName || user.username}>
+                            {user.displayName || user.username}
+                          </p>
+                          {isLocked ? (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300">
+                              <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                              Đã khóa
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-neutral-500">
+                          <span className="truncate">@{user.username}</span>
+                          <span className="shrink-0">· #{user.id}</span>
+                          {self ? (
+                            <span className="shrink-0 rounded-md bg-web-title/15 px-1.5 py-0.5 text-[10px] font-semibold text-web-title">
+                              Bạn
+                            </span>
+                          ) : null}
+                        </div>
                       </td>
-                      <td className="max-w-[220px] break-all px-3 py-4 text-xs text-neutral-400">
-                        {user.email || "Chưa có email"}
+                      <td className="px-3 py-3">
+                        {user.email ? (
+                          <div
+                            className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-900/70 px-2.5 py-1.5 text-xs text-neutral-300"
+                            title={user.email}
+                          >
+                            <Mail className="h-3.5 w-3.5 shrink-0 text-neutral-500" aria-hidden="true" />
+                            <span className="truncate font-mono text-[12px] tracking-tight">
+                              {user.email}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-dashed border-neutral-800 px-2.5 py-1.5 text-xs italic text-neutral-500">
+                            <Mail className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+                            <span className="truncate">Chưa cập nhật</span>
+                          </span>
+                        )}
                       </td>
-                      <td className="px-3 py-4">
+                      <td className="px-3 py-3">
                         <label htmlFor={`user-role-${user.id}`} className="sr-only">
                           Vai trò của {user.username}
                         </label>
@@ -328,61 +383,80 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
                             }
                           }}
                           disabled={roleBusy || statusBusy || deleteBusy}
-                          className="h-9 w-40"
+                          className="h-9 w-full rounded-lg px-2.5 text-xs"
                           items={roleItems}
                         />
                       </td>
-                      <td className="px-3 py-4">
-                        <label htmlFor={`user-status-${user.id}`} className="sr-only">
-                          Trạng thái của {user.username}
-                        </label>
-                        <DashboardSelect
-                          id={`user-status-${user.id}`}
-                          value={user.status}
-                          onChange={(value) => {
-                            if (value === "ACTIVE" || value === "LOCKED") {
-                              void handleStatusChange(user, value);
-                            }
-                          }}
-                          disabled={statusBusy || roleBusy || deleteBusy}
-                          className="h-9 w-36"
-                          items={statusItems}
-                        />
+                      <td className="px-3 py-3 text-xs text-neutral-400">
+                        <span className="block truncate" title={formatDashboardDate(user.createdAt)}>
+                          {formatDashboardDate(user.createdAt)}
+                        </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 text-xs text-neutral-400">
-                        {formatDashboardDate(user.createdAt)}
-                      </td>
-                      <td className="px-3 py-4 text-right">
+                      <td className="px-3 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <Button
                             type="button"
-                            variant="outline"
-                            size="sm"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => void handleResetSession(user)}
                             disabled={rowBusy}
-                            title="Thu hồi toàn bộ JWT & phiên đọc"
+                            aria-label={`Reset phiên của ${user.username}`}
+                            title="Reset phiên (thu hồi toàn bộ JWT & phiên đọc)"
+                            className="text-sky-400 hover:bg-sky-500/10 hover:text-sky-300"
                           >
                             {sessionBusy ? (
                               <LoaderCircle className="animate-spin" aria-hidden="true" />
                             ) : (
                               <LogOut aria-hidden="true" />
                             )}
-                            Reset phiên
                           </Button>
                           <Button
                             type="button"
-                            variant="outline"
-                            size="sm"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => {
                               setPasswordModalUser(user);
                               setNewPassword("");
                               setPasswordError("");
                             }}
                             disabled={rowBusy}
+                            aria-label={`Đổi mật khẩu của ${user.username}`}
                             title="Đặt lại mật khẩu mới"
+                            className="text-indigo-400 hover:bg-indigo-500/10 hover:text-indigo-300"
                           >
                             <KeyRound aria-hidden="true" />
-                            Đổi MK
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleToggleLock(user)}
+                            disabled={(self && !isLocked) || rowBusy}
+                            aria-label={
+                              isLocked
+                                ? `Mở khóa tài khoản ${user.username}`
+                                : `Khóa tài khoản ${user.username}`
+                            }
+                            title={
+                              self && !isLocked
+                                ? "Không thể tự khóa tài khoản của bạn"
+                                : isLocked
+                                  ? "Mở khóa tài khoản"
+                                  : "Khóa tài khoản"
+                            }
+                            className={
+                              isLocked
+                                ? "text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300"
+                                : "text-amber-400 hover:bg-amber-500/10 hover:text-amber-300"
+                            }
+                          >
+                            {statusBusy ? (
+                              <LoaderCircle className="animate-spin" aria-hidden="true" />
+                            ) : isLocked ? (
+                              <Unlock aria-hidden="true" />
+                            ) : (
+                              <Lock aria-hidden="true" />
+                            )}
                           </Button>
                           <Button
                             type="button"
@@ -392,13 +466,13 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
                             disabled={self || rowBusy}
                             aria-label={`Xóa tài khoản ${user.username}`}
                             title={self ? "Không thể xóa tài khoản này" : "Xóa tài khoản"}
-                          className="text-rose-400 hover:text-rose-300"
-                        >
-                          {deleteBusy ? (
-                            <LoaderCircle className="animate-spin" aria-hidden="true" />
-                          ) : (
-                            <Trash2 aria-hidden="true" />
-                          )}
+                            className="text-rose-400 hover:bg-rose-500/10 hover:text-rose-300"
+                          >
+                            {deleteBusy ? (
+                              <LoaderCircle className="animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Trash2 aria-hidden="true" />
+                            )}
                           </Button>
                         </div>
                       </td>
@@ -492,7 +566,11 @@ export function UsersPanel({ currentUserId }: { currentUserId?: number }) {
         description={userConfirm?.description || ""}
         confirmLabel={userConfirm?.confirmLabel}
         variant={userConfirm?.variant || "danger"}
-        busy={busyAction.startsWith("delete-") || busyAction.startsWith("session-")}
+        busy={
+          busyAction.startsWith("delete-") ||
+          busyAction.startsWith("session-") ||
+          busyAction.startsWith("status-")
+        }
         onConfirm={() => {
           if (userConfirm) void userConfirm.onConfirm();
         }}

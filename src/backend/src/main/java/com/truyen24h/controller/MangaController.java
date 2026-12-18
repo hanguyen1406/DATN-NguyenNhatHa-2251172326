@@ -5,6 +5,7 @@ import com.truyen24h.service.MangaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.Set;
 @RestController
 @RequestMapping("/api/manga")
 @RequiredArgsConstructor
+@PreAuthorize("permitAll()")
 public class MangaController {
 
     private static final Set<String> CATALOG_SORT_FIELDS =
