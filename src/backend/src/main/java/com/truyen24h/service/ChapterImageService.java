@@ -6,6 +6,7 @@ import com.truyen24h.repository.ChapterPageRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.imageio.ImageIO;
@@ -29,6 +30,7 @@ import java.util.concurrent.Future;
 @Service
 @RequiredArgsConstructor
 @Slf4j
+@Transactional(readOnly = true)
 public class ChapterImageService {
 
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
@@ -63,10 +65,12 @@ public class ChapterImageService {
         return null;
     }
 
+    @Transactional
     public List<ChapterPage> storeEncryptedPages(Chapter chapter, List<MultipartFile> files) throws IOException {
         return storeEncryptedPages(chapter, files, true);
     }
 
+    @Transactional
     public List<ChapterPage> storeEncryptedPages(Chapter chapter, List<MultipartFile> files, boolean replaceExisting) throws IOException {
         List<ChapterPage> existingPages = chapterPageRepository.findByChapterIdOrderByPageNumberAsc(chapter.getId());
         List<String> oldPaths = List.of();
@@ -223,6 +227,7 @@ public class ChapterImageService {
         return savedPages;
     }
 
+    @Transactional
     public boolean deleteSinglePage(Chapter chapter, Long pageId) {
         List<ChapterPage> pages = chapterPageRepository.findByChapterIdOrderByPageNumberAsc(chapter.getId());
         ChapterPage target = pages.stream().filter(p -> p.getId().equals(pageId)).findFirst().orElse(null);
@@ -251,6 +256,7 @@ public class ChapterImageService {
         return true;
     }
 
+    @Transactional
     public List<ChapterPage> reorderPages(Chapter chapter, List<Long> orderedPageIds) {
         List<ChapterPage> pages = chapterPageRepository.findByChapterIdOrderByPageNumberAsc(chapter.getId());
         if (orderedPageIds == null || orderedPageIds.size() != pages.size()) {
@@ -284,6 +290,7 @@ public class ChapterImageService {
         return chapterPageRepository.findByChapterIdOrderByPageNumberAsc(chapterId);
     }
 
+    @Transactional
     public void deleteChapterPages(Chapter chapter) {
         List<ChapterPage> pages = chapterPageRepository.findByChapterIdOrderByPageNumberAsc(chapter.getId());
         for (ChapterPage page : pages) {

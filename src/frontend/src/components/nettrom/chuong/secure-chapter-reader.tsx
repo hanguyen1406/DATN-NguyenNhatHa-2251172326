@@ -15,7 +15,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-import { axios } from "@/api/core/axios";
+import { AppApi } from "@/api";
+import { Select } from "@/components/nettrom/Select";
 import CommentSection from "@/components/nettrom/binh-luan/comment-section";
 import { Constants } from "@/constants";
 import useSecureChapterReader, {
@@ -200,12 +201,12 @@ export default function SecureChapterReader({
       <header className="mb-6 border-b border-border pb-5">
         <Link
           href={Constants.Routes.nettrom.manga(mangaSlug)}
-          className="text-sm font-medium text-web-title transition hover:text-web-titleLighter"
+          className="block break-words text-sm font-medium text-web-title transition [overflow-wrap:anywhere] hover:text-web-titleLighter"
         >
           {mangaTitle}
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold leading-tight text-foreground sm:text-3xl">
+          <h1 className="min-w-0 break-words text-2xl font-bold leading-tight text-foreground [overflow-wrap:anywhere] sm:text-3xl">
             {title}
           </h1>
           {previewRequested && (
@@ -243,18 +244,18 @@ export default function SecureChapterReader({
             <List size={18} />
             Danh sách chương
           </label>
-          <select
-            id="secure-chapter-select"
-            value={selectedChapter}
-            onChange={(event) => goToChapter(event.target.value)}
-            className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-web-title focus:ring-2 focus:ring-web-title/20"
-          >
-            {detail.chapters.map((chapter) => (
-              <option key={chapter.id} value={chapter.id}>
-                {chapter.title || `Chương ${chapter.chapterNumber}`}
-              </option>
-            ))}
-          </select>
+          <div className="min-w-0 flex-1">
+            <Select
+              id="secure-chapter-select"
+              value={String(selectedChapter)}
+              onValueChange={(value) => goToChapter(value)}
+              placeholder="Chọn chương..."
+              items={detail.chapters.map((chapter) => ({
+                value: String(chapter.id),
+                label: chapter.title || `Chương ${chapter.chapterNumber}`,
+              }))}
+            />
+          </div>
         </div>
       )}
 
@@ -278,7 +279,7 @@ export default function SecureChapterReader({
             ))}
           </div>
         ) : (
-          <div className="whitespace-pre-wrap break-words px-2 font-serif text-[18px] leading-[2] text-foreground sm:px-4 sm:text-[19px]">
+          <div className="whitespace-pre-wrap break-words px-2 font-serif text-[18px] leading-[2] text-foreground [overflow-wrap:anywhere] sm:px-4 sm:text-[19px]">
             {reader.data.content}
           </div>
         )}
@@ -458,22 +459,10 @@ function EncryptedCanvasPage({
     const cancelQueued = scheduleDecodeSlot(async () => {
       if (cancelled || decodedPageIdRef.current === page.id) return;
       try {
-        const isDirectPresignedUrl = /^https?:\/\//i.test(page.scrambledImageUrl);
-        const blob: Blob = isDirectPresignedUrl
-          ? await fetch(page.scrambledImageUrl, {
-              mode: "cors",
-              credentials: "omit",
-              signal: abortController.signal,
-            }).then((res) => {
-              if (!res.ok) throw new Error(`MinIO HTTP ${res.status}`);
-              return res.blob();
-            })
-          : (
-              await axios.get<Blob>(page.scrambledImageUrl, {
-                responseType: "blob",
-                signal: abortController.signal,
-              })
-            ).data;
+        const blob = await AppApi.Reader.fetchScrambledPageBlob(
+          page.scrambledImageUrl,
+          abortController.signal,
+        );
 
         if (cancelled) return;
         objectUrl = URL.createObjectURL(blob);

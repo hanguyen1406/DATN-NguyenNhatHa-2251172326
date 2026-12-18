@@ -13,6 +13,7 @@ import { useToggle } from "@/hooks/useToggle";
 
 import MultiSelectDropdown from "../multiselect-dropdown";
 import { Button } from "../Button";
+import { Select } from "../Select";
 
 import FilterTag from "./filter-tag";
 import Input from "../input";
@@ -186,34 +187,17 @@ export default function SearchMangaForm() {
             </div>
             <div>
               <label>Xếp theo</label>
-              <div className="relative">
-                <select
-                  className="form-control block w-full appearance-none items-center justify-between rounded-lg border-2 border-neutral-300 bg-neutral-50 p-2.5 pr-10 capitalize leading-[21px] text-neutral-900 focus:border-purple-500 focus:ring-purple-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white dark:focus:border-purple-500 dark:focus:ring-purple-500"
-                  {...register("orderType")}
-                >
-                  {Object.entries(ORDER_TYPE).map(([key, value]) => (
-                    <option className="capitalize" key={key} value={key}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 end-0 flex h-full items-center pr-5">
-                  <svg
-                    className={`h-4 w-4 transition-transform`}
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M19 9l-7 7-7-7"
-                    />
-                  </svg>
-                </div>
-              </div>
+              <Select
+                value={values.orderType ?? "0"}
+                onValueChange={(val) => setValue("orderType", val)}
+                placeholder="Chọn cách sắp xếp"
+                className="h-[46px] capitalize"
+                classNames={{ item: "capitalize" }}
+                items={Object.entries(ORDER_TYPE).map(([key, value]) => ({
+                  value: key,
+                  label: value,
+                }))}
+              />
             </div>
           </div>
         </div>

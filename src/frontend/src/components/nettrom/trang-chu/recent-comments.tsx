@@ -68,7 +68,7 @@ function Comment({ comment }: { comment: RecentCommentResponse }) {
   return (
     <div className="group relative flex flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground shadow-sm transition-all hover:border-primary/50 hover:shadow-md">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <img
             alt={comment.user.name}
             className={twMerge(
@@ -76,12 +76,17 @@ function Comment({ comment }: { comment: RecentCommentResponse }) {
               userBanned && "blur-sm",
             )}
             src={Utils.Url.getAvatarUrl(comment.user.avatar_path)}
+            onError={(event) => {
+              if (!event.currentTarget.src.endsWith("/nettruyen/images/default-avatar.jpg")) {
+                event.currentTarget.src = "/nettruyen/images/default-avatar.jpg";
+              }
+            }}
             loading="lazy"
           />
-          <div className="flex flex-col items-start gap-1">
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
             <div
               className={twMerge(
-                "text-sm font-semibold leading-none tracking-tight",
+                "max-w-full truncate text-sm font-semibold leading-none tracking-tight",
                 userBanned && "text-muted-foreground line-through",
               )}
               title={comment.user.name}
@@ -96,7 +101,7 @@ function Comment({ comment }: { comment: RecentCommentResponse }) {
         </div>
       </div>
 
-      <div className="break-words text-sm leading-relaxed text-foreground/90">
+      <div className="overflow-hidden break-words text-sm leading-relaxed text-foreground/90 [overflow-wrap:anywhere]">
         {userBanned ? (
           <div className="italic text-muted-foreground">
             Bình luận đã bị xoá
@@ -108,9 +113,9 @@ function Comment({ comment }: { comment: RecentCommentResponse }) {
         )}
       </div>
 
-      <div className="mt-1 flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs font-medium text-muted-foreground transition-colors group-hover:bg-muted group-hover:text-foreground">
+      <div className="mt-1 flex min-w-0 items-center gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs font-medium text-muted-foreground transition-colors group-hover:bg-muted group-hover:text-foreground">
         <MessageSquare className="size-3.5 shrink-0 opacity-70" />
-        <div className="flex flex-wrap items-center gap-1.5 leading-snug">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 leading-snug">
           {comment.commentable.series && (
             <>
               <Link

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import useSWR, { mutate as mutateGlobal } from "swr";
 import { toast } from "react-toastify";
 
-import { axios } from "@/api/core";
 import { AppApi } from "@/api";
 import { Constants } from "@/constants";
 import {
@@ -50,7 +49,7 @@ export const useAuth = ({
 
   const fetchUser = useCallback(async (): Promise<UserResponse | null> => {
     try {
-      const { data } = await axios.get<GetUserResponse>("/api/user");
+      const data = await AppApi.Auth.getCurrentUser();
       if (!data) return null;
 
       const rawUser = "user" in data ? data.user : data;
@@ -64,6 +63,10 @@ export const useAuth = ({
   const { data, error, isLoading, mutate } = useSWR<UserResponse | null>(
     userCacheKey(token),
     fetchUser,
+    {
+      revalidateOnFocus: false,
+      dedupingInterval: 30_000,
+    },
   );
 
   const user = token ? data : null;
@@ -101,11 +104,7 @@ export const useAuth = ({
 
   const login = useCallback(
     async ({ username, password }: LoginRequest) => {
-      const { data } = await axios.post<AuthResponse>("/api/auth/login", {
-        username: username.trim(),
-        password,
-      });
-
+      const data = await AppApi.Auth.login({ username, password });
       await establishSession(data);
     },
     [establishSession],
@@ -113,13 +112,12 @@ export const useAuth = ({
 
   const register = useCallback(
     async ({ username, password, email, displayName }: RegisterRequest) => {
-      const { data } = await axios.post<AuthResponse>("/api/auth/register", {
-        username: username.trim(),
+      const data = await AppApi.Auth.register({
+        username,
         password,
-        email: email?.trim() || undefined,
-        displayName: displayName?.trim() || undefined,
+        email,
+        displayName,
       });
-
       await establishSession(data);
     },
     [establishSession],
@@ -132,7 +130,7 @@ export const useAuth = ({
   const logout = useCallback(async () => {
     let invalidated = true;
     try {
-      await axios.post("/api/auth/logout");
+      await AppApi.Auth.logout();
     } catch {
       invalidated = false;
     }
@@ -159,7 +157,7 @@ export const useAuth = ({
       email: string;
       "cf-turnstile-response"?: string;
     }) => {
-      await axios.post("/api/auth/forgot-password", data);
+      await AppApi.Auth.forgotPassword(data);
     },
     [],
   );
@@ -176,7 +174,7 @@ export const useAuth = ({
       password_confirmation: string;
       token: string;
     }) => {
-      await axios.post("/api/auth/reset-password", {
+      await AppApi.Auth.resetPassword({
         email,
         password,
         password_confirmation,
@@ -190,7 +188,7 @@ export const useAuth = ({
 
   const resendEmailVerification = useCallback(
     async (data: { "cf-turnstile-response": string }) => {
-      await axios.post("/api/auth/email/verification-notification", data);
+      await AppApi.Auth.resendEmailVerification(data);
     },
     [],
   );

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Clock, Eye, Flame, Sparkles, Star } from "lucide-react";
+import { AppApi } from "@/api";
 import { Constants } from "@/constants";
 import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
 
@@ -42,9 +43,7 @@ export function HeroCoverCollage() {
 
   useEffect(() => {
     let active = true;
-    const base = getBackendBaseUrl();
-    fetch(`${base}/api/manga/featured`, { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : []))
+    AppApi.Manga.getFeaturedMangas()
       .then((data) => {
         if (!active || !Array.isArray(data)) return;
         setItems(data.slice(0, 4));
@@ -130,14 +129,9 @@ export function HomeMangaShowcase() {
 
   useEffect(() => {
     let active = true;
-    const base = getBackendBaseUrl();
     Promise.all([
-      fetch(`${base}/api/manga/featured`, { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : []))
-        .catch(() => []),
-      fetch(`${base}/api/manga/latest`, { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : []))
-        .catch(() => []),
+      AppApi.Manga.getFeaturedMangas().catch(() => []),
+      AppApi.Manga.getLatestMangas().catch(() => []),
     ]).then(([featData, latestData]) => {
       if (!active) return;
       setFeatured(Array.isArray(featData) ? featData.slice(0, 6) : []);

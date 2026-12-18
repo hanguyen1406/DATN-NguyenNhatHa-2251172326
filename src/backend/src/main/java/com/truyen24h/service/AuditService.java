@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -21,6 +22,7 @@ public class AuditService {
     private final AuditLogRepository auditLogRepository;
     private final ObjectMapper objectMapper;
 
+    @Transactional
     public void record(String action, String targetType, String targetId, Map<String, Object> details) {
         Object principal = SecurityContextHolder.getContext().getAuthentication() == null
                 ? null : SecurityContextHolder.getContext().getAuthentication().getPrincipal();

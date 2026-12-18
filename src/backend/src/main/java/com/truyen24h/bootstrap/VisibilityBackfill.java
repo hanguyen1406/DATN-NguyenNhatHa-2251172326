@@ -1,4 +1,4 @@
-package com.truyen24h.config;
+package com.truyen24h.bootstrap;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;

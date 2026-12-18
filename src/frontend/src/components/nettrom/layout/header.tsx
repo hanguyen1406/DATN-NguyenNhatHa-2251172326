@@ -34,6 +34,8 @@ import {
 import { Skeleton } from "@/components/shadcn/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { Constants } from "@/constants";
+import { Utils } from "@/utils";
+import { DEFAULT_AVATAR_URL } from "@/utils/url";
 import { useSettingsContext } from "@/contexts/settings";
 
 import { Truyen24hLogo } from "@/components/brand/truyen24h-logo";
@@ -151,7 +153,20 @@ function AuthDropdown({ desktop }: { desktop?: boolean }) {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button className="flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium text-neutral-300 outline-none transition-colors hover:bg-neutral-800 hover:text-white">
-            <FaUser className="min-w-4" />
+            {user ? (
+              <img
+                src={Utils.Url.getAvatarUrl(user.avatar_path)}
+                alt={user.displayName || user.username || "Avatar"}
+                onError={(event) => {
+                  if (!event.currentTarget.src.endsWith(DEFAULT_AVATAR_URL)) {
+                    event.currentTarget.src = DEFAULT_AVATAR_URL;
+                  }
+                }}
+                className="h-6 w-6 shrink-0 rounded-full border border-neutral-700 object-cover"
+              />
+            ) : (
+              <FaUser className="min-w-4" />
+            )}
             <span className="max-w-[120px] truncate">
               {user?.displayName || user?.username || "Tài khoản"}
             </span>

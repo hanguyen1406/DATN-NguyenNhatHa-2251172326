@@ -1,5 +1,8 @@
 import { MangadexApi } from "@/api";
 import { Constants } from "@/constants";
+import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
+
+export const DEFAULT_AVATAR_URL = "/nettruyen/images/default-avatar.jpg";
 
 export class UrlUtils {
   getSearchNetTromUrl(options: MangadexApi.Manga.GetSearchMangaRequestOptions) {
@@ -12,10 +15,10 @@ export class UrlUtils {
   }
 
   getAvatarUrl(avatarPath?: string | null) {
-    if (!avatarPath) return "/nettruyen/images/default-avatar.jpg";
+    if (!avatarPath) return DEFAULT_AVATAR_URL;
 
     const path = avatarPath.trim();
-    if (!path) return "/nettruyen/images/default-avatar.jpg";
+    if (!path) return DEFAULT_AVATAR_URL;
     if (/^https?:\/\//i.test(path)) return path;
 
     if (path.startsWith("//")) {
@@ -25,7 +28,7 @@ export class UrlUtils {
     }
 
     if (path.startsWith("/api/")) {
-      const backendBase = Constants.BACKEND_URL.replace(/\/+$/, "");
+      const backendBase = getBackendBaseUrl().replace(/\/+$/, "");
       return `${backendBase}${path}`;
     }
 

@@ -178,6 +178,11 @@ export function CommentItem({
         <img
           src={Utils.Url.getAvatarUrl(comment.user.avatar_path)}
           alt={comment.user.name}
+          onError={(event) => {
+            if (!event.currentTarget.src.endsWith("/nettruyen/images/default-avatar.jpg")) {
+              event.currentTarget.src = "/nettruyen/images/default-avatar.jpg";
+            }
+          }}
           className={twMerge(
             "h-10 w-10 rounded-full object-cover shadow-sm md:h-12 md:w-12",
             userBanned && "blur",
@@ -192,13 +197,14 @@ export function CommentItem({
           />
         ) : (
           <div className="rounded-2xl rounded-tl-none bg-neutral-100 px-4 pb-4 pt-2 dark:bg-neutral-800/50">
-            <div className="mb-2 flex items-center gap-2">
+            <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
               <div
                 className={twMerge(
-                  "truncate text-sm font-semibold text-neutral-900 md:text-base dark:text-neutral-100",
+                  "max-w-full truncate text-sm font-semibold text-neutral-900 md:text-base dark:text-neutral-100",
                   userBanned &&
                     "text-neutral-500 line-through dark:text-neutral-400",
                 )}
+                title={comment.user.name}
               >
                 {comment.user.name}
               </div>
@@ -221,7 +227,7 @@ export function CommentItem({
                   </div>
                 )}
             </div>
-            <div className="prose prose-sm dark:prose-invert md:prose-base prose-p:my-1 max-w-none text-neutral-700 dark:text-neutral-300">
+            <div className="prose prose-sm dark:prose-invert md:prose-base prose-p:my-1 max-w-none overflow-hidden break-words text-neutral-700 [overflow-wrap:anywhere] dark:text-neutral-300">
               {userBanned ? (
                 <div className="italic text-neutral-500">
                   Bình luận đã bị xoá

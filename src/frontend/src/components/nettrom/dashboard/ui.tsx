@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Alert } from "@/components/nettrom/Alert";
 import { Button } from "@/components/nettrom/Button";
+import { Select } from "@/components/nettrom/Select";
 import { Constants } from "@/constants";
 import { twMerge } from "tailwind-merge";
 import { normalizeDashboardRole, type DashboardRole } from "./types";
@@ -404,29 +405,15 @@ export function DashboardSelect({
   "aria-describedby": ariaDescribedBy,
 }: DashboardSelectProps) {
   return (
-    <div className="relative">
-      <select
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        disabled={disabled}
-        aria-describedby={ariaDescribedBy}
-        className={twMerge(
-          "h-[42px] w-full appearance-none rounded-lg border-2 border-neutral-700 bg-neutral-900 py-2 pl-3 pr-9 text-sm text-white outline-none focus:border-web-title focus:ring-1 focus:ring-web-title disabled:cursor-not-allowed disabled:opacity-50 [color-scheme:dark]",
-          className,
-        )}
-      >
-        {items.map((item) => (
-          <option key={item.value} value={item.value} className="bg-neutral-900 text-white">
-            {item.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
-        aria-hidden="true"
-      />
-    </div>
+    <Select
+      id={id}
+      value={value}
+      items={items}
+      onValueChange={onChange}
+      disabled={disabled}
+      aria-describedby={ariaDescribedBy}
+      className={twMerge("h-[42px]", className)}
+    />
   );
 }
 

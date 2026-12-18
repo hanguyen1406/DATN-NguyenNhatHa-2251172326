@@ -1,18 +1,13 @@
 package com.truyen24h.controller;
 
 import com.truyen24h.dto.MangaDto;
-import com.truyen24h.model.Manga;
-import com.truyen24h.repository.BookmarkRepository;
-import com.truyen24h.repository.CommentRepository;
-import com.truyen24h.repository.FollowRepository;
-import com.truyen24h.repository.MangaRepository;
 import com.truyen24h.service.MangaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,6 +15,7 @@ import java.util.Set;
 @RestController
 @RequestMapping("/api/manga")
 @RequiredArgsConstructor
+@PreAuthorize("permitAll()")
 public class MangaController {
 
     private static final Set<String> CATALOG_SORT_FIELDS =
@@ -30,10 +26,6 @@ public class MangaController {
             Set.of("chapterNumber", "createdAt", "publishedAt", "id");
 
     private final MangaService mangaService;
-    private final MangaRepository mangaRepository;
-    private final FollowRepository followRepository;
-    private final BookmarkRepository bookmarkRepository;
-    private final CommentRepository commentRepository;
 
     @GetMapping
     public ResponseEntity<List<MangaDto>> getAllMangas(
@@ -118,30 +110,7 @@ public class MangaController {
     @GetMapping("/statistics")
     public ResponseEntity<Map<String, Object>> getMangaStatistics(
             @RequestParam(name = "slug", required = false) List<String> slugs) {
-        Map<String, Object> statistics = new HashMap<>();
-        if (slugs != null) {
-            for (String rawSlug : slugs) {
-                if (rawSlug == null || rawSlug.isBlank()) continue;
-                String slug = rawSlug.trim();
-                Manga manga = mangaRepository.findBySlug(slug).orElse(null);
-                if (manga == null || !"PUBLISHED".equalsIgnoreCase(manga.getVisibility())) continue;
-                long follows = followRepository.countByMangaSlug(slug);
-                long bookmarks = bookmarkRepository.countByMangaSlug(slug);
-                long views = manga.getViews() == null ? 0L : manga.getViews();
-                long monthlyScore = views + follows * 5L + bookmarks * 3L;
-                double rating = manga.getRating() == null ? 5.0 : manga.getRating();
-                long comments = commentRepository.countByTypeAndTypeIdAndStatus("series", slug, "VISIBLE");
-                statistics.put(slug, Map.of(
-                        "views", views,
-                        "follows", follows,
-                        "bookmarks", bookmarks,
-                        "monthlyScore", monthlyScore,
-                        "rating", Map.of("average", rating, "bayesian", rating),
-                        "comments", Map.of("repliesCount", comments)
-                ));
-            }
-        }
-        return ResponseEntity.ok(Map.of("result", "ok", "statistics", statistics));
+        return ResponseEntity.ok(mangaService.getMangaStatistics(slugs));
     }
 
     @GetMapping("/{slug}/aggregate")

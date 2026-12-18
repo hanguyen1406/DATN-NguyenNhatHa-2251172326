@@ -74,6 +74,11 @@ export default function AvatarUpload() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={displaySrc}
+            onError={(event) => {
+              if (!event.currentTarget.src.endsWith("/nettruyen/images/default-avatar.jpg")) {
+                event.currentTarget.src = "/nettruyen/images/default-avatar.jpg";
+              }
+            }}
             className="h-24 w-24 rounded-full border-2 border-indigo-500/40 object-cover shadow"
             alt="Xem trước ảnh đại diện"
           />
