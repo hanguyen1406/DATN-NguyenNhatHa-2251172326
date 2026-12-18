@@ -1,23 +1,9 @@
 import { Metadata, ResolvingMetadata } from "next";
-import { MangadexApi } from "@/api";
+import { AppApi, MangadexApi } from "@/api";
 import { Utils } from "@/utils";
 import { Constants } from "@/constants";
 import { MangaDexError } from "@/api/mangadex/util";
 import { notFound } from "next/navigation";
-
-const BACKEND_URL = process.env.BACKEND_INTERNAL_URL || "http://localhost:8080";
-
-async function fetchInternalManga(slug: string) {
-  try {
-    const res = await fetch(`${BACKEND_URL}/api/manga/${slug}`, { cache: "no-store" });
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch (e) {
-    console.error("Failed to fetch internal manga:", e);
-  }
-  return null;
-}
 
 export async function generateMetadata(
   { params }: { params: { mangaId: string } },
@@ -32,7 +18,7 @@ export async function generateMetadata(
     height: 630,
   };
 
-  const internalManga = await fetchInternalManga(id);
+  const internalManga = await AppApi.Manga.getMangaBySlugOrNull(id);
   if (internalManga) {
     return {
       title: `${internalManga.title} - Đọc ngay tại ${Constants.APP_NAME}`,

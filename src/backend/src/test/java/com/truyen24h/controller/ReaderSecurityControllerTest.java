@@ -1,6 +1,8 @@
 package com.truyen24h.controller;
 
 import com.truyen24h.dto.VerifySignatureRequest;
+import com.truyen24h.model.User;
+import com.truyen24h.service.ChapterAccessService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,6 +11,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.Authentication;
+
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,7 +25,7 @@ import static org.mockito.Mockito.when;
 class ReaderSecurityControllerTest {
 
     @Mock
-    private ChapterController chapterController;
+    private ChapterAccessService chapterAccessService;
 
     @Mock
     private Authentication authentication;
@@ -30,7 +34,7 @@ class ReaderSecurityControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new ReaderSecurityController(chapterController);
+        controller = new ReaderSecurityController(chapterAccessService);
     }
 
     @Test
@@ -43,20 +47,25 @@ class ReaderSecurityControllerTest {
         assertEquals(400, controller.verifyReaderSession(
                 VerifySignatureRequest.builder().chapterId("not-a-number").build(),
                 request, authentication).getStatusCode().value());
-        verifyNoInteractions(chapterController);
+        verifyNoInteractions(chapterAccessService);
     }
 
     @Test
     void delegatesValidRequestToGuardedChapterAccess() {
         VerifySignatureRequest body = VerifySignatureRequest.builder().chapterId("42").build();
         MockHttpServletRequest request = new MockHttpServletRequest();
-        ResponseEntity<?> expected = ResponseEntity.ok().build();
-        when(chapterController.requestChapterAccess(eq(42L), any(), any(), any()))
-                .thenAnswer(invocation -> expected);
+        request.setRemoteAddr("127.0.0.1");
+        request.addHeader("User-Agent", "JUnit");
+        User user = User.builder().id(1L).username("reader").role("ROLE_READER").status("ACTIVE").build();
+        when(authentication.getPrincipal()).thenReturn(user);
+        Map<String, Object> expected = Map.of("verified", true);
+        when(chapterAccessService.requestChapterAccess(eq(42L), eq(body), eq("127.0.0.1"), eq("JUnit"), eq(user)))
+                .thenReturn(expected);
 
         ResponseEntity<?> actual = controller.verifyReaderSession(body, request, authentication);
 
-        assertEquals(expected, actual);
-        verify(chapterController).requestChapterAccess(42L, body, request, authentication);
+        assertEquals(200, actual.getStatusCode().value());
+        assertEquals(expected, actual.getBody());
+        verify(chapterAccessService).requestChapterAccess(42L, body, "127.0.0.1", "JUnit", user);
     }
 }

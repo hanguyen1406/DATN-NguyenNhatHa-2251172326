@@ -7,6 +7,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -52,6 +54,7 @@ public class AntiBotSecurityService {
     /**
      * Verifies the cryptographic signature and anti-bot fingerprint submitted by the VM.
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public VerificationResult verifyReaderRequest(VerifySignatureRequest req, String clientIp, String userAgent) {
         long now = System.currentTimeMillis();
 

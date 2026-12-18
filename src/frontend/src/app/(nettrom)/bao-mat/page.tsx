@@ -3,8 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { isAxiosError } from 'axios';
-import { axios } from '@/api/core/axios';
-import { fetchAntiBotStats } from '@/lib/api';
+import { AppApi } from '@/api';
 import { AntiBotStats } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { RoleGuard } from '@/components/nettrom/dashboard/ui';
@@ -47,7 +46,7 @@ export default function AntiBotMonitorPage() {
     setLoading(true);
     setStatsError(null);
     try {
-      const data = await fetchAntiBotStats();
+      const data = await AppApi.Reader.getAntiBotStats();
       setStats(data);
     } catch (error) {
       console.error('Failed to load stats:', error);
@@ -91,10 +90,7 @@ export default function AntiBotMonitorPage() {
     };
 
     try {
-      const { data } = await axios.post<Record<string, unknown>>(
-        '/api/reader/verify-session',
-        payload,
-      );
+      const data = await AppApi.Reader.verifySession(payload);
       setBotTestResult(`Thành công (Bất ngờ!): ${JSON.stringify(data)}`);
     } catch (error) {
       if (isAxiosError<{ message?: string }>(error)) {

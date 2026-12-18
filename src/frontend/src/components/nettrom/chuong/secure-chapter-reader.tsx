@@ -15,7 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-import { axios } from "@/api/core/axios";
+import { AppApi } from "@/api";
 import CommentSection from "@/components/nettrom/binh-luan/comment-section";
 import { Constants } from "@/constants";
 import useSecureChapterReader, {
@@ -458,22 +458,10 @@ function EncryptedCanvasPage({
     const cancelQueued = scheduleDecodeSlot(async () => {
       if (cancelled || decodedPageIdRef.current === page.id) return;
       try {
-        const isDirectPresignedUrl = /^https?:\/\//i.test(page.scrambledImageUrl);
-        const blob: Blob = isDirectPresignedUrl
-          ? await fetch(page.scrambledImageUrl, {
-              mode: "cors",
-              credentials: "omit",
-              signal: abortController.signal,
-            }).then((res) => {
-              if (!res.ok) throw new Error(`MinIO HTTP ${res.status}`);
-              return res.blob();
-            })
-          : (
-              await axios.get<Blob>(page.scrambledImageUrl, {
-                responseType: "blob",
-                signal: abortController.signal,
-              })
-            ).data;
+        const blob = await AppApi.Reader.fetchScrambledPageBlob(
+          page.scrambledImageUrl,
+          abortController.signal,
+        );
 
         if (cancelled) return;
         objectUrl = URL.createObjectURL(blob);
