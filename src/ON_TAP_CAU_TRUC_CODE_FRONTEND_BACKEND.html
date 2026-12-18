@@ -1,1433 +1,482 @@
 <!doctype html>
 <html lang="vi">
-
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description"
-    content="Tài liệu ôn tập cấu trúc code frontend/backend Truyen24h (đã chuẩn hóa layer & transaction), bản đồ chức năng → file và ví dụ minh họa từng bước.">
+  <meta name="description" content="Tài liệu ôn tập cấu trúc code frontend/backend Truyen24h (đã chuẩn hóa layer & transaction), bản đồ chức năng → file và ví dụ minh họa từng bước.">
   <title>Ôn tập cấu trúc code Truyen24h</title>
   <style>
-    :root {
-      color-scheme: light;
-      --ink: #192536;
-      --muted: #5b6b7f;
-      --line: #dbe4ec;
-      --paper: #fff;
-      --canvas: #f2f6f9;
-      --teal: #087e83;
-      --teal-soft: #e1f5f3;
-      --blue: #2864b4;
-      --blue-soft: #eaf1fc;
-      --purple: #6d3fb3;
-      --purple-soft: #f3ecfc;
-      --gold: #9a6710;
-      --gold-soft: #fff4d9;
-      --green: #1c7c54;
-      --green-soft: #e4f6ee;
-      --red: #b4463c;
-      --red-soft: #fdeceb;
-      --shadow: 0 12px 35px #1d354610;
+    :root{
+      color-scheme:light;
+      --ink:#192536;--muted:#5b6b7f;--line:#dbe4ec;--paper:#fff;--canvas:#f2f6f9;
+      --teal:#087e83;--teal-soft:#e1f5f3;
+      --blue:#2864b4;--blue-soft:#eaf1fc;
+      --purple:#6d3fb3;--purple-soft:#f3ecfc;
+      --gold:#9a6710;--gold-soft:#fff4d9;
+      --green:#1c7c54;--green-soft:#e4f6ee;
+      --red:#b4463c;--red-soft:#fdeceb;
+      --shadow:0 12px 35px #1d354610;
     }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth;scroll-padding-top:80px}
+    body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+    a{color:#176a9a;text-decoration:none}
+    a:hover{text-decoration:underline}
+    code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+    code{font-size:.9em;background:#edf2f6;padding:.12em .38em;border-radius:5px;color:#24445b;overflow-wrap:anywhere}
 
-    * {
-      box-sizing: border-box
-    }
+    .top{position:sticky;top:0;z-index:5;background:#ffffffeb;backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+    .topin{max-width:1280px;margin:auto;padding:10px 22px;display:flex;align-items:center;gap:16px}
+    .brand{font-weight:800;white-space:nowrap}.brand b{color:var(--teal)}
+    .search{flex:1;max-width:440px;margin-left:auto;border:1px solid var(--line);border-radius:9px;padding:9px 12px;font:inherit;background:white}
+    .print{border:0;border-radius:9px;background:var(--teal);color:white;padding:9px 13px;font:inherit;font-weight:700;cursor:pointer}
 
-    html {
-      scroll-behavior: smooth;
-      scroll-padding-top: 80px
-    }
+    .layout{max-width:1280px;margin:25px auto;padding:0 22px;display:grid;grid-template-columns:255px minmax(0,1fr);gap:24px}
+    .side{position:sticky;top:74px;align-self:start;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow);max-height:calc(100vh - 96px);overflow:auto}
+    .side h3{margin:0 0 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+    .side a{display:block;padding:6px 8px;border-radius:7px;color:#33485d;font-size:13px;font-weight:500}
+    .side a:hover{background:var(--teal-soft);text-decoration:none;color:#075e62}
 
-    body {
-      margin: 0;
-      background: var(--canvas);
-      color: var(--ink);
-      font: 15px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif
-    }
+    main{min-width:0}
+    .hero{background:linear-gradient(135deg,#083f54,#087e83 70%,#4ca397);color:white;border-radius:18px;padding:34px 36px;box-shadow:var(--shadow)}
+    .hero .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.15em;opacity:.85}
+    .hero h1{line-height:1.18;font-size:clamp(28px,4.5vw,44px);margin:8px 0 12px}
+    .hero p{max-width:860px;color:#e3f4f1;margin:0}
+    .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+    .chip{border:1px solid #ffffff55;background:#ffffff18;border-radius:99px;padding:4px 11px;font-size:12px;font-weight:600}
 
-    a {
-      color: #176a9a;
-      text-decoration: none
-    }
+    section.card{background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:24px;margin-top:18px;box-shadow:var(--shadow)}
+    h2{font-size:24px;line-height:1.3;margin:0 0 12px;color:#112338}
+    h3{font-size:18px;line-height:1.35;margin:22px 0 8px;color:#16324a}
+    h4{font-size:15.5px;margin:14px 0 6px;color:#1d3b54}
+    p{margin:8px 0}
+    .lead{color:var(--muted);margin-top:-4px;margin-bottom:14px}
 
-    a:hover {
-      text-decoration: underline
-    }
+    .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+    .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .box{border:1px solid var(--line);border-radius:11px;padding:15px;background:#fff}
+    .box h3,.box h4{margin-top:0}
 
-    code,
-    pre {
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace
-    }
+    .accent{border-left:4px solid var(--teal);background:var(--teal-soft);padding:12px 14px;border-radius:0 9px 9px 0;margin:14px 0}
+    .warning{border-left-color:#e3aa32;background:var(--gold-soft)}
+    .blue{border-left-color:var(--blue);background:var(--blue-soft)}
+    .danger{border-left-color:var(--red);background:var(--red-soft)}
+    .success{border-left-color:var(--green);background:var(--green-soft)}
 
-    code {
-      font-size: .9em;
-      background: #edf2f6;
-      padding: .12em .38em;
-      border-radius: 5px;
-      color: #24445b;
-      overflow-wrap: anywhere
-    }
-
-    .top {
-      position: sticky;
-      top: 0;
-      z-index: 5;
-      background: #ffffffeb;
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--line)
-    }
-
-    .topin {
-      max-width: 1280px;
-      margin: auto;
-      padding: 10px 22px;
-      display: flex;
-      align-items: center;
-      gap: 16px
-    }
-
-    .brand {
-      font-weight: 800;
-      white-space: nowrap
-    }
-
-    .brand b {
-      color: var(--teal)
-    }
-
-    .search {
-      flex: 1;
-      max-width: 440px;
-      margin-left: auto;
-      border: 1px solid var(--line);
-      border-radius: 9px;
-      padding: 9px 12px;
-      font: inherit;
-      background: white
-    }
-
-    .print {
-      border: 0;
-      border-radius: 9px;
-      background: var(--teal);
-      color: white;
-      padding: 9px 13px;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer
-    }
-
-    .layout {
-      max-width: 1280px;
-      margin: 25px auto;
-      padding: 0 22px;
-      display: grid;
-      grid-template-columns: 255px minmax(0, 1fr);
-      gap: 24px
-    }
-
-    .side {
-      position: sticky;
-      top: 74px;
-      align-self: start;
-      background: var(--paper);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 16px;
-      box-shadow: var(--shadow);
-      max-height: calc(100vh - 96px);
-      overflow: auto
-    }
-
-    .side h3 {
-      margin: 0 0 8px;
-      font-size: 12px;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: .08em
-    }
-
-    .side a {
-      display: block;
-      padding: 6px 8px;
-      border-radius: 7px;
-      color: #33485d;
-      font-size: 13px;
-      font-weight: 500
-    }
-
-    .side a:hover {
-      background: var(--teal-soft);
-      text-decoration: none;
-      color: #075e62
-    }
-
-    main {
-      min-width: 0
-    }
-
-    .hero {
-      background: linear-gradient(135deg, #083f54, #087e83 70%, #4ca397);
-      color: white;
-      border-radius: 18px;
-      padding: 34px 36px;
-      box-shadow: var(--shadow)
-    }
-
-    .hero .eyebrow {
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: .15em;
-      opacity: .85
-    }
-
-    .hero h1 {
-      line-height: 1.18;
-      font-size: clamp(28px, 4.5vw, 44px);
-      margin: 8px 0 12px
-    }
-
-    .hero p {
-      max-width: 860px;
-      color: #e3f4f1;
-      margin: 0
-    }
-
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 18px
-    }
-
-    .chip {
-      border: 1px solid #ffffff55;
-      background: #ffffff18;
-      border-radius: 99px;
-      padding: 4px 11px;
-      font-size: 12px;
-      font-weight: 600
-    }
-
-    section.card {
-      background: var(--paper);
-      border: 1px solid var(--line);
-      border-radius: 15px;
-      padding: 24px;
-      margin-top: 18px;
-      box-shadow: var(--shadow)
-    }
-
-    h2 {
-      font-size: 24px;
-      line-height: 1.3;
-      margin: 0 0 12px;
-      color: #112338
-    }
-
-    h3 {
-      font-size: 18px;
-      line-height: 1.35;
-      margin: 22px 0 8px;
-      color: #16324a
-    }
-
-    h4 {
-      font-size: 15.5px;
-      margin: 14px 0 6px;
-      color: #1d3b54
-    }
-
-    p {
-      margin: 8px 0
-    }
-
-    .lead {
-      color: var(--muted);
-      margin-top: -4px;
-      margin-bottom: 14px
-    }
-
-    .grid2 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 13px
-    }
-
-    .grid3 {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px
-    }
-
-    .box {
-      border: 1px solid var(--line);
-      border-radius: 11px;
-      padding: 15px;
-      background: #fff
-    }
-
-    .box h3,
-    .box h4 {
-      margin-top: 0
-    }
-
-    .accent {
-      border-left: 4px solid var(--teal);
-      background: var(--teal-soft);
-      padding: 12px 14px;
-      border-radius: 0 9px 9px 0;
-      margin: 14px 0
-    }
-
-    .warning {
-      border-left-color: #e3aa32;
-      background: var(--gold-soft)
-    }
-
-    .blue {
-      border-left-color: var(--blue);
-      background: var(--blue-soft)
-    }
-
-    .danger {
-      border-left-color: var(--red);
-      background: var(--red-soft)
-    }
-
-    .success {
-      border-left-color: var(--green);
-      background: var(--green-soft)
-    }
-
-    .flow {
-      display: flex;
-      align-items: stretch;
-      gap: 7px;
-      overflow: auto;
-      padding: 8px 2px 14px
-    }
-
-    .step {
-      min-width: 130px;
-      flex: 1;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 12px;
-      background: #f9fbfc
-    }
-
-    .step strong {
-      display: block;
-      color: var(--teal);
-      font-size: 11.5px;
-      text-transform: uppercase;
-      letter-spacing: .04em;
-      margin-bottom: 3px
-    }
-
-    .arrow {
-      align-self: center;
-      color: #8da1b2;
-      font-size: 22px;
-      flex: 0 0 auto
-    }
+    .flow{display:flex;align-items:stretch;gap:7px;overflow:auto;padding:8px 2px 14px}
+    .step{min-width:130px;flex:1;border:1px solid var(--line);border-radius:10px;padding:12px;background:#f9fbfc}
+    .step strong{display:block;color:var(--teal);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+    .arrow{align-self:center;color:#8da1b2;font-size:22px;flex:0 0 auto}
 
     /* Feature-to-file visual cards */
-    .fmap {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-      margin: 12px 0 6px
-    }
-
-    .fcard {
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 14px 15px;
-      background: #fcfdfe;
-      display: flex;
-      flex-direction: column;
-      gap: 8px
-    }
-
-    .fcard-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      border-bottom: 1px dashed var(--line);
-      padding-bottom: 8px
-    }
-
-    .fcard-title {
-      font-weight: 800;
-      font-size: 15px;
-      color: #112338
-    }
-
-    .role-pill {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 99px;
-      white-space: nowrap
-    }
-
-    .role-public {
-      background: #eef2f6;
-      color: #415468
-    }
-
-    .role-user {
-      background: var(--blue-soft);
-      color: var(--blue)
-    }
-
-    .role-author {
-      background: var(--purple-soft);
-      color: var(--purple)
-    }
-
-    .role-admin {
-      background: var(--red-soft);
-      color: var(--red)
-    }
-
-    .chain {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      font-size: 13px
-    }
-
-    .chain-row {
-      display: grid;
-      grid-template-columns: 86px minmax(0, 1fr);
-      gap: 8px;
-      align-items: baseline
-    }
-
-    .ltag {
-      display: inline-block;
-      text-align: center;
-      font-size: 10.5px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: .03em;
-      padding: 2px 6px;
-      border-radius: 6px
-    }
-
-    .l-ui {
-      background: #e6f4f1;
-      color: #0b6b63
-    }
-
-    .l-hook {
-      background: #eaf1fc;
-      color: #2459a6
-    }
-
-    .l-api {
-      background: #f3ecfc;
-      color: #6236a8
-    }
-
-    .l-ctrl {
-      background: #fff4d9;
-      color: #8f5e0c
-    }
-
-    .l-svc {
-      background: #e4f6ee;
-      color: #166c48
-    }
-
-    .l-db {
-      background: #fdeceb;
-      color: #a13a31
-    }
+    .fmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 6px}
+    .fcard{border:1px solid var(--line);border-radius:12px;padding:14px 15px;background:#fcfdfe;display:flex;flex-direction:column;gap:8px}
+    .fcard-head{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding-bottom:8px}
+    .fcard-title{font-weight:800;font-size:15px;color:#112338}
+    .role-pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+    .role-public{background:#eef2f6;color:#415468}
+    .role-user{background:var(--blue-soft);color:var(--blue)}
+    .role-author{background:var(--purple-soft);color:var(--purple)}
+    .role-admin{background:var(--red-soft);color:var(--red)}
+    .chain{display:flex;flex-direction:column;gap:5px;font-size:13px}
+    .chain-row{display:grid;grid-template-columns:86px minmax(0,1fr);gap:8px;align-items:baseline}
+    .ltag{display:inline-block;text-align:center;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;padding:2px 6px;border-radius:6px}
+    .l-ui{background:#e6f4f1;color:#0b6b63}
+    .l-hook{background:#eaf1fc;color:#2459a6}
+    .l-api{background:#f3ecfc;color:#6236a8}
+    .l-ctrl{background:#fff4d9;color:#8f5e0c}
+    .l-svc{background:#e4f6ee;color:#166c48}
+    .l-db{background:#fdeceb;color:#a13a31}
 
     /* Worked example callout */
-    .example-box {
-      border: 1px solid #bfd8e5;
-      border-radius: 12px;
-      background: #f7fbfe;
-      padding: 16px 18px;
-      margin: 14px 0
+    .example-box{border:1px solid #bfd8e5;border-radius:12px;background:#f7fbfe;padding:16px 18px;margin:14px 0}
+    .example-box .ex-title{display:inline-flex;align-items:center;gap:6px;background:var(--blue);color:#fff;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;padding:3px 10px;border-radius:99px;margin-bottom:8px}
+    .matrix-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin:10px 0}
+    .mat{border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px;text-align:center}
+    .mat b{display:block;font-size:12px;color:var(--teal);margin-bottom:6px}
+    .mat table{margin:0;font-size:12.5px}
+    .mat td{text-align:center;padding:5px;font-family:ui-monospace,Consolas,monospace;font-weight:700}
+
+    table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0 16px}
+    th,td{text-align:left;vertical-align:top;border:1px solid var(--line);padding:9px 10px}
+    th{background:#edf3f6;font-weight:750}
+    tr:nth-child(even) td{background:#fbfcfd}
+    ul,ol{padding-left:22px}li{margin:4px 0}
+
+    .filelist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .file{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fff}
+    .file a{font-size:13px;font-weight:700;overflow-wrap:anywhere}
+    .file small{display:block;color:var(--muted);margin-top:3px}
+
+    details{border:1px solid var(--line);border-radius:10px;padding:0 13px;margin:9px 0;background:white}
+    summary{cursor:pointer;font-weight:720;padding:11px 0}
+    details .inside{padding:0 0 13px;color:#3d5063}
+
+    pre{position:relative;background:#10202d;color:#d9e7ef;border-radius:11px;padding:16px;overflow:auto;font-size:13px;line-height:1.55;white-space:pre;margin:10px 0}
+    pre code{background:transparent;color:inherit;padding:0;font-size:inherit}
+    .copy{float:right;margin:-4px -4px 4px 10px;background:#294253;color:#eaf5f8;border:0;border-radius:6px;padding:5px 9px;cursor:pointer;font-size:12px}
+    .badge{display:inline-block;background:var(--teal-soft);color:#086467;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:750}
+    .muted{color:var(--muted)}
+    .tagrow{display:flex;gap:6px;flex-wrap:wrap}
+    footer{padding:24px 6px 40px;color:var(--muted);font-size:13px;text-align:center}
+    .hide{display:none!important}
+
+    @media(max-width:960px){
+      .layout{grid-template-columns:1fr}
+      .side{position:static;display:flex;flex-wrap:wrap;gap:2px;max-height:none}
+      .side h3{width:100%}.side a{padding:5px 7px}
+      .grid3,.fmap{grid-template-columns:1fr}
     }
-
-    .example-box .ex-title {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--blue);
-      color: #fff;
-      font-size: 11.5px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: .06em;
-      padding: 3px 10px;
-      border-radius: 99px;
-      margin-bottom: 8px
+    @media(max-width:640px){
+      .topin{padding:9px 12px;gap:8px}.brand{font-size:13px}.print{font-size:12px;padding:8px}
+      .search{min-width:70px;font-size:13px}.layout{padding:0 12px;margin:14px auto}
+      .hero{padding:24px 20px}.hero h1{font-size:28px}
+      section.card{padding:18px 15px}.grid2,.grid3,.filelist,.fmap{grid-template-columns:1fr}
+      table{font-size:12.5px}th,td{padding:7px}
     }
-
-    .matrix-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 10px;
-      margin: 10px 0
-    }
-
-    .mat {
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: #fff;
-      padding: 10px;
-      text-align: center
-    }
-
-    .mat b {
-      display: block;
-      font-size: 12px;
-      color: var(--teal);
-      margin-bottom: 6px
-    }
-
-    .mat table {
-      margin: 0;
-      font-size: 12.5px
-    }
-
-    .mat td {
-      text-align: center;
-      padding: 5px;
-      font-family: ui-monospace, Consolas, monospace;
-      font-weight: 700
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-      margin: 10px 0 16px
-    }
-
-    th,
-    td {
-      text-align: left;
-      vertical-align: top;
-      border: 1px solid var(--line);
-      padding: 9px 10px
-    }
-
-    th {
-      background: #edf3f6;
-      font-weight: 750
-    }
-
-    tr:nth-child(even) td {
-      background: #fbfcfd
-    }
-
-    ul,
-    ol {
-      padding-left: 22px
-    }
-
-    li {
-      margin: 4px 0
-    }
-
-    .filelist {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px
-    }
-
-    .file {
-      border: 1px solid var(--line);
-      border-radius: 9px;
-      padding: 10px 12px;
-      background: #fff
-    }
-
-    .file a {
-      font-size: 13px;
-      font-weight: 700;
-      overflow-wrap: anywhere
-    }
-
-    .file small {
-      display: block;
-      color: var(--muted);
-      margin-top: 3px
-    }
-
-    details {
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 0 13px;
-      margin: 9px 0;
-      background: white
-    }
-
-    summary {
-      cursor: pointer;
-      font-weight: 720;
-      padding: 11px 0
-    }
-
-    details .inside {
-      padding: 0 0 13px;
-      color: #3d5063
-    }
-
-    pre {
-      position: relative;
-      background: #10202d;
-      color: #d9e7ef;
-      border-radius: 11px;
-      padding: 16px;
-      overflow: auto;
-      font-size: 13px;
-      line-height: 1.55;
-      white-space: pre;
-      margin: 10px 0
-    }
-
-    pre code {
-      background: transparent;
-      color: inherit;
-      padding: 0;
-      font-size: inherit
-    }
-
-    .copy {
-      float: right;
-      margin: -4px -4px 4px 10px;
-      background: #294253;
-      color: #eaf5f8;
-      border: 0;
-      border-radius: 6px;
-      padding: 5px 9px;
-      cursor: pointer;
-      font-size: 12px
-    }
-
-    .badge {
-      display: inline-block;
-      background: var(--teal-soft);
-      color: #086467;
-      padding: 2px 8px;
-      border-radius: 99px;
-      font-size: 12px;
-      font-weight: 750
-    }
-
-    .muted {
-      color: var(--muted)
-    }
-
-    .tagrow {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap
-    }
-
-    footer {
-      padding: 24px 6px 40px;
-      color: var(--muted);
-      font-size: 13px;
-      text-align: center
-    }
-
-    .hide {
-      display: none !important
-    }
-
-    @media(max-width:960px) {
-      .layout {
-        grid-template-columns: 1fr
-      }
-
-      .side {
-        position: static;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 2px;
-        max-height: none
-      }
-
-      .side h3 {
-        width: 100%
-      }
-
-      .side a {
-        padding: 5px 7px
-      }
-
-      .grid3,
-      .fmap {
-        grid-template-columns: 1fr
-      }
-    }
-
-    @media(max-width:640px) {
-      .topin {
-        padding: 9px 12px;
-        gap: 8px
-      }
-
-      .brand {
-        font-size: 13px
-      }
-
-      .print {
-        font-size: 12px;
-        padding: 8px
-      }
-
-      .search {
-        min-width: 70px;
-        font-size: 13px
-      }
-
-      .layout {
-        padding: 0 12px;
-        margin: 14px auto
-      }
-
-      .hero {
-        padding: 24px 20px
-      }
-
-      .hero h1 {
-        font-size: 28px
-      }
-
-      section.card {
-        padding: 18px 15px
-      }
-
-      .grid2,
-      .grid3,
-      .filelist,
-      .fmap {
-        grid-template-columns: 1fr
-      }
-
-      table {
-        font-size: 12.5px
-      }
-
-      th,
-      td {
-        padding: 7px
-      }
-    }
-
-    @media print {
-      body {
-        background: white;
-        font-size: 10.5pt
-      }
-
-      .top,
-      .side,
-      .print,
-      .copy,
-      .search {
-        display: none !important
-      }
-
-      .layout {
-        display: block;
-        max-width: none;
-        margin: 0;
-        padding: 0
-      }
-
-      .hero {
-        background: #eaf4f4 !important;
-        color: #183847 !important;
-        box-shadow: none;
-        border: 1px solid #9ab
-      }
-
-      .hero p {
-        color: #294957
-      }
-
-      .card {
-        box-shadow: none !important;
-        break-inside: avoid-page
-      }
-
-      details {
-        break-inside: avoid
-      }
-
-      details .inside {
-        display: block !important
-      }
-
-      pre {
-        white-space: pre-wrap;
-        word-break: break-word;
-        background: #eef2f5;
-        color: #172532
-      }
+    @media print{
+      body{background:white;font-size:10.5pt}
+      .top,.side,.print,.copy,.search{display:none!important}
+      .layout{display:block;max-width:none;margin:0;padding:0}
+      .hero{background:#eaf4f4!important;color:#183847!important;box-shadow:none;border:1px solid #9ab}
+      .hero p{color:#294957}
+      .card{box-shadow:none!important;break-inside:avoid-page}
+      details{break-inside:avoid}details .inside{display:block!important}
+      pre{white-space:pre-wrap;word-break:break-word;background:#eef2f5;color:#172532}
     }
   </style>
 </head>
-
 <body>
-  <header class="top">
-    <div class="topin">
-      <div class="brand"><b>T24H</b> · Ôn tập kiến trúc &amp; code</div>
-      <input class="search" id="search" type="search"
-        placeholder="Tìm nhanh: tên file, API, @Transactional, VM, ma trận…">
-      <button class="print" onclick="window.print()">In / lưu PDF</button>
-    </div>
-  </header>
+<header class="top">
+  <div class="topin">
+    <div class="brand"><b>T24H</b> · Ôn tập kiến trúc &amp; code</div>
+    <input class="search" id="search" type="search" placeholder="Tìm nhanh: tên file, API, @Transactional, VM, ma trận…">
+    <button class="print" onclick="window.print()">In / lưu PDF</button>
+  </div>
+</header>
 
-  <div class="layout">
-    <nav class="side" aria-label="Mục lục">
-      <h3>Mục lục ôn tập</h3>
-      <a href="#map">1. Bản đồ kiến trúc chuẩn layer</a>
-      <a href="#feature-map">2. Chức năng → Gọi file nào?</a>
-      <a href="#frontend">3. Tầng Frontend &amp; API Core</a>
-      <a href="#backend">4. Tầng Backend &amp; @Transactional</a>
-      <a href="#login">5. Luồng Đăng nhập &amp; JWT</a>
-      <a href="#reader">6. Luồng Đọc chương bảo vệ</a>
-      <a href="#dashboard">7. Quản trị &amp; Tác giả (Transaction)</a>
-      <a href="#crypto-vm">8. Ma trận 2D &amp; Obscura VM (Ví dụ)</a>
-      <a href="#security-lab">9. Bảo mật API &amp; Phân quyền (Ví dụ)</a>
-      <a href="#data">10. Database &amp; MinIO Storage</a>
-      <a href="#qa">11. Hỏi đáp nhanh trước Hội đồng</a>
-      <a href="#practice">12. Bài tự luyện 60 giây</a>
-    </nav>
+<div class="layout">
+  <nav class="side" aria-label="Mục lục">
+    <h3>Mục lục ôn tập</h3>
+    <a href="#map">1. Bản đồ kiến trúc chuẩn layer</a>
+    <a href="#feature-map">2. Chức năng → Gọi file nào?</a>
+    <a href="#frontend">3. Tầng Frontend &amp; API Core</a>
+    <a href="#backend">4. Tầng Backend &amp; @Transactional</a>
+    <a href="#login">5. Luồng Đăng nhập &amp; JWT</a>
+    <a href="#reader">6. Luồng Đọc chương bảo vệ</a>
+    <a href="#dashboard">7. Quản trị &amp; Tác giả (Transaction)</a>
+    <a href="#crypto-vm">8. Ma trận 2D &amp; Obscura VM (Ví dụ)</a>
+    <a href="#security-lab">9. Bảo mật API &amp; Phân quyền (Ví dụ)</a>
+    <a href="#data">10. Database &amp; MinIO Storage</a>
+    <a href="#qa">11. Hỏi đáp nhanh trước Hội đồng</a>
+    <a href="#practice">12. Bài tự luyện 60 giây</a>
+  </nav>
 
-    <main>
-      <header class="hero">
-        <div class="eyebrow">Tài liệu ôn bảo vệ đồ án · cập nhật theo kiến trúc mới nhất</div>
-        <h1>Từ nút bấm đến Database &amp; Obscura VM</h1>
-        <p>Toàn bộ bản đồ cấu trúc Frontend (Next.js) và Backend (Spring Boot) của <b>Truyen24h</b> sau khi chuẩn hóa
-          chặt chẽ theo từng layer (<code>api/core</code>, <code>controller</code>, <code>service @Transactional</code>,
-          <code>exception</code>, <code>@PreAuthorize</code>), kèm các <b>ví dụ minh họa từng bước</b> dễ nhớ để trình
-          bày trước Hội đồng.</p>
-        <div class="chips">
-          <span class="chip">Next.js · React · TypeScript</span>
-          <span class="chip">AppApi (src/api/core/*)</span>
-          <span class="chip">Spring Boot · Java 21</span>
-          <span class="chip">@EnableMethodSecurity + @PreAuthorize</span>
-          <span class="chip">@Transactional Service Layer</span>
-          <span class="chip">2D Matrix Cipher · Obscura VM · MinIO</span>
+  <main>
+    <header class="hero">
+      <div class="eyebrow">Tài liệu ôn bảo vệ đồ án · cập nhật theo kiến trúc mới nhất</div>
+      <h1>Từ nút bấm đến Database &amp; Obscura VM</h1>
+      <p>Toàn bộ bản đồ cấu trúc Frontend (Next.js) và Backend (Spring Boot) của <b>Truyen24h</b> sau khi chuẩn hóa chặt chẽ theo từng layer (<code>api/core</code>, <code>controller</code>, <code>service @Transactional</code>, <code>exception</code>, <code>@PreAuthorize</code>), kèm các <b>ví dụ minh họa từng bước</b> dễ nhớ để trình bày trước Hội đồng.</p>
+      <div class="chips">
+        <span class="chip">Next.js · React · TypeScript</span>
+        <span class="chip">AppApi (src/api/core/*)</span>
+        <span class="chip">Spring Boot · Java 21</span>
+        <span class="chip">@EnableMethodSecurity + @PreAuthorize</span>
+        <span class="chip">@Transactional Service Layer</span>
+        <span class="chip">2D Matrix Cipher · Obscura VM · MinIO</span>
+      </div>
+    </header>
+
+    <!-- 1. BAN DO KIEN TRUC -->
+    <section class="card" id="map">
+      <h2>1. Bản đồ kiến trúc chuẩn Layer</h2>
+      <p class="lead">Khi thầy hỏi “bấm nút này thì code chạy qua những đâu?”, chỉ cần đi đúng chuỗi 7 bước từ trái sang phải. Mỗi lớp chỉ làm đúng một trách nhiệm.</p>
+      <div class="flow">
+        <div class="step"><strong>1 · UI</strong>Page / Component<br><span class="muted">hiển thị nút, form, modal</span></div><span class="arrow">›</span>
+        <div class="step"><strong>2 · Hook</strong>useAuth / useReader<br><span class="muted">state, SWR cache, effect</span></div><span class="arrow">›</span>
+        <div class="step"><strong>3 · API Core</strong>AppApi (api/core/*)<br><span class="muted">axios + Bearer token</span></div><span class="arrow">›</span>
+        <div class="step"><strong>4 · Security</strong>JwtFilter + PreAuthorize<br><span class="muted">xác thực &amp; kiểm tra Role</span></div><span class="arrow">›</span>
+        <div class="step"><strong>5 · Controller</strong>Thin REST Adapter<br><span class="muted">nhận HTTP, không gọi Repo</span></div><span class="arrow">›</span>
+        <div class="step"><strong>6 · Service</strong>@Transactional<br><span class="muted">nghiệp vụ, nhiều bảng, MinIO</span></div><span class="arrow">›</span>
+        <div class="step"><strong>7 · Repo / Storage</strong>JPA + MinIO<br><span class="muted">PostgreSQL/H2 + Object</span></div>
+      </div>
+
+      <div class="accent">
+        <b>Câu trả lời khung khi vấn đáp:</b> “Thao tác bắt đầu từ sự kiện <code>onClick/onSubmit</code> trong <code>Component</code>, gọi <code>Hook</code> hoặc hàm tương ứng trong <code>AppApi (src/api/core/*)</code>. Axios tự gắn <code>Bearer JWT</code> và gửi tới Backend. Request đi qua <code>JwtAuthenticationFilter</code> và kiểm tra quyền <code>@PreAuthorize</code> tại <code>Controller</code>. Controller chỉ làm nhiệm vụ nhận/trả HTTP rồi chuyển xuống tầng <code>Service</code> có <code>@Transactional</code> để xử lý nghiệp vụ và ghi nhiều bảng an toàn qua <code>Repository</code> / <code>MinioStorageService</code>. Nếu có lỗi nghiệp vụ, <code>ApiException</code> được <code>GlobalExceptionHandler</code> gom lại trả về HTTP status chuẩn.”
+      </div>
+
+      <h3>Phân tách trách nhiệm giữa các lớp (sau khi chuẩn hóa)</h3>
+      <table>
+        <thead><tr><th>Lớp</th><th>Nhiệm vụ duy nhất</th><th>Quy tắc nghiêm ngặt</th><th>Ví dụ file thật</th></tr></thead>
+        <tbody>
+          <tr><td><b>Page / Component</b></td><td>Render giao diện, bắt sự kiện, hiển thị loading/error/modal.</td><td>Không gọi <code>fetch</code>/<code>axios</code> thô trực tiếp.</td><td><code>login-form.tsx</code>, <code>admin-panels.tsx</code>, <code>story-workspace.tsx</code></td></tr>
+          <tr><td><b>API Core (FE)</b></td><td>Định nghĩa endpoint, method, kiểu dữ liệu trả về.</td><td>Tập trung toàn bộ trong <code>src/api/core/*</code>, dùng chung 1 <code>axios</code> instance.</td><td><code>api/core/auth.ts</code>, <code>manga.ts</code>, <code>reader.ts</code>, <code>dashboard.ts</code></td></tr>
+          <tr><td><b>Controller (BE)</b></td><td>HTTP routing, đọc path/query/body, gắn <code>@PreAuthorize</code>.</td><td><b>0 Repository, 0 @Transactional</b>, không gọi chéo controller khác.</td><td><code>AdminController.java</code>, <code>AuthorController.java</code>, <code>ChapterController.java</code></td></tr>
+          <tr><td><b>Service (BE)</b></td><td>Nghiệp vụ, kiểm tra quyền sở hữu, validate, mã hóa, gom ghi nhiều bảng.</td><td>Bọc <code>@Transactional</code> cho mọi thao tác ghi/xóa nhiều bảng.</td><td><code>ContentManagementService.java</code>, <code>AdminManagementService.java</code>, <code>ChapterAccessService.java</code></td></tr>
+          <tr><td><b>Exception (BE)</b></td><td>Chuẩn hóa lỗi nghiệp vụ &amp; lỗi bảo mật thành JSON thống nhất.</td><td>Tách riêng package <code>exception/</code> khỏi <code>controller/</code>.</td><td><code>ApiException.java</code>, <code>GlobalExceptionHandler.java</code></td></tr>
+          <tr><td><b>Repository (BE)</b></td><td>Truy vấn và lưu JPA Entity xuống DB.</td><td>Chỉ được gọi từ tầng <code>Service</code> (và <code>DataSeeder</code>).</td><td><code>MangaRepository.java</code>, <code>ChapterRepository.java</code>, <code>UserRepository.java</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 2. CHUC NANG GOI FILE NAO -->
+    <section class="card" id="feature-map">
+      <h2>2. Bảng tra nhanh: Chức năng → Gọi file nào?</h2>
+      <p class="lead">Nhìn ngay từng thẻ dưới đây để trả lời tức thì khi thầy chỉ vào một nút bất kỳ trên màn hình và hỏi “chức năng này gọi những file nào?”.</p>
+
+      <div class="fmap">
+        <!-- Card 1 -->
+        <div class="fcard">
+          <div class="fcard-head">
+            <span class="fcard-title">1. Đăng nhập / Đăng ký / Đăng xuất</span>
+            <span class="role-pill role-public">Public / User</span>
+          </div>
+          <div class="chain">
+            <div class="chain-row"><span class="ltag l-ui">UI</span><span><a href="frontend/src/components/core/auth/login-form.tsx"><code>login-form.tsx</code></a>, <a href="frontend/src/components/core/auth/signup-form.tsx"><code>signup-form.tsx</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-hook">Hook</span><span><a href="frontend/src/hooks/useAuth.tsx"><code>useAuth.tsx</code></a> (lưu JWT vào <a href="frontend/src/lib/auth.ts"><code>lib/auth.ts</code></a>)</span></div>
+            <div class="chain-row"><span class="ltag l-api">API FE</span><span><a href="frontend/src/api/core/auth.ts"><code>api/core/auth.ts</code></a> → <code>POST /api/auth/login|register|logout</code></span></div>
+            <div class="chain-row"><span class="ltag l-ctrl">Controller</span><span><a href="backend/src/main/java/com/truyen24h/controller/AuthController.java"><code>AuthController.java</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-svc">Service</span><span><a href="backend/src/main/java/com/truyen24h/service/AuthService.java"><code>AuthService.java</code></a> + <a href="backend/src/main/java/com/truyen24h/service/JwtService.java"><code>JwtService.java</code></a> (rate-limit, BCrypt, authVersion++)</span></div>
+            <div class="chain-row"><span class="ltag l-db">DB</span><span><code>UserRepository</code> → bảng <code>users</code></span></div>
+          </div>
         </div>
-      </header>
 
-      <!-- 1. BAN DO KIEN TRUC -->
-      <section class="card" id="map">
-        <h2>1. Bản đồ kiến trúc chuẩn Layer</h2>
-        <p class="lead">Khi thầy hỏi “bấm nút này thì code chạy qua những đâu?”, chỉ cần đi đúng chuỗi 7 bước từ trái
-          sang phải. Mỗi lớp chỉ làm đúng một trách nhiệm.</p>
-        <div class="flow">
-          <div class="step"><strong>1 · UI</strong>Page / Component<br><span class="muted">hiển thị nút, form,
-              modal</span></div><span class="arrow">›</span>
-          <div class="step"><strong>2 · Hook</strong>useAuth / useReader<br><span class="muted">state, SWR cache,
-              effect</span></div><span class="arrow">›</span>
-          <div class="step"><strong>3 · API Core</strong>AppApi (api/core/*)<br><span class="muted">axios + Bearer
-              token</span></div><span class="arrow">›</span>
-          <div class="step"><strong>4 · Security</strong>JwtFilter + PreAuthorize<br><span class="muted">xác thực &amp;
-              kiểm tra Role</span></div><span class="arrow">›</span>
-          <div class="step"><strong>5 · Controller</strong>Thin REST Adapter<br><span class="muted">nhận HTTP, không gọi
-              Repo</span></div><span class="arrow">›</span>
-          <div class="step"><strong>6 · Service</strong>@Transactional<br><span class="muted">nghiệp vụ, nhiều bảng,
-              MinIO</span></div><span class="arrow">›</span>
-          <div class="step"><strong>7 · Repo / Storage</strong>JPA + MinIO<br><span class="muted">PostgreSQL/H2 +
-              Object</span></div>
+        <!-- Card 2 -->
+        <div class="fcard">
+          <div class="fcard-head">
+            <span class="fcard-title">2. Trang chủ / Tìm kiếm / Chi tiết truyện</span>
+            <span class="role-pill role-public">Public (permitAll)</span>
+          </div>
+          <div class="chain">
+            <div class="chain-row"><span class="ltag l-ui">UI</span><span><a href="frontend/src/components/core/home-showcase.tsx"><code>home-showcase.tsx</code></a>, <a href="frontend/src/components/nettrom/tim-kiem/search-manga-form.tsx"><code>search-manga-form.tsx</code></a>, <a href="frontend/src/components/nettrom/truyen-tranh/manga.tsx"><code>manga.tsx</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-hook">Hook</span><span><a href="frontend/src/hooks/mangadex/useTags.tsx"><code>useTags.tsx</code></a>, <a href="frontend/src/hooks/mangadex/useSearchManga.tsx"><code>useSearchManga.tsx</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-api">API FE</span><span><a href="frontend/src/api/core/manga.ts"><code>api/core/manga.ts</code></a> → <code>GET /api/manga/**</code>, <code>/api/categories</code></span></div>
+            <div class="chain-row"><span class="ltag l-ctrl">Controller</span><span><a href="backend/src/main/java/com/truyen24h/controller/MangaController.java"><code>MangaController.java</code></a>, <a href="backend/src/main/java/com/truyen24h/controller/CategoryController.java"><code>CategoryController.java</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-svc">Service</span><span><a href="backend/src/main/java/com/truyen24h/service/MangaService.java"><code>MangaService.java</code></a>, <a href="backend/src/main/java/com/truyen24h/service/CategoryService.java"><code>CategoryService.java</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-db">DB</span><span><code>MangaRepository</code>, <code>CategoryRepository</code>, <code>Follow/Bookmark/CommentRepo</code></span></div>
+          </div>
         </div>
 
-        <div class="accent">
-          <b>Câu trả lời khung khi vấn đáp:</b> “Thao tác bắt đầu từ sự kiện <code>onClick/onSubmit</code> trong
-          <code>Component</code>, gọi <code>Hook</code> hoặc hàm tương ứng trong <code>AppApi (src/api/core/*)</code>.
-          Axios tự gắn <code>Bearer JWT</code> và gửi tới Backend. Request đi qua <code>JwtAuthenticationFilter</code>
-          và kiểm tra quyền <code>@PreAuthorize</code> tại <code>Controller</code>. Controller chỉ làm nhiệm vụ nhận/trả
-          HTTP rồi chuyển xuống tầng <code>Service</code> có <code>@Transactional</code> để xử lý nghiệp vụ và ghi nhiều
-          bảng an toàn qua <code>Repository</code> / <code>MinioStorageService</code>. Nếu có lỗi nghiệp vụ,
-          <code>ApiException</code> được <code>GlobalExceptionHandler</code> gom lại trả về HTTP status chuẩn.”
+        <!-- Card 3 -->
+        <div class="fcard">
+          <div class="fcard-head">
+            <span class="fcard-title">3. Đọc chương bảo mật (Ảnh 2D &amp; Text T24C)</span>
+            <span class="role-pill role-user">Reader / Author / Admin</span>
+          </div>
+          <div class="chain">
+            <div class="chain-row"><span class="ltag l-ui">UI</span><span><a href="frontend/src/components/nettrom/chuong/secure-chapter-reader.tsx"><code>secure-chapter-reader.tsx</code></a> + Canvas + Obscura VM</span></div>
+            <div class="chain-row"><span class="ltag l-hook">Hook</span><span><a href="frontend/src/hooks/useSecureChapterReader.ts"><code>useSecureChapterReader.ts</code></a> + <a href="frontend/src/lib/api.ts"><code>lib/api.ts</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-api">API FE</span><span><a href="frontend/src/api/core/reader.ts"><code>api/core/reader.ts</code></a> → <code>POST /api/reader/verify-session</code>, <code>GET /api/chapter/{id}</code></span></div>
+            <div class="chain-row"><span class="ltag l-ctrl">Controller</span><span><a href="backend/src/main/java/com/truyen24h/controller/ReaderSecurityController.java"><code>ReaderSecurityController.java</code></a>, <a href="backend/src/main/java/com/truyen24h/controller/ChapterController.java"><code>ChapterController.java</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-svc">Service</span><span><a href="backend/src/main/java/com/truyen24h/service/ChapterAccessService.java"><code>ChapterAccessService.java</code></a> (<code>@Transactional</code> tăng view chương+truyện) + <code>AntiBotSecurityService</code></span></div>
+            <div class="chain-row"><span class="ltag l-db">DB / MinIO</span><span><code>ChapterRepository</code>, <code>MangaRepository</code>, <code>DeviceFingerprintLog</code>, MinIO Presigned URL</span></div>
+          </div>
         </div>
 
-        <h3>Phân tách trách nhiệm giữa các lớp (sau khi chuẩn hóa)</h3>
+        <!-- Card 4 -->
+        <div class="fcard">
+          <div class="fcard-head">
+            <span class="fcard-title">4. Hồ sơ cá nhân, Đổi Avatar, Tiến độ &amp; Yêu thích</span>
+            <span class="role-pill role-user">Reader / Author / Admin</span>
+          </div>
+          <div class="chain">
+            <div class="chain-row"><span class="ltag l-ui">UI</span><span><a href="frontend/src/components/core/user-dashboard/change-avatar-form.tsx"><code>change-avatar-form.tsx</code></a>, <a href="frontend/src/components/nettrom/yeu-thich/bookmarks-view.tsx"><code>bookmarks-view.tsx</code></a>, <a href="frontend/src/components/nettrom/theo-doi/following-list.tsx"><code>following-list.tsx</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-api">API FE</span><span><a href="frontend/src/api/core/user.ts"><code>api/core/user.ts</code></a>, <a href="frontend/src/api/core/series.ts"><code>api/core/series.ts</code></a>, <a href="frontend/src/api/core/reader.ts"><code>api/core/reader.ts</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-ctrl">Controller</span><span><a href="backend/src/main/java/com/truyen24h/controller/UserController.java"><code>UserController.java</code></a>, <a href="backend/src/main/java/com/truyen24h/controller/BookmarkController.java"><code>BookmarkController.java</code></a>, <a href="backend/src/main/java/com/truyen24h/controller/SeriesController.java"><code>SeriesController.java</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-svc">Service</span><span><a href="backend/src/main/java/com/truyen24h/service/UserService.java"><code>UserService.java</code></a>, <a href="backend/src/main/java/com/truyen24h/service/BookmarkService.java"><code>BookmarkService.java</code></a>, <a href="backend/src/main/java/com/truyen24h/service/SeriesService.java"><code>SeriesService.java</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-db">DB / MinIO</span><span><code>users</code>, <code>reading_history</code>, <code>bookmarks</code>, <code>follows</code>, MinIO <code>avatars/*</code></span></div>
+          </div>
+        </div>
+
+        <!-- Card 5 -->
+        <div class="fcard">
+          <div class="fcard-head">
+            <span class="fcard-title">5. Tác giả &amp; Admin quản lý Truyện / Chương ảnh</span>
+            <span class="role-pill role-author">Author / Admin</span>
+          </div>
+          <div class="chain">
+            <div class="chain-row"><span class="ltag l-ui">UI</span><span><a href="frontend/src/components/nettrom/dashboard/story-workspace.tsx"><code>story-workspace.tsx</code></a>, <a href="frontend/src/components/nettrom/dashboard/chapter-editor.tsx"><code>chapter-editor.tsx</code></a>, <a href="frontend/src/components/nettrom/dashboard/story-form.tsx"><code>story-form.tsx</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-api">API FE</span><span><a href="frontend/src/api/core/dashboard.ts"><code>api/core/dashboard.ts</code></a> → <code>/api/author/**</code> hoặc <code>/api/admin/**</code></span></div>
+            <div class="chain-row"><span class="ltag l-ctrl">Controller</span><span><a href="backend/src/main/java/com/truyen24h/controller/AuthorController.java"><code>AuthorController.java</code></a> &amp; <a href="backend/src/main/java/com/truyen24h/controller/AdminController.java"><code>AdminController.java</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-svc">Service</span><span><a href="backend/src/main/java/com/truyen24h/service/ContentManagementService.java"><code>ContentManagementService.java</code></a> + <a href="backend/src/main/java/com/truyen24h/service/ChapterImageService.java"><code>ChapterImageService.java</code></a> + <code>MatrixCipherService</code></span></div>
+            <div class="chain-row"><span class="ltag l-db">DB / MinIO</span><span><code>mangas</code>, <code>chapters</code>, <code>chapter_pages</code>, <code>audit_logs</code> + MinIO <code>chapters/*</code>, <code>covers/*</code></span></div>
+          </div>
+        </div>
+
+        <!-- Card 6 -->
+        <div class="fcard">
+          <div class="fcard-head">
+            <span class="fcard-title">6. Admin: Người dùng, Bình luận, Danh mục &amp; Nhật ký</span>
+            <span class="role-pill role-admin">Admin Only</span>
+          </div>
+          <div class="chain">
+            <div class="chain-row"><span class="ltag l-ui">UI</span><span><a href="frontend/src/components/nettrom/dashboard/admin-panels.tsx"><code>admin-panels.tsx</code></a> (UsersPanel, CommentsPanel + lọc truyện, CategoriesPanel, ActivityPanel)</span></div>
+            <div class="chain-row"><span class="ltag l-api">API FE</span><span><a href="frontend/src/api/core/dashboard.ts"><code>api/core/dashboard.ts</code></a> → <code>/api/admin/users|comments|categories|audit-logs|antibot</code></span></div>
+            <div class="chain-row"><span class="ltag l-ctrl">Controller</span><span><a href="backend/src/main/java/com/truyen24h/controller/AdminController.java"><code>AdminController.java</code></a> &amp; <a href="backend/src/main/java/com/truyen24h/controller/AdminCategoryController.java"><code>AdminCategoryController.java</code></a></span></div>
+            <div class="chain-row"><span class="ltag l-svc">Service</span><span><a href="backend/src/main/java/com/truyen24h/service/AdminManagementService.java"><code>AdminManagementService.java</code></a> + <code>CategoryService</code> + <code>AuditService</code></span></div>
+            <div class="chain-row"><span class="ltag l-db">DB</span><span><code>users</code>, <code>comments</code>, <code>categories</code>, <code>manga_categories</code>, <code>audit_logs</code>, <code>device_fingerprint_logs</code></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. FRONTEND -->
+    <section class="card" id="frontend">
+      <h2>3. Tầng Frontend: Gom gọn toàn bộ API trong <code>src/api/core/</code></h2>
+      <p>Frontend dùng Next.js App Router. Trước đây các lệnh <code>fetch</code>/<code>axios</code> bị phân tán ở <code>lib/api.ts</code>, <code>dashboard/client.ts</code>, <code>useAuth.tsx</code> và các layout. Hiện tại toàn bộ đã được gom sạch về <b>một cửa duy nhất <code>AppApi</code></b> trong <code>src/api/core/</code>:</p>
+      <div class="filelist">
+        <div class="file"><a href="frontend/src/api/core/axios.ts"><code>api/core/axios.ts</code></a><small>Axios dùng chung: tự gán Base URL, gắn <code>Bearer JWT</code>, tự xóa token khi 401 hết phiên.</small></div>
+        <div class="file"><a href="frontend/src/api/core/auth.ts"><code>api/core/auth.ts</code></a><small><code>login</code>, <code>register</code>, <code>logout</code>, <code>getCurrentUser</code> (dùng bởi <code>useAuth.tsx</code>).</small></div>
+        <div class="file"><a href="frontend/src/api/core/manga.ts"><code>api/core/manga.ts</code></a><small><code>getAllMangas</code>, <code>getFeaturedMangas</code>, <code>getLatestMangas</code>, <code>getMangaBySlug</code>, <code>getCategories</code>.</small></div>
+        <div class="file"><a href="frontend/src/api/core/reader.ts"><code>api/core/reader.ts</code></a><small><code>verifySession</code>, <code>getChapterDetail</code>, <code>fetchScrambledPageBlob</code>, <code>readingProgress</code>, <code>getAntiBotStats</code>.</small></div>
+        <div class="file"><a href="frontend/src/api/core/dashboard.ts"><code>api/core/dashboard.ts</code></a><small>Toàn bộ API quản trị &amp; tác giả (stories, chapters, pages, users, comments, categories, audit-logs).</small></div>
+        <div class="file"><a href="frontend/src/api/core/user.ts"><code>api/core/user.ts</code></a> · <a href="frontend/src/api/core/comment.ts"><code>comment.ts</code></a> · <a href="frontend/src/api/core/series.ts"><code>series.ts</code></a><small>Lịch sử đọc, bookmark, theo dõi, đổi mật khẩu/avatar, bình luận.</small></div>
+        <div class="file"><a href="frontend/src/components/nettrom/Select.tsx"><code>components/nettrom/Select.tsx</code></a><small>Custom Select (Radix UI) &amp; <code>SearchableSelect</code> (gõ tìm kiếm tiếng Việt không dấu).</small></div>
+        <div class="file"><a href="frontend/src/utils/url.ts"><code>utils/url.ts</code></a><small><code>DEFAULT_AVATAR_URL</code> (<code>/nettruyen/images/default-avatar.jpg</code>) dùng thống nhất toàn giao diện.</small></div>
+      </div>
+    </section>
+
+    <!-- 4. BACKEND -->
+    <section class="card" id="backend">
+      <h2>4. Tầng Backend: Controller mỏng, Service gom <code>@Transactional</code></h2>
+      <p>Backend Spring Boot được tổ chức chặt chẽ theo 6 package: <code>config/</code>, <code>controller/</code>, <code>service/</code>, <code>repository/</code>, <code>model/</code>, <code>exception/</code>, <code>bootstrap/</code>.</p>
+      <div class="filelist">
+        <div class="file"><a href="backend/src/main/java/com/truyen24h/controller"><code>controller/ (13 file)</code></a><small>Chỉ routing + <code>@PreAuthorize</code> + gọi Service. <b>Không inject Repository, không đặt @Transactional.</b></small></div>
+        <div class="file"><a href="backend/src/main/java/com/truyen24h/service/ContentManagementService.java"><code>ContentManagementService.java</code></a><small>Gom chung CRUD truyện/chương/ảnh cho cả Admin &amp; Author, xóa trùng lặp ~400 dòng code.</small></div>
+        <div class="file"><a href="backend/src/main/java/com/truyen24h/service/AdminManagementService.java"><code>AdminManagementService.java</code></a><small>Quản lý user (xóa cascade 9 bảng), kiểm duyệt bình luận (kèm avatar/truyện), danh mục + audit log trong 1 transaction.</small></div>
+        <div class="file"><a href="backend/src/main/java/com/truyen24h/service/ChapterAccessService.java"><code>ChapterAccessService.java</code></a><small>Tách khỏi <code>ChapterController</code>; tăng <code>chapter.viewCount</code> và <code>manga.views</code> trong cùng 1 <code>@Transactional</code>.</small></div>
+        <div class="file"><a href="backend/src/main/java/com/truyen24h/exception/GlobalExceptionHandler.java"><code>exception/GlobalExceptionHandler.java</code></a><small>Bắt <code>ApiException</code>, <code>AccessDeniedException</code> (403), <code>AuthenticationException</code> (401), <code>DataIntegrityViolation</code> (409).</small></div>
+        <div class="file"><a href="backend/src/main/java/com/truyen24h/config/SecurityConfig.java"><code>config/SecurityConfig.java</code></a><small>Bật <code>@EnableMethodSecurity</code>, JWT filter, CORS, Security Headers (nosniff, DENY frame, no-referrer).</small></div>
+      </div>
+
+      <div class="example-box">
+        <div class="ex-title">Ví dụ minh họa 1 · @Transactional nhiều bảng &amp; Bù trừ MinIO</div>
+        <p><b>Tình huống:</b> Admin tạo 1 chương ảnh mới (10 trang) trong <code>ContentManagementService.createImageChapter(...)</code>, hoặc xóa 1 tài khoản tác giả trong <code>AdminManagementService.deleteUser(id)</code> (liên quan tới <b>9 bảng</b>: <code>reading_progress</code>, <code>reading_history</code>, <code>bookmarks</code>, <code>follows</code>, <code>comments</code>, <code>chapter_pages</code>, <code>chapters</code>, <code>mangas</code>, <code>authors</code>, <code>users</code> + <code>audit_logs</code>).</p>
         <table>
-          <thead>
-            <tr>
-              <th>Lớp</th>
-              <th>Nhiệm vụ duy nhất</th>
-              <th>Quy tắc nghiêm ngặt</th>
-              <th>Ví dụ file thật</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Trường hợp</th><th>Điều gì xảy ra với Database?</th><th>Điều gì xảy ra với MinIO Storage?</th></tr></thead>
           <tbody>
             <tr>
-              <td><b>Page / Component</b></td>
-              <td>Render giao diện, bắt sự kiện, hiển thị loading/error/modal.</td>
-              <td>Không gọi <code>fetch</code>/<code>axios</code> thô trực tiếp.</td>
-              <td><code>login-form.tsx</code>, <code>admin-panels.tsx</code>, <code>story-workspace.tsx</code></td>
+              <td><b>Thành công (Commit)</b></td>
+              <td>Toàn bộ lệnh INSERT/UPDATE/DELETE trên tất cả bảng được commit <b>cùng lúc</b> (All-or-Nothing).</td>
+              <td>Hook <code>afterCommit</code> chạy <code>deleteFileAfterCommit(oldPath)</code> để dọn sạch file ảnh/ciphertext cũ trên MinIO.</td>
             </tr>
             <tr>
-              <td><b>API Core (FE)</b></td>
-              <td>Định nghĩa endpoint, method, kiểu dữ liệu trả về.</td>
-              <td>Tập trung toàn bộ trong <code>src/api/core/*</code>, dùng chung 1 <code>axios</code> instance.</td>
-              <td><code>api/core/auth.ts</code>, <code>manga.ts</code>, <code>reader.ts</code>,
-                <code>dashboard.ts</code></td>
-            </tr>
-            <tr>
-              <td><b>Controller (BE)</b></td>
-              <td>HTTP routing, đọc path/query/body, gắn <code>@PreAuthorize</code>.</td>
-              <td><b>0 Repository, 0 @Transactional</b>, không gọi chéo controller khác.</td>
-              <td><code>AdminController.java</code>, <code>AuthorController.java</code>,
-                <code>ChapterController.java</code></td>
-            </tr>
-            <tr>
-              <td><b>Service (BE)</b></td>
-              <td>Nghiệp vụ, kiểm tra quyền sở hữu, validate, mã hóa, gom ghi nhiều bảng.</td>
-              <td>Bọc <code>@Transactional</code> cho mọi thao tác ghi/xóa nhiều bảng.</td>
-              <td><code>ContentManagementService.java</code>, <code>AdminManagementService.java</code>,
-                <code>ChapterAccessService.java</code></td>
-            </tr>
-            <tr>
-              <td><b>Exception (BE)</b></td>
-              <td>Chuẩn hóa lỗi nghiệp vụ &amp; lỗi bảo mật thành JSON thống nhất.</td>
-              <td>Tách riêng package <code>exception/</code> khỏi <code>controller/</code>.</td>
-              <td><code>ApiException.java</code>, <code>GlobalExceptionHandler.java</code></td>
-            </tr>
-            <tr>
-              <td><b>Repository (BE)</b></td>
-              <td>Truy vấn và lưu JPA Entity xuống DB.</td>
-              <td>Chỉ được gọi từ tầng <code>Service</code> (và <code>DataSeeder</code>).</td>
-              <td><code>MangaRepository.java</code>, <code>ChapterRepository.java</code>,
-                <code>UserRepository.java</code></td>
+              <td><b>Lỗi giữa chừng (Rollback)</b><br><span class="muted">VD: trùng số chương, mất kết nối DB ở trang thứ 8</span></td>
+              <td>Spring tự <b>rollback toàn bộ DB</b> — không để lại chương rỗng, không bị mất dở trang hay mất <code>audit_log</code>.</td>
+              <td>Hook <code>afterCompletion(ROLLED_BACK)</code> chạy <code>deleteFileAfterRollback(newPath)</code> để xóa các file rác vừa upload lên MinIO.</td>
             </tr>
           </tbody>
         </table>
-      </section>
+        <p class="muted" style="margin:0"><i>Ghi chú hay khi vấn đáp:</i> Riêng <code>AntiBotSecurityService.verifyReaderRequest</code> dùng <code>@Transactional(propagation = Propagation.REQUIRES_NEW)</code> để log chống bot (<code>DeviceFingerprintLog</code>) vẫn được lưu xuống DB kể cả khi giao dịch đọc chương bên ngoài bị từ chối/rollback.</p>
+      </div>
+    </section>
 
-      <!-- 2. CHUC NANG GOI FILE NAO -->
-      <section class="card" id="feature-map">
-        <h2>2. Bảng tra nhanh: Chức năng → Gọi file nào?</h2>
-        <p class="lead">Nhìn ngay từng thẻ dưới đây để trả lời tức thì khi thầy chỉ vào một nút bất kỳ trên màn hình và
-          hỏi “chức năng này gọi những file nào?”.</p>
+    <!-- 5. LUONG DANG NHAP -->
+    <section class="card" id="login">
+      <h2>5. Luồng Đăng nhập, JWT &amp; Thu hồi phiên (<code>authVersion</code>)</h2>
+      <div class="flow">
+        <div class="step"><strong>1 · Form</strong>login-form.tsx<br><span class="muted">validate input</span></div><span class="arrow">›</span>
+        <div class="step"><strong>2 · Hook</strong>useAuth.login<br><span class="muted">gọi AppApi.Auth</span></div><span class="arrow">›</span>
+        <div class="step"><strong>3 · API</strong>api/core/auth.ts<br><span class="muted">POST /api/auth/login</span></div><span class="arrow">›</span>
+        <div class="step"><strong>4 · Controller</strong>AuthController<br><span class="muted">@PreAuthorize permitAll</span></div><span class="arrow">›</span>
+        <div class="step"><strong>5 · Service</strong>AuthService<br><span class="muted">rate-limit + BCrypt + JWT</span></div><span class="arrow">›</span>
+        <div class="step"><strong>6 · UI</strong>Lưu JWT<br><span class="muted">cập nhật SWR cache</span></div>
+      </div>
+      <div class="accent warning">
+        <b>Cơ chế thu hồi phiên tức thì không cần Redis blacklist:</b> Mỗi JWT chứa <code>authVersion</code> khớp với cột <code>users.auth_version</code>. Khi người dùng <b>Đăng xuất</b>, <b>Đổi mật khẩu</b>, hoặc Admin bấm <b>Khóa tài khoản / Đổi vai trò / Reset phiên</b>, backend tăng <code>authVersion = authVersion + 1</code>. Mọi JWT cũ gửi lên lập tức bị <code>JwtAuthenticationFilter</code> từ chối trả về <code>401</code>.
+      </div>
+    </section>
 
-        <div class="fmap">
-          <!-- Card 1 -->
-          <div class="fcard">
-            <div class="fcard-head">
-              <span class="fcard-title">1. Đăng nhập / Đăng ký / Đăng xuất</span>
-              <span class="role-pill role-public">Public / User</span>
-            </div>
-            <div class="chain">
-              <div class="chain-row"><span class="ltag l-ui">UI</span><span><a
-                    href="frontend/src/components/core/auth/login-form.tsx"><code>login-form.tsx</code></a>, <a
-                    href="frontend/src/components/core/auth/signup-form.tsx"><code>signup-form.tsx</code></a></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-hook">Hook</span><span><a
-                    href="frontend/src/hooks/useAuth.tsx"><code>useAuth.tsx</code></a> (lưu JWT vào <a
-                    href="frontend/src/lib/auth.ts"><code>lib/auth.ts</code></a>)</span></div>
-              <div class="chain-row"><span class="ltag l-api">API FE</span><span><a
-                    href="frontend/src/api/core/auth.ts"><code>api/core/auth.ts</code></a> →
-                  <code>POST /api/auth/login|register|logout</code></span></div>
-              <div class="chain-row"><span class="ltag l-ctrl">Controller</span><span><a
-                    href="backend/src/main/java/com/truyen24h/controller/AuthController.java"><code>AuthController.java</code></a></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-svc">Service</span><span><a
-                    href="backend/src/main/java/com/truyen24h/service/AuthService.java"><code>AuthService.java</code></a>
-                  + <a
-                    href="backend/src/main/java/com/truyen24h/service/JwtService.java"><code>JwtService.java</code></a>
-                  (rate-limit, BCrypt, authVersion++)</span></div>
-              <div class="chain-row"><span class="ltag l-db">DB</span><span><code>UserRepository</code> → bảng
-                  <code>users</code></span></div>
-            </div>
-          </div>
+    <!-- 6. LUONG DOC CHUONG -->
+    <section class="card" id="reader">
+      <h2>6. Luồng Đọc chương bảo vệ (Anti-Bot + MinIO Presigned URL + Canvas)</h2>
+      <div class="flow">
+        <div class="step"><strong>1 · Page</strong>chuong/[id]/page<br><span class="muted">render reader</span></div><span class="arrow">›</span>
+        <div class="step"><strong>2 · Hook</strong>useSecureChapterReader<br><span class="muted">SWR + progress</span></div><span class="arrow">›</span>
+        <div class="step"><strong>3 · VM Core</strong>collectFingerprint<br><span class="muted">ký SHA-256 + nonce</span></div><span class="arrow">›</span>
+        <div class="step"><strong>4 · API FE</strong>AppApi.Reader<br><span class="muted">POST verify-session</span></div><span class="arrow">›</span>
+        <div class="step"><strong>5 · Backend</strong>ChapterAccessService<br><span class="muted">AntiBot + tăng view</span></div><span class="arrow">›</span>
+        <div class="step"><strong>6 · MinIO</strong>Presigned URL 5 phút<br><span class="muted">ảnh PNG đã xáo trộn</span></div><span class="arrow">›</span>
+        <div class="step"><strong>7 · Canvas</strong>VM.decryptToCanvas<br><span class="muted">khôi phục ảnh nét</span></div>
+      </div>
+      <ol>
+        <li>Trình duyệt tải <a href="frontend/public/secure-reader-vm.js"><code>/secure-reader-vm.js</code></a>, khởi tạo <code>window.__TRUYEN24H_VM_CORE__</code>.</li>
+        <li><a href="frontend/src/lib/api.ts"><code>lib/api.ts</code></a> gọi VM lấy <code>fingerprint</code>, <code>botScore</code>, <code>flags</code>, tạo <code>nonce</code> + <code>timestamp</code> rồi ký <code>signature</code> và gửi qua <code>AppApi.Reader.verifySession()</code> tới <code>POST /api/reader/verify-session</code>.</li>
+        <li><a href="backend/src/main/java/com/truyen24h/controller/ReaderSecurityController.java"><code>ReaderSecurityController</code></a> (yêu cầu <code>hasAnyRole('READER','AUTHOR','ADMIN')</code>) chuyển xuống <a href="backend/src/main/java/com/truyen24h/service/ChapterAccessService.java"><code>ChapterAccessService.requestChapterAccess</code></a>.</li>
+        <li><code>AntiBotSecurityService</code> kiểm tra replay window (60s), chống dùng lại <code>nonce</code>, kiểm tra điểm bot &amp; chữ ký, ghi <code>DeviceFingerprintLog</code> (trong <code>REQUIRES_NEW</code>).</li>
+        <li><code>ChapterAccessService</code> kiểm tra quyền truy cập chương, rate-limit (30 req/phút), <b>tăng <code>chapter.viewCount</code> và <code>manga.views</code> trong cùng 1 <code>@Transactional</code></b>, rồi cấp <code>matrixSeed</code> + danh sách <b>MinIO Presigned URL</b> (hoặc <code>blockSeeds</code> + <code>READER_SESSION</code> JWT cho chương chữ).</li>
+        <li><a href="frontend/src/components/nettrom/chuong/secure-chapter-reader.tsx"><code>secure-chapter-reader.tsx</code></a> tải ảnh xáo trộn qua <code>AppApi.Reader.fetchScrambledPageBlob</code> và gọi <code>VM.decryptToCanvas(...)</code> giải mã pixel trực tiếp lên <code>&lt;canvas&gt;</code>.</li>
+      </ol>
+    </section>
 
-          <!-- Card 2 -->
-          <div class="fcard">
-            <div class="fcard-head">
-              <span class="fcard-title">2. Trang chủ / Tìm kiếm / Chi tiết truyện</span>
-              <span class="role-pill role-public">Public (permitAll)</span>
-            </div>
-            <div class="chain">
-              <div class="chain-row"><span class="ltag l-ui">UI</span><span><a
-                    href="frontend/src/components/core/home-showcase.tsx"><code>home-showcase.tsx</code></a>, <a
-                    href="frontend/src/components/nettrom/tim-kiem/search-manga-form.tsx"><code>search-manga-form.tsx</code></a>,
-                  <a href="frontend/src/components/nettrom/truyen-tranh/manga.tsx"><code>manga.tsx</code></a></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-hook">Hook</span><span><a
-                    href="frontend/src/hooks/mangadex/useTags.tsx"><code>useTags.tsx</code></a>, <a
-                    href="frontend/src/hooks/mangadex/useSearchManga.tsx"><code>useSearchManga.tsx</code></a></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-api">API FE</span><span><a
-                    href="frontend/src/api/core/manga.ts"><code>api/core/manga.ts</code></a> →
-                  <code>GET /api/manga/**</code>, <code>/api/categories</code></span></div>
-              <div class="chain-row"><span class="ltag l-ctrl">Controller</span><span><a
-                    href="backend/src/main/java/com/truyen24h/controller/MangaController.java"><code>MangaController.java</code></a>,
-                  <a
-                    href="backend/src/main/java/com/truyen24h/controller/CategoryController.java"><code>CategoryController.java</code></a></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-svc">Service</span><span><a
-                    href="backend/src/main/java/com/truyen24h/service/MangaService.java"><code>MangaService.java</code></a>,
-                  <a
-                    href="backend/src/main/java/com/truyen24h/service/CategoryService.java"><code>CategoryService.java</code></a></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-db">DB</span><span><code>MangaRepository</code>,
-                  <code>CategoryRepository</code>, <code>Follow/Bookmark/CommentRepo</code></span></div>
-            </div>
-          </div>
+    <!-- 7. QUAN TRI & TAC GIA -->
+    <section class="card" id="dashboard">
+      <h2>7. Luồng Quản trị (Admin) &amp; Tác giả (Author)</h2>
+      <p>Cả <code>AdminController</code> và <code>AuthorController</code> đều tái sử dụng chung <code>ContentManagementService</code> bằng cờ <code>isAdmin</code>:</p>
+      <ul>
+        <li><b>Khi <code>isAdmin = true</code>:</b> thao tác trên mọi truyện/chương toàn hệ thống và tự động ghi <code>AuditLog</code> trong cùng transaction.</li>
+        <li><b>Khi <code>isAdmin = false</code> (Author):</b> kiểm tra chặt <code>ownerId == currentUser.id</code> qua <code>findWithCategoriesByIdAndOwnerId</code> — nếu không phải chủ truyện lập tức ném <code>403 Forbidden</code>.</li>
+        <li><b>UI Dashboard:</b> toàn bộ bảng (Người dùng, Danh mục, Nhật ký) dùng <code>table-fixed</code> không cuộn ngang; các nút xóa/khóa/mở khóa đều có <code>DashboardConfirmModal</code>; kiểm duyệt bình luận có avatar, link thẻ <code>&lt;a&gt;</code> mở trực tiếp trang truyện và <code>SearchableSelect</code> gõ tìm tên truyện.</li>
+      </ul>
+    </section>
 
-          <!-- Card 3 -->
-          <div class="fcard">
-            <div class="fcard-head">
-              <span class="fcard-title">3. Đọc chương bảo mật (Ảnh 2D &amp; Text T24C)</span>
-              <span class="role-pill role-user">Reader / Author / Admin</span>
-            </div>
-            <div class="chain">
-              <div class="chain-row"><span class="ltag l-ui">UI</span><span><a
-                    href="frontend/src/components/nettrom/chuong/secure-chapter-reader.tsx"><code>secure-chapter-reader.tsx</code></a>
-                  + Canvas + Obscura VM</span></div>
-              <div class="chain-row"><span class="ltag l-hook">Hook</span><span><a
-                    href="frontend/src/hooks/useSecureChapterReader.ts"><code>useSecureChapterReader.ts</code></a> + <a
-                    href="frontend/src/lib/api.ts"><code>lib/api.ts</code></a></span></div>
-              <div class="chain-row"><span class="ltag l-api">API FE</span><span><a
-                    href="frontend/src/api/core/reader.ts"><code>api/core/reader.ts</code></a> →
-                  <code>POST /api/reader/verify-session</code>, <code>GET /api/chapter/{id}</code></span></div>
-              <div class="chain-row"><span class="ltag l-ctrl">Controller</span><span><a
-                    href="backend/src/main/java/com/truyen24h/controller/ReaderSecurityController.java"><code>ReaderSecurityController.java</code></a>,
-                  <a
-                    href="backend/src/main/java/com/truyen24h/controller/ChapterController.java"><code>ChapterController.java</code></a></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-svc">Service</span><span><a
-                    href="backend/src/main/java/com/truyen24h/service/ChapterAccessService.java"><code>ChapterAccessService.java</code></a>
-                  (<code>@Transactional</code> tăng view chương+truyện) + <code>AntiBotSecurityService</code></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-db">DB / MinIO</span><span><code>ChapterRepository</code>,
-                  <code>MangaRepository</code>, <code>DeviceFingerprintLog</code>, MinIO Presigned URL</span></div>
-            </div>
-          </div>
+    <!-- 8. MA TRAN & OBSCURA VM VOI VI DU MINH HOA -->
+    <section class="card" id="crypto-vm">
+      <h2>8. Ma trận hoán vị 2D &amp; Obscura VM (Ví dụ minh họa từng bước)</h2>
+      <p class="lead">Hai phần lõi dễ ghi điểm nhất khi bảo vệ. Dưới đây là <b>ví dụ số cụ thể</b> để bạn có thể vẽ thẳng lên bảng hoặc giải thích mạch lạc trong 1 phút.</p>
 
-          <!-- Card 4 -->
-          <div class="fcard">
-            <div class="fcard-head">
-              <span class="fcard-title">4. Hồ sơ cá nhân, Đổi Avatar, Tiến độ &amp; Yêu thích</span>
-              <span class="role-pill role-user">Reader / Author / Admin</span>
-            </div>
-            <div class="chain">
-              <div class="chain-row"><span class="ltag l-ui">UI</span><span><a
-                    href="frontend/src/components/core/user-dashboard/change-avatar-form.tsx"><code>change-avatar-form.tsx</code></a>,
-                  <a
-                    href="frontend/src/components/nettrom/yeu-thich/bookmarks-view.tsx"><code>bookmarks-view.tsx</code></a>,
-                  <a
-                    href="frontend/src/components/nettrom/theo-doi/following-list.tsx"><code>following-list.tsx</code></a></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-api">API FE</span><span><a
-                    href="frontend/src/api/core/user.ts"><code>api/core/user.ts</code></a>, <a
-                    href="frontend/src/api/core/series.ts"><code>api/core/series.ts</code></a>, <a
-                    href="frontend/src/api/core/reader.ts"><code>api/core/reader.ts</code></a></span></div>
-              <div class="chain-row"><span class="ltag l-ctrl">Controller</span><span><a
-                    href="backend/src/main/java/com/truyen24h/controller/UserController.java"><code>UserController.java</code></a>,
-                  <a
-                    href="backend/src/main/java/com/truyen24h/controller/BookmarkController.java"><code>BookmarkController.java</code></a>,
-                  <a
-                    href="backend/src/main/java/com/truyen24h/controller/SeriesController.java"><code>SeriesController.java</code></a></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-svc">Service</span><span><a
-                    href="backend/src/main/java/com/truyen24h/service/UserService.java"><code>UserService.java</code></a>,
-                  <a
-                    href="backend/src/main/java/com/truyen24h/service/BookmarkService.java"><code>BookmarkService.java</code></a>,
-                  <a
-                    href="backend/src/main/java/com/truyen24h/service/SeriesService.java"><code>SeriesService.java</code></a></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-db">DB / MinIO</span><span><code>users</code>,
-                  <code>reading_history</code>, <code>bookmarks</code>, <code>follows</code>, MinIO
-                  <code>avatars/*</code></span></div>
-            </div>
-          </div>
-
-          <!-- Card 5 -->
-          <div class="fcard">
-            <div class="fcard-head">
-              <span class="fcard-title">5. Tác giả &amp; Admin quản lý Truyện / Chương ảnh</span>
-              <span class="role-pill role-author">Author / Admin</span>
-            </div>
-            <div class="chain">
-              <div class="chain-row"><span class="ltag l-ui">UI</span><span><a
-                    href="frontend/src/components/nettrom/dashboard/story-workspace.tsx"><code>story-workspace.tsx</code></a>,
-                  <a
-                    href="frontend/src/components/nettrom/dashboard/chapter-editor.tsx"><code>chapter-editor.tsx</code></a>,
-                  <a
-                    href="frontend/src/components/nettrom/dashboard/story-form.tsx"><code>story-form.tsx</code></a></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-api">API FE</span><span><a
-                    href="frontend/src/api/core/dashboard.ts"><code>api/core/dashboard.ts</code></a> →
-                  <code>/api/author/**</code> hoặc <code>/api/admin/**</code></span></div>
-              <div class="chain-row"><span class="ltag l-ctrl">Controller</span><span><a
-                    href="backend/src/main/java/com/truyen24h/controller/AuthorController.java"><code>AuthorController.java</code></a>
-                  &amp; <a
-                    href="backend/src/main/java/com/truyen24h/controller/AdminController.java"><code>AdminController.java</code></a></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-svc">Service</span><span><a
-                    href="backend/src/main/java/com/truyen24h/service/ContentManagementService.java"><code>ContentManagementService.java</code></a>
-                  + <a
-                    href="backend/src/main/java/com/truyen24h/service/ChapterImageService.java"><code>ChapterImageService.java</code></a>
-                  + <code>MatrixCipherService</code></span></div>
-              <div class="chain-row"><span class="ltag l-db">DB / MinIO</span><span><code>mangas</code>,
-                  <code>chapters</code>, <code>chapter_pages</code>, <code>audit_logs</code> + MinIO
-                  <code>chapters/*</code>, <code>covers/*</code></span></div>
-            </div>
-          </div>
-
-          <!-- Card 6 -->
-          <div class="fcard">
-            <div class="fcard-head">
-              <span class="fcard-title">6. Admin: Người dùng, Bình luận, Danh mục &amp; Nhật ký</span>
-              <span class="role-pill role-admin">Admin Only</span>
-            </div>
-            <div class="chain">
-              <div class="chain-row"><span class="ltag l-ui">UI</span><span><a
-                    href="frontend/src/components/nettrom/dashboard/admin-panels.tsx"><code>admin-panels.tsx</code></a>
-                  (UsersPanel, CommentsPanel + lọc truyện, CategoriesPanel, ActivityPanel)</span></div>
-              <div class="chain-row"><span class="ltag l-api">API FE</span><span><a
-                    href="frontend/src/api/core/dashboard.ts"><code>api/core/dashboard.ts</code></a> →
-                  <code>/api/admin/users|comments|categories|audit-logs|antibot</code></span></div>
-              <div class="chain-row"><span class="ltag l-ctrl">Controller</span><span><a
-                    href="backend/src/main/java/com/truyen24h/controller/AdminController.java"><code>AdminController.java</code></a>
-                  &amp; <a
-                    href="backend/src/main/java/com/truyen24h/controller/AdminCategoryController.java"><code>AdminCategoryController.java</code></a></span>
-              </div>
-              <div class="chain-row"><span class="ltag l-svc">Service</span><span><a
-                    href="backend/src/main/java/com/truyen24h/service/AdminManagementService.java"><code>AdminManagementService.java</code></a>
-                  + <code>CategoryService</code> + <code>AuditService</code></span></div>
-              <div class="chain-row"><span class="ltag l-db">DB</span><span><code>users</code>, <code>comments</code>,
-                  <code>categories</code>, <code>manga_categories</code>, <code>audit_logs</code>,
-                  <code>device_fingerprint_logs</code></span></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 3. FRONTEND -->
-      <section class="card" id="frontend">
-        <h2>3. Tầng Frontend: Gom gọn toàn bộ API trong <code>src/api/core/</code></h2>
-        <p>Frontend dùng Next.js App Router. Trước đây các lệnh <code>fetch</code>/<code>axios</code> bị phân tán ở
-          <code>lib/api.ts</code>, <code>dashboard/client.ts</code>, <code>useAuth.tsx</code> và các layout. Hiện tại
-          toàn bộ đã được gom sạch về <b>một cửa duy nhất <code>AppApi</code></b> trong <code>src/api/core/</code>:</p>
-        <div class="filelist">
-          <div class="file"><a href="frontend/src/api/core/axios.ts"><code>api/core/axios.ts</code></a><small>Axios dùng
-              chung: tự gán Base URL, gắn <code>Bearer JWT</code>, tự xóa token khi 401 hết phiên.</small></div>
-          <div class="file"><a
-              href="frontend/src/api/core/auth.ts"><code>api/core/auth.ts</code></a><small><code>login</code>,
-              <code>register</code>, <code>logout</code>, <code>getCurrentUser</code> (dùng bởi
-              <code>useAuth.tsx</code>).</small></div>
-          <div class="file"><a
-              href="frontend/src/api/core/manga.ts"><code>api/core/manga.ts</code></a><small><code>getAllMangas</code>,
-              <code>getFeaturedMangas</code>, <code>getLatestMangas</code>, <code>getMangaBySlug</code>,
-              <code>getCategories</code>.</small></div>
-          <div class="file"><a
-              href="frontend/src/api/core/reader.ts"><code>api/core/reader.ts</code></a><small><code>verifySession</code>,
-              <code>getChapterDetail</code>, <code>fetchScrambledPageBlob</code>, <code>readingProgress</code>,
-              <code>getAntiBotStats</code>.</small></div>
-          <div class="file"><a
-              href="frontend/src/api/core/dashboard.ts"><code>api/core/dashboard.ts</code></a><small>Toàn bộ API quản
-              trị &amp; tác giả (stories, chapters, pages, users, comments, categories, audit-logs).</small></div>
-          <div class="file"><a href="frontend/src/api/core/user.ts"><code>api/core/user.ts</code></a> · <a
-              href="frontend/src/api/core/comment.ts"><code>comment.ts</code></a> · <a
-              href="frontend/src/api/core/series.ts"><code>series.ts</code></a><small>Lịch sử đọc, bookmark, theo dõi,
-              đổi mật khẩu/avatar, bình luận.</small></div>
-          <div class="file"><a
-              href="frontend/src/components/nettrom/Select.tsx"><code>components/nettrom/Select.tsx</code></a><small>Custom
-              Select (Radix UI) &amp; <code>SearchableSelect</code> (gõ tìm kiếm tiếng Việt không dấu).</small></div>
-          <div class="file"><a
-              href="frontend/src/utils/url.ts"><code>utils/url.ts</code></a><small><code>DEFAULT_AVATAR_URL</code>
-              (<code>/nettruyen/images/default-avatar.jpg</code>) dùng thống nhất toàn giao diện.</small></div>
-        </div>
-      </section>
-
-      <!-- 4. BACKEND -->
-      <section class="card" id="backend">
-        <h2>4. Tầng Backend: Controller mỏng, Service gom <code>@Transactional</code></h2>
-        <p>Backend Spring Boot được tổ chức chặt chẽ theo 6 package: <code>config/</code>, <code>controller/</code>,
-          <code>service/</code>, <code>repository/</code>, <code>model/</code>, <code>exception/</code>,
-          <code>bootstrap/</code>.</p>
-        <div class="filelist">
-          <div class="file"><a
-              href="backend/src/main/java/com/truyen24h/controller"><code>controller/ (13 file)</code></a><small>Chỉ
-              routing + <code>@PreAuthorize</code> + gọi Service. <b>Không inject Repository, không đặt
-                @Transactional.</b></small></div>
-          <div class="file"><a
-              href="backend/src/main/java/com/truyen24h/service/ContentManagementService.java"><code>ContentManagementService.java</code></a><small>Gom
-              chung CRUD truyện/chương/ảnh cho cả Admin &amp; Author, xóa trùng lặp ~400 dòng code.</small></div>
-          <div class="file"><a
-              href="backend/src/main/java/com/truyen24h/service/AdminManagementService.java"><code>AdminManagementService.java</code></a><small>Quản
-              lý user (xóa cascade 9 bảng), kiểm duyệt bình luận (kèm avatar/truyện), danh mục + audit log trong 1
-              transaction.</small></div>
-          <div class="file"><a
-              href="backend/src/main/java/com/truyen24h/service/ChapterAccessService.java"><code>ChapterAccessService.java</code></a><small>Tách
-              khỏi <code>ChapterController</code>; tăng <code>chapter.viewCount</code> và <code>manga.views</code> trong
-              cùng 1 <code>@Transactional</code>.</small></div>
-          <div class="file"><a
-              href="backend/src/main/java/com/truyen24h/exception/GlobalExceptionHandler.java"><code>exception/GlobalExceptionHandler.java</code></a><small>Bắt
-              <code>ApiException</code>, <code>AccessDeniedException</code> (403), <code>AuthenticationException</code>
-              (401), <code>DataIntegrityViolation</code> (409).</small></div>
-          <div class="file"><a
-              href="backend/src/main/java/com/truyen24h/config/SecurityConfig.java"><code>config/SecurityConfig.java</code></a><small>Bật
-              <code>@EnableMethodSecurity</code>, JWT filter, CORS, Security Headers (nosniff, DENY frame,
-              no-referrer).</small></div>
-        </div>
-
-        <div class="example-box">
-          <div class="ex-title">Ví dụ minh họa 1 · @Transactional nhiều bảng &amp; Bù trừ MinIO</div>
-          <p><b>Tình huống:</b> Admin tạo 1 chương ảnh mới (10 trang) trong
-            <code>ContentManagementService.createImageChapter(...)</code>, hoặc xóa 1 tài khoản tác giả trong
-            <code>AdminManagementService.deleteUser(id)</code> (liên quan tới <b>9 bảng</b>:
-            <code>reading_progress</code>, <code>reading_history</code>, <code>bookmarks</code>, <code>follows</code>,
-            <code>comments</code>, <code>chapter_pages</code>, <code>chapters</code>, <code>mangas</code>,
-            <code>authors</code>, <code>users</code> + <code>audit_logs</code>).</p>
-          <table>
-            <thead>
-              <tr>
-                <th>Trường hợp</th>
-                <th>Điều gì xảy ra với Database?</th>
-                <th>Điều gì xảy ra với MinIO Storage?</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><b>Thành công (Commit)</b></td>
-                <td>Toàn bộ lệnh INSERT/UPDATE/DELETE trên tất cả bảng được commit <b>cùng lúc</b> (All-or-Nothing).
-                </td>
-                <td>Hook <code>afterCommit</code> chạy <code>deleteFileAfterCommit(oldPath)</code> để dọn sạch file
-                  ảnh/ciphertext cũ trên MinIO.</td>
-              </tr>
-              <tr>
-                <td><b>Lỗi giữa chừng (Rollback)</b><br><span class="muted">VD: trùng số chương, mất kết nối DB ở trang
-                    thứ 8</span></td>
-                <td>Spring tự <b>rollback toàn bộ DB</b> — không để lại chương rỗng, không bị mất dở trang hay mất
-                  <code>audit_log</code>.</td>
-                <td>Hook <code>afterCompletion(ROLLED_BACK)</code> chạy <code>deleteFileAfterRollback(newPath)</code> để
-                  xóa các file rác vừa upload lên MinIO.</td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="muted" style="margin:0"><i>Ghi chú hay khi vấn đáp:</i> Riêng
-            <code>AntiBotSecurityService.verifyReaderRequest</code> dùng
-            <code>@Transactional(propagation = Propagation.REQUIRES_NEW)</code> để log chống bot
-            (<code>DeviceFingerprintLog</code>) vẫn được lưu xuống DB kể cả khi giao dịch đọc chương bên ngoài bị từ
-            chối/rollback.</p>
-        </div>
-      </section>
-
-      <!-- 5. LUONG DANG NHAP -->
-      <section class="card" id="login">
-        <h2>5. Luồng Đăng nhập, JWT &amp; Thu hồi phiên (<code>authVersion</code>)</h2>
-        <div class="flow">
-          <div class="step"><strong>1 · Form</strong>login-form.tsx<br><span class="muted">validate input</span></div>
-          <span class="arrow">›</span>
-          <div class="step"><strong>2 · Hook</strong>useAuth.login<br><span class="muted">gọi AppApi.Auth</span></div>
-          <span class="arrow">›</span>
-          <div class="step"><strong>3 · API</strong>api/core/auth.ts<br><span class="muted">POST /api/auth/login</span>
-          </div><span class="arrow">›</span>
-          <div class="step"><strong>4 · Controller</strong>AuthController<br><span class="muted">@PreAuthorize
-              permitAll</span></div><span class="arrow">›</span>
-          <div class="step"><strong>5 · Service</strong>AuthService<br><span class="muted">rate-limit + BCrypt +
-              JWT</span></div><span class="arrow">›</span>
-          <div class="step"><strong>6 · UI</strong>Lưu JWT<br><span class="muted">cập nhật SWR cache</span></div>
-        </div>
-        <div class="accent warning">
-          <b>Cơ chế thu hồi phiên tức thì không cần Redis blacklist:</b> Mỗi JWT chứa <code>authVersion</code> khớp với
-          cột <code>users.auth_version</code>. Khi người dùng <b>Đăng xuất</b>, <b>Đổi mật khẩu</b>, hoặc Admin bấm
-          <b>Khóa tài khoản / Đổi vai trò / Reset phiên</b>, backend tăng <code>authVersion = authVersion + 1</code>.
-          Mọi JWT cũ gửi lên lập tức bị <code>JwtAuthenticationFilter</code> từ chối trả về <code>401</code>.
-        </div>
-      </section>
-
-      <!-- 6. LUONG DOC CHUONG -->
-      <section class="card" id="reader">
-        <h2>6. Luồng Đọc chương bảo vệ (Anti-Bot + MinIO Presigned URL + Canvas)</h2>
-        <div class="flow">
-          <div class="step"><strong>1 · Page</strong>chuong/[id]/page<br><span class="muted">render reader</span></div>
-          <span class="arrow">›</span>
-          <div class="step"><strong>2 · Hook</strong>useSecureChapterReader<br><span class="muted">SWR + progress</span>
-          </div><span class="arrow">›</span>
-          <div class="step"><strong>3 · VM Core</strong>collectFingerprint<br><span class="muted">ký SHA-256 +
-              nonce</span></div><span class="arrow">›</span>
-          <div class="step"><strong>4 · API FE</strong>AppApi.Reader<br><span class="muted">POST verify-session</span>
-          </div><span class="arrow">›</span>
-          <div class="step"><strong>5 · Backend</strong>ChapterAccessService<br><span class="muted">AntiBot + tăng
-              view</span></div><span class="arrow">›</span>
-          <div class="step"><strong>6 · MinIO</strong>Presigned URL 5 phút<br><span class="muted">ảnh PNG đã xáo
-              trộn</span></div><span class="arrow">›</span>
-          <div class="step"><strong>7 · Canvas</strong>VM.decryptToCanvas<br><span class="muted">khôi phục ảnh
-              nét</span></div>
-        </div>
-        <ol>
-          <li>Trình duyệt tải <a href="frontend/public/secure-reader-vm.js"><code>/secure-reader-vm.js</code></a>, khởi
-            tạo <code>window.__TRUYEN24H_VM_CORE__</code>.</li>
-          <li><a href="frontend/src/lib/api.ts"><code>lib/api.ts</code></a> gọi VM lấy <code>fingerprint</code>,
-            <code>botScore</code>, <code>flags</code>, tạo <code>nonce</code> + <code>timestamp</code> rồi ký
-            <code>signature</code> và gửi qua <code>AppApi.Reader.verifySession()</code> tới
-            <code>POST /api/reader/verify-session</code>.</li>
-          <li><a
-              href="backend/src/main/java/com/truyen24h/controller/ReaderSecurityController.java"><code>ReaderSecurityController</code></a>
-            (yêu cầu <code>hasAnyRole('READER','AUTHOR','ADMIN')</code>) chuyển xuống <a
-              href="backend/src/main/java/com/truyen24h/service/ChapterAccessService.java"><code>ChapterAccessService.requestChapterAccess</code></a>.
-          </li>
-          <li><code>AntiBotSecurityService</code> kiểm tra replay window (60s), chống dùng lại <code>nonce</code>, kiểm
-            tra điểm bot &amp; chữ ký, ghi <code>DeviceFingerprintLog</code> (trong <code>REQUIRES_NEW</code>).</li>
-          <li><code>ChapterAccessService</code> kiểm tra quyền truy cập chương, rate-limit (30 req/phút), <b>tăng
-              <code>chapter.viewCount</code> và <code>manga.views</code> trong cùng 1 <code>@Transactional</code></b>,
-            rồi cấp <code>matrixSeed</code> + danh sách <b>MinIO Presigned URL</b> (hoặc <code>blockSeeds</code> +
-            <code>READER_SESSION</code> JWT cho chương chữ).</li>
-          <li><a
-              href="frontend/src/components/nettrom/chuong/secure-chapter-reader.tsx"><code>secure-chapter-reader.tsx</code></a>
-            tải ảnh xáo trộn qua <code>AppApi.Reader.fetchScrambledPageBlob</code> và gọi
-            <code>VM.decryptToCanvas(...)</code> giải mã pixel trực tiếp lên <code>&lt;canvas&gt;</code>.</li>
-        </ol>
-      </section>
-
-      <!-- 7. QUAN TRI & TAC GIA -->
-      <section class="card" id="dashboard">
-        <h2>7. Luồng Quản trị (Admin) &amp; Tác giả (Author)</h2>
-        <p>Cả <code>AdminController</code> và <code>AuthorController</code> đều tái sử dụng chung
-          <code>ContentManagementService</code> bằng cờ <code>isAdmin</code>:</p>
+      <h3>8.1. Ví dụ minh họa Ma trận hoán vị ảnh 2D bằng số thật (Ảnh 2×3 pixel)</h3>
+      <div class="example-box">
+        <div class="ex-title">Ví dụ minh họa 2 · Xáo trộn &amp; Giải mã ảnh 2 hàng × 3 cột</div>
+        <p>Giả sử ta có một ảnh gốc cực nhỏ kích thước <code>M = 2</code> hàng, <code>N = 3</code> cột (6 pixel đặt tên <code>P1..P6</code>). Từ <code>matrixSeed</code>, PRNG <b>Mulberry32</b> + <b>Fisher–Yates</b> sinh ra:</p>
         <ul>
-          <li><b>Khi <code>isAdmin = true</code>:</b> thao tác trên mọi truyện/chương toàn hệ thống và tự động ghi
-            <code>AuditLog</code> trong cùng transaction.</li>
-          <li><b>Khi <code>isAdmin = false</code> (Author):</b> kiểm tra chặt <code>ownerId == currentUser.id</code> qua
-            <code>findWithCategoriesByIdAndOwnerId</code> — nếu không phải chủ truyện lập tức ném
-            <code>403 Forbidden</code>.</li>
-          <li><b>UI Dashboard:</b> toàn bộ bảng (Người dùng, Danh mục, Nhật ký) dùng <code>table-fixed</code> không cuộn
-            ngang; các nút xóa/khóa/mở khóa đều có <code>DashboardConfirmModal</code>; kiểm duyệt bình luận có avatar,
-            link thẻ <code>&lt;a&gt;</code> mở trực tiếp trang truyện và <code>SearchableSelect</code> gõ tìm tên
-            truyện.</li>
+          <li>Hoán vị hàng: <code>pRow = [1, 0]</code> (hàng 0 mới lấy hàng 1 cũ; hàng 1 mới lấy hàng 0 cũ)</li>
+          <li>Hoán vị cột (sau khi chuyển vị, lúc này có <code>M = 2</code> cột): <code>pCol = [1, 0]</code> (đảo 2 cột cho nhau)</li>
         </ul>
-      </section>
-
-      <!-- 8. MA TRAN & OBSCURA VM VOI VI DU MINH HOA -->
-      <section class="card" id="crypto-vm">
-        <h2>8. Ma trận hoán vị 2D &amp; Obscura VM (Ví dụ minh họa từng bước)</h2>
-        <p class="lead">Hai phần lõi dễ ghi điểm nhất khi bảo vệ. Dưới đây là <b>ví dụ số cụ thể</b> để bạn có thể vẽ
-          thẳng lên bảng hoặc giải thích mạch lạc trong 1 phút.</p>
-
-        <h3>8.1. Ví dụ minh họa Ma trận hoán vị ảnh 2D bằng số thật (Ảnh 2×3 pixel)</h3>
-        <div class="example-box">
-          <div class="ex-title">Ví dụ minh họa 2 · Xáo trộn &amp; Giải mã ảnh 2 hàng × 3 cột</div>
-          <p>Giả sử ta có một ảnh gốc cực nhỏ kích thước <code>M = 2</code> hàng, <code>N = 3</code> cột (6 pixel đặt
-            tên <code>P1..P6</code>). Từ <code>matrixSeed</code>, PRNG <b>Mulberry32</b> + <b>Fisher–Yates</b> sinh ra:
-          </p>
-          <ul>
-            <li>Hoán vị hàng: <code>pRow = [1, 0]</code> (hàng 0 mới lấy hàng 1 cũ; hàng 1 mới lấy hàng 0 cũ)</li>
-            <li>Hoán vị cột (sau khi chuyển vị, lúc này có <code>M = 2</code> cột): <code>pCol = [1, 0]</code> (đảo 2
-              cột cho nhau)</li>
-          </ul>
-          <div class="matrix-grid">
-            <div class="mat">
-              <b>Bước 0 · Ảnh gốc A (2×3)</b>
-              <table>
-                <tr>
-                  <td>P1</td>
-                  <td>P2</td>
-                  <td>P3</td>
-                </tr>
-                <tr>
-                  <td>P4</td>
-                  <td>P5</td>
-                  <td>P6</td>
-                </tr>
-              </table>
-            </div>
-            <div class="mat">
-              <b>Bước 1 · Đổi hàng A1 = P_row × A</b>
-              <table>
-                <tr>
-                  <td>P4</td>
-                  <td>P5</td>
-                  <td>P6</td>
-                </tr>
-                <tr>
-                  <td>P1</td>
-                  <td>P2</td>
-                  <td>P3</td>
-                </tr>
-              </table>
-            </div>
-            <div class="mat">
-              <b>Bước 2 · Chuyển vị A2 = A1ᵀ (3×2)</b>
-              <table>
-                <tr>
-                  <td>P4</td>
-                  <td>P1</td>
-                </tr>
-                <tr>
-                  <td>P5</td>
-                  <td>P2</td>
-                </tr>
-                <tr>
-                  <td>P6</td>
-                  <td>P3</td>
-                </tr>
-              </table>
-            </div>
-            <div class="mat">
-              <b>Bước 3 · Đổi cột C = A2 × P_col (3×2)</b>
-              <table>
-                <tr>
-                  <td>P1</td>
-                  <td>P4</td>
-                </tr>
-                <tr>
-                  <td>P2</td>
-                  <td>P5</td>
-                </tr>
-                <tr>
-                  <td>P3</td>
-                  <td>P6</td>
-                </tr>
-              </table>
-            </div>
+        <div class="matrix-grid">
+          <div class="mat">
+            <b>Bước 0 · Ảnh gốc A (2×3)</b>
+            <table><tr><td>P1</td><td>P2</td><td>P3</td></tr><tr><td>P4</td><td>P5</td><td>P6</td></tr></table>
           </div>
-          <p><b>Nhận xét cực dễ nhớ:</b></p>
-          <ul>
-            <li>Ảnh lưu trên MinIO là ma trận <b>C</b> có kích thước đảo ngược (<b>rộng = M = 2, cao = N = 3</b>), lưu
-              định dạng <b>PNG lossless</b> để không bị nén JPEG làm sai giá trị pixel.</li>
-            <li>Trong <code>MatrixCipherService.java</code>, 3 bước trên được gộp thành 1 công thức duy nhất để chạy cực
-              nhanh: <code>C[i * M + j] = pixels[pRow[pCol[j]] * N + i]</code>.</li>
-            <li><b>Giải mã trên Canvas (làm ngược 3 bước):</b> từ <code>C</code> → đảo lại cột theo <code>pCol</code> ra
-              <code>A2</code> → chuyển vị ngược ra <code>A1</code> (trở về 2×3) → đảo lại hàng theo <code>pRow</code>
-              thu đúng ảnh gốc <code>A</code>!</li>
-          </ul>
+          <div class="mat">
+            <b>Bước 1 · Đổi hàng A1 = P_row × A</b>
+            <table><tr><td>P4</td><td>P5</td><td>P6</td></tr><tr><td>P1</td><td>P2</td><td>P3</td></tr></table>
+          </div>
+          <div class="mat">
+            <b>Bước 2 · Chuyển vị A2 = A1ᵀ (3×2)</b>
+            <table><tr><td>P4</td><td>P1</td></tr><tr><td>P5</td><td>P2</td></tr><tr><td>P6</td><td>P3</td></tr></table>
+          </div>
+          <div class="mat">
+            <b>Bước 3 · Đổi cột C = A2 × P_col (3×2)</b>
+            <table><tr><td>P1</td><td>P4</td></tr><tr><td>P2</td><td>P5</td></tr><tr><td>P3</td><td>P6</td></tr></table>
+          </div>
         </div>
+        <p><b>Nhận xét cực dễ nhớ:</b></p>
+        <ul>
+          <li>Ảnh lưu trên MinIO là ma trận <b>C</b> có kích thước đảo ngược (<b>rộng = M = 2, cao = N = 3</b>), lưu định dạng <b>PNG lossless</b> để không bị nén JPEG làm sai giá trị pixel.</li>
+          <li>Trong <code>MatrixCipherService.java</code>, 3 bước trên được gộp thành 1 công thức duy nhất để chạy cực nhanh: <code>C[i * M + j] = pixels[pRow[pCol[j]] * N + i]</code>.</li>
+          <li><b>Giải mã trên Canvas (làm ngược 3 bước):</b> từ <code>C</code> → đảo lại cột theo <code>pCol</code> ra <code>A2</code> → chuyển vị ngược ra <code>A1</code> (trở về 2×3) → đảo lại hàng theo <code>pRow</code> thu đúng ảnh gốc <code>A</code>!</li>
+        </ul>
+      </div>
 
-        <h3>8.2. Ví dụ minh họa Obscura VM Obfuscator (JS → AST → Bytecode → Stack)</h3>
-        <div class="example-box">
-          <div class="ex-title">Ví dụ minh họa 3 · Biên dịch &amp; Chạy 1 hàm thật trong Obscura VM</div>
-          <p>Giả sử trong <a href="vm-engine/src-client/secure-reader-core.js"><code>secure-reader-core.js</code></a> có
-            đoạn code kiểm tra điểm bot:</p>
-          <pre><button class="copy" type="button">Sao chép</button><code>// (1) Mã nguồn JavaScript gốc
+      <h3>8.2. Ví dụ minh họa Obscura VM Obfuscator (JS → AST → Bytecode → Stack)</h3>
+      <div class="example-box">
+        <div class="ex-title">Ví dụ minh họa 3 · Biên dịch &amp; Chạy 1 hàm thật trong Obscura VM</div>
+        <p>Giả sử trong <a href="vm-engine/src-client/secure-reader-core.js"><code>secure-reader-core.js</code></a> có đoạn code kiểm tra điểm bot:</p>
+        <pre><button class="copy" type="button">Sao chép</button><code>// (1) Mã nguồn JavaScript gốc
 function isBot(score, webdriver) {
   if (webdriver) return true;
   return score &gt;= 50;
 }</code></pre>
 
-          <p><b>Bước 1 — Parse thành cây AST (Acorn trong <code>src/core.ts</code>):</b></p>
-          <pre><code>FunctionDeclaration(id: "isBot", params: ["score", "webdriver"])
+        <p><b>Bước 1 — Parse thành cây AST (Acorn trong <code>src/core.ts</code>):</b></p>
+        <pre><code>FunctionDeclaration(id: "isBot", params: ["score", "webdriver"])
  └─ BlockStatement
      ├─ IfStatement(test: Identifier("webdriver"), consequent: Return(Literal(true)))
      └─ ReturnStatement(BinaryExpression("&gt;=", Identifier("score"), Literal(50)))</code></pre>
 
-          <p><b>Bước 2 — <code>BytecodeCompiler.ts</code> duyệt AST, sinh Constant Pool &amp; Logical Opcodes:</b></p>
-          <pre><button class="copy" type="button">Sao chép</button><code>// Constant Pool: [0: "webdriver", 1: true, 2: "score", 3: 50]
+        <p><b>Bước 2 — <code>BytecodeCompiler.ts</code> duyệt AST, sinh Constant Pool &amp; Logical Opcodes:</b></p>
+        <pre><button class="copy" type="button">Sao chép</button><code>// Constant Pool: [0: "webdriver", 1: true, 2: "score", 3: 50]
 IP=00 | PUSH_VAR     #0 ("webdriver")   // đẩy biến webdriver lên stack
 IP=05 | JMP_IF_FALSE -> IP=15           // nếu false thì nhảy qua nhánh return true
 IP=10 | PUSH_CONST   #1 (true)          // đẩy true lên stack
@@ -1437,344 +486,156 @@ IP=20 | PUSH_CONST   #3 (50)            // đẩy hằng số 50 lên stack
 IP=25 | GTE                             // pop 2 phần tử, so sánh score >= 50, push kết quả
 IP=26 | RETURN                          // pop và trả về kết quả cuối</code></pre>
 
-          <p><b>Bước 3 — Làm rối nhị phân (<code>Opcode.ts</code> &amp; <code>Builder.ts</code>):</b></p>
-          <ul>
-            <li>Mỗi logical opcode (VD: <code>PUSH_VAR</code>, <code>GTE</code>) có <b>nhiều byte variant</b> khác nhau
-              và được chia thành <b>7 segment</b> có mask khác nhau → mỗi lần build sinh ra chuỗi byte hoàn toàn khác
-              nhau.</li>
-            <li>Toàn bộ mảng bytecode + constant pool được <b>XOR mã hóa</b>, chèn <i>opaque predicates</i> (nhánh giả
-              luôn đúng/sai) và minify tên biến thành <code>public/secure-reader-vm.js</code>.</li>
-            <li>Riêng vòng lặp copy triệu pixel <code>__novm_blitPermutedPixels</code> được gắn cờ <code>@no-vm</code>
-              để chạy native JS cho tốc độ giải mã mượt (~229 ms cho ảnh 800×1200).</li>
-          </ul>
+        <p><b>Bước 3 — Làm rối nhị phân (<code>Opcode.ts</code> &amp; <code>Builder.ts</code>):</b></p>
+        <ul>
+          <li>Mỗi logical opcode (VD: <code>PUSH_VAR</code>, <code>GTE</code>) có <b>nhiều byte variant</b> khác nhau và được chia thành <b>7 segment</b> có mask khác nhau → mỗi lần build sinh ra chuỗi byte hoàn toàn khác nhau.</li>
+          <li>Toàn bộ mảng bytecode + constant pool được <b>XOR mã hóa</b>, chèn <i>opaque predicates</i> (nhánh giả luôn đúng/sai) và minify tên biến thành <code>public/secure-reader-vm.js</code>.</li>
+          <li>Riêng vòng lặp copy triệu pixel <code>__novm_blitPermutedPixels</code> được gắn cờ <code>@no-vm</code> để chạy native JS cho tốc độ giải mã mượt (~229 ms cho ảnh 800×1200).</li>
+        </ul>
 
-          <p><b>Bước 4 — Mô phỏng từng nhịp chạy Interpreter trên trình duyệt với <code>isBot(65, false)</code>:</b></p>
-          <table>
-            <thead>
-              <tr>
-                <th>Nhịp</th>
-                <th>IP (<code>st.i</code>)</th>
-                <th>Lệnh giải mã được</th>
-                <th>Thao tác trên Stack <code>st.s</code></th>
-                <th>Trạng thái Stack sau nhịp</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>1</td>
-                <td><code>00</code></td>
-                <td><code>PUSH_VAR "webdriver"</code></td>
-                <td>Đọc biến <code>webdriver = false</code> từ scope <code>st.c</code>, push vào stack</td>
-                <td><code>[false]</code></td>
-              </tr>
-              <tr>
-                <td>2</td>
-                <td><code>05</code></td>
-                <td><code>JMP_IF_FALSE 15</code></td>
-                <td>Pop <code>false</code> → điều kiện sai → gán <code>st.i = 15</code></td>
-                <td><code>[]</code></td>
-              </tr>
-              <tr>
-                <td>3</td>
-                <td><code>15</code></td>
-                <td><code>PUSH_VAR "score"</code></td>
-                <td>Đọc biến <code>score = 65</code>, push vào stack</td>
-                <td><code>[65]</code></td>
-              </tr>
-              <tr>
-                <td>4</td>
-                <td><code>20</code></td>
-                <td><code>PUSH_CONST 50</code></td>
-                <td>Đọc hằng <code>50</code> từ constant pool, push vào stack</td>
-                <td><code>[65, 50]</code></td>
-              </tr>
-              <tr>
-                <td>5</td>
-                <td><code>25</code></td>
-                <td><code>GTE</code></td>
-                <td>Pop <code>b=50</code>, <code>a=65</code> → tính <code>65 &gt;= 50</code> → push <code>true</code>
-                </td>
-                <td><code>[true]</code></td>
-              </tr>
-              <tr>
-                <td>6</td>
-                <td><code>26</code></td>
-                <td><code>RETURN</code></td>
-                <td>Pop <code>true</code> và trả kết quả về cho caller</td>
-                <td><code>return true</code></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="accent warning">
-          <b>Phân biệt 3 loại khóa/seed (câu hỏi tủ của Hội đồng):</b><br>
-          1) <b><code>matrixSeed</code> (Ảnh):</b> sinh bằng <code>SecureRandom</code> 31-bit, lưu trong bảng
-          <code>chapters</code>, chỉ cấp qua API sau khi xác thực phiên đọc.<br>
-          2) <b><code>CONTENT_MASTER_KEY</code> (Văn bản T24C):</b> bí mật chỉ nằm ở biến môi trường server; dùng
-          <code>HMAC-SHA256("T24H-BLOCK|chapterId|blockIndex")</code> để sinh <code>blockSeeds</code>, không bao giờ gửi
-          khóa chủ xuống client.<br>
-          3) <b><code>VM_SIGNATURE_SALT</code> (Chữ ký Anti-Bot):</b> nhúng vào Obscura VM lúc build; chỉ tăng chi phí
-          reverse-engineer cho bot tự động, không thay thế kiểm tra JWT/quyền phía server.
-        </div>
-      </section>
-
-      <!-- 9. BAO MAT API & PHAN QUYEN -->
-      <section class="card" id="security-lab">
-        <h2>9. Phân quyền 2 lớp &amp; Bảo mật API (Ví dụ tình huống thực tế)</h2>
-        <p>Hệ thống áp dụng phòng thủ chiều sâu (Defense in Depth): kiểm tra ở tầng URL (<code>SecurityConfig</code>),
-          tầng Method (<code>@EnableMethodSecurity</code> + <code>@PreAuthorize</code>), và tầng nghiệp vụ
-          (<code>Service</code> kiểm tra chủ sở hữu <code>ownerId</code> / <code>userId</code> từ JWT).</p>
-
-        <div class="example-box">
-          <div class="ex-title">Ví dụ minh họa 4 · 5 kịch bản tấn công API bị Backend chặn đứng</div>
-          <table>
-            <thead>
-              <tr>
-                <th>Kịch bản thử nghiệm</th>
-                <th>Hành vi kẻ tấn công</th>
-                <th>Lớp chặn &amp; Kết quả trả về</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><b>1. Leo thang quyền (RBAC)</b></td>
-                <td>User có role <code>ROLE_READER</code> dùng Postman gọi <code>GET /api/admin/users</code> hoặc
-                  <code>POST /api/author/stories</code>.</td>
-                <td>Bị chặn ngay tại <code>SecurityConfig</code> + <code>@PreAuthorize("hasRole('ADMIN')")</code> →
-                  <b>403 Forbidden</b>.</td>
-              </tr>
-              <tr>
-                <td><b>2. IDOR sửa dữ liệu user khác</b></td>
-                <td>User A dùng JWT của mình gọi <code>PUT /api/user/profile</code> và cố truyền thêm
-                  <code>userId: 99</code> trong body.</td>
-                <td><code>UserController</code> bỏ qua mọi <code>userId</code> trong body, chỉ lấy
-                  <code>((User) authentication.getPrincipal()).getId()</code> → chỉ sửa được đúng User A.</td>
-              </tr>
-              <tr>
-                <td><b>3. IDOR Author sửa truyện người khác</b></td>
-                <td>Author A gửi <code>PUT /api/author/stories/5</code> (truyện do Author B tạo).</td>
-                <td><code>ContentManagementService</code> truy vấn
-                  <code>findWithCategoriesByIdAndOwnerId(5, authorA.id)</code> rỗng → ném <b>403 Forbidden</b>.</td>
-              </tr>
-              <tr>
-                <td><b>4. Dùng lại JWT sau khi bị khóa / đổi mật khẩu</b></td>
-                <td>Admin khóa tài khoản User A (hoặc User A đã logout), kẻ tấn công dùng lại JWT cũ gọi API.</td>
-                <td><code>JwtAuthenticationFilter</code> thấy <code>status != ACTIVE</code> hoặc
-                  <code>token.authVersion != db.authVersion</code> → xóa SecurityContext → <b>401 Unauthorized</b>.</td>
-              </tr>
-              <tr>
-                <td><b>5. Stored XSS qua URL ảnh / Lộ bình luận ẩn / Brute-force</b></td>
-                <td>Gửi <code>avatarUrl: "javascript:alert(1)"</code>; dò <code>parent_id</code> đọc reply bị ẩn; spam
-                  sai mật khẩu 25 lần/phút.</td>
-                <td><code>UserService</code> whitelist <code>http(s)://</code> &amp; <code>/api/images/avatar/</code>
-                  (<b>400</b>); <code>CommentService</code> kiểm tra <code>VISIBLE</code> +
-                  <code>isTargetVisible</code>; <code>AuthService</code> rate-limit (<b>429</b>).</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- 10. DATABASE & STORAGE -->
-      <section class="card" id="data">
-        <h2>10. Database, Model và MinIO Object Storage</h2>
-        <div class="grid3">
-          <div class="box">
-            <h3>Entity (16 bảng)</h3>
-            <p><code>User</code>, <code>Manga</code>, <code>Chapter</code>, <code>ChapterPage</code>,
-              <code>Category</code>, <code>MangaCategory</code>, <code>Comment</code>, <code>Bookmark</code>,
-              <code>Follow</code>, <code>ReadingHistory</code>, <code>ReadingProgress</code>, <code>AuditLog</code>,
-              <code>DeviceFingerprintLog</code>…</p>
-          </div>
-          <div class="box">
-            <h3>Repository</h3>
-            <p>16 Spring Data JPA interfaces. Hỗ trợ khóa bi quan <code>@Lock(PESSIMISTIC_WRITE)</code> ở
-              <code>lockActiveUsersByRole</code> để chống race condition khi hạ quyền/xóa Admin cuối cùng.</p>
-          </div>
-          <div class="box">
-            <h3>MinIO Storage</h3>
-            <p><code>MinioStorageService</code> lưu byte ảnh xáo trộn, bìa, avatar, ciphertext. Dùng 2
-              <code>MinioClient</code> (nội bộ Docker để upload &amp; public URL để ký Presigned URL không lệch chữ ký
-              SigV4).</p>
-          </div>
-        </div>
+        <p><b>Bước 4 — Mô phỏng từng nhịp chạy Interpreter trên trình duyệt với <code>isBot(65, false)</code>:</b></p>
         <table>
-          <thead>
-            <tr>
-              <th>Môi trường</th>
-              <th>Database</th>
-              <th>Storage</th>
-              <th>Cấu hình</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Nhịp</th><th>IP (<code>st.i</code>)</th><th>Lệnh giải mã được</th><th>Thao tác trên Stack <code>st.s</code></th><th>Trạng thái Stack sau nhịp</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td><code>00</code></td><td><code>PUSH_VAR "webdriver"</code></td><td>Đọc biến <code>webdriver = false</code> từ scope <code>st.c</code>, push vào stack</td><td><code>[false]</code></td></tr>
+            <tr><td>2</td><td><code>05</code></td><td><code>JMP_IF_FALSE 15</code></td><td>Pop <code>false</code> → điều kiện sai → gán <code>st.i = 15</code></td><td><code>[]</code></td></tr>
+            <tr><td>3</td><td><code>15</code></td><td><code>PUSH_VAR "score"</code></td><td>Đọc biến <code>score = 65</code>, push vào stack</td><td><code>[65]</code></td></tr>
+            <tr><td>4</td><td><code>20</code></td><td><code>PUSH_CONST 50</code></td><td>Đọc hằng <code>50</code> từ constant pool, push vào stack</td><td><code>[65, 50]</code></td></tr>
+            <tr><td>5</td><td><code>25</code></td><td><code>GTE</code></td><td>Pop <code>b=50</code>, <code>a=65</code> → tính <code>65 &gt;= 50</code> → push <code>true</code></td><td><code>[true]</code></td></tr>
+            <tr><td>6</td><td><code>26</code></td><td><code>RETURN</code></td><td>Pop <code>true</code> và trả kết quả về cho caller</td><td><code>return true</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="accent warning">
+        <b>Phân biệt 3 loại khóa/seed (câu hỏi tủ của Hội đồng):</b><br>
+        1) <b><code>matrixSeed</code> (Ảnh):</b> sinh bằng <code>SecureRandom</code> 31-bit, lưu trong bảng <code>chapters</code>, chỉ cấp qua API sau khi xác thực phiên đọc.<br>
+        2) <b><code>CONTENT_MASTER_KEY</code> (Văn bản T24C):</b> bí mật chỉ nằm ở biến môi trường server; dùng <code>HMAC-SHA256("T24H-BLOCK|chapterId|blockIndex")</code> để sinh <code>blockSeeds</code>, không bao giờ gửi khóa chủ xuống client.<br>
+        3) <b><code>VM_SIGNATURE_SALT</code> (Chữ ký Anti-Bot):</b> nhúng vào Obscura VM lúc build; chỉ tăng chi phí reverse-engineer cho bot tự động, không thay thế kiểm tra JWT/quyền phía server.
+      </div>
+    </section>
+
+    <!-- 9. BAO MAT API & PHAN QUYEN -->
+    <section class="card" id="security-lab">
+      <h2>9. Phân quyền 2 lớp &amp; Bảo mật API (Ví dụ tình huống thực tế)</h2>
+      <p>Hệ thống áp dụng phòng thủ chiều sâu (Defense in Depth): kiểm tra ở tầng URL (<code>SecurityConfig</code>), tầng Method (<code>@EnableMethodSecurity</code> + <code>@PreAuthorize</code>), và tầng nghiệp vụ (<code>Service</code> kiểm tra chủ sở hữu <code>ownerId</code> / <code>userId</code> từ JWT).</p>
+
+      <div class="example-box">
+        <div class="ex-title">Ví dụ minh họa 4 · 5 kịch bản tấn công API bị Backend chặn đứng</div>
+        <table>
+          <thead><tr><th>Kịch bản thử nghiệm</th><th>Hành vi kẻ tấn công</th><th>Lớp chặn &amp; Kết quả trả về</th></tr></thead>
           <tbody>
             <tr>
-              <td><b>Local / Test</b></td>
-              <td>H2 in-memory (<code>create-drop</code>)</td>
-              <td>Local disk (hoặc MinIO nếu bật)</td>
-              <td><a href="backend/src/main/resources/application.yml"><code>application.yml</code></a> (profile
-                <code>local</code>)</td>
+              <td><b>1. Leo thang quyền (RBAC)</b></td>
+              <td>User có role <code>ROLE_READER</code> dùng Postman gọi <code>GET /api/admin/users</code> hoặc <code>POST /api/author/stories</code>.</td>
+              <td>Bị chặn ngay tại <code>SecurityConfig</code> + <code>@PreAuthorize("hasRole('ADMIN')")</code> → <b>403 Forbidden</b>.</td>
             </tr>
             <tr>
-              <td><b>Docker</b></td>
-              <td>PostgreSQL 16 (<code>update</code>)</td>
-              <td>MinIO private bucket + Presigned URL 5 phút</td>
-              <td><a href="docker-compose.yml"><code>src/docker-compose.yml</code></a> (profile <code>docker</code>)
-              </td>
+              <td><b>2. IDOR sửa dữ liệu user khác</b></td>
+              <td>User A dùng JWT của mình gọi <code>PUT /api/user/profile</code> và cố truyền thêm <code>userId: 99</code> trong body.</td>
+              <td><code>UserController</code> bỏ qua mọi <code>userId</code> trong body, chỉ lấy <code>((User) authentication.getPrincipal()).getId()</code> → chỉ sửa được đúng User A.</td>
+            </tr>
+            <tr>
+              <td><b>3. IDOR Author sửa truyện người khác</b></td>
+              <td>Author A gửi <code>PUT /api/author/stories/5</code> (truyện do Author B tạo).</td>
+              <td><code>ContentManagementService</code> truy vấn <code>findWithCategoriesByIdAndOwnerId(5, authorA.id)</code> rỗng → ném <b>403 Forbidden</b>.</td>
+            </tr>
+            <tr>
+              <td><b>4. Dùng lại JWT sau khi bị khóa / đổi mật khẩu</b></td>
+              <td>Admin khóa tài khoản User A (hoặc User A đã logout), kẻ tấn công dùng lại JWT cũ gọi API.</td>
+              <td><code>JwtAuthenticationFilter</code> thấy <code>status != ACTIVE</code> hoặc <code>token.authVersion != db.authVersion</code> → xóa SecurityContext → <b>401 Unauthorized</b>.</td>
+            </tr>
+            <tr>
+              <td><b>5. Stored XSS qua URL ảnh / Lộ bình luận ẩn / Brute-force</b></td>
+              <td>Gửi <code>avatarUrl: "javascript:alert(1)"</code>; dò <code>parent_id</code> đọc reply bị ẩn; spam sai mật khẩu 25 lần/phút.</td>
+              <td><code>UserService</code> whitelist <code>http(s)://</code> &amp; <code>/api/images/avatar/</code> (<b>400</b>); <code>CommentService</code> kiểm tra <code>VISIBLE</code> + <code>isTargetVisible</code>; <code>AuthService</code> rate-limit (<b>429</b>).</td>
             </tr>
           </tbody>
         </table>
-      </section>
+      </div>
+    </section>
 
-      <!-- 11. HOI DAP NHANH -->
-      <section class="card" id="qa">
-        <h2>11. Câu hỏi thầy hay hỏi khi đọc code</h2>
-        <details>
-          <summary>1. “Controller khác Service ở chỗ nào trong dự án của em?”</summary>
-          <div class="inside">Controller chỉ là lớp HTTP boundary: khai báo route, phân quyền
-            <code>@PreAuthorize</code>, đọc tham số và trả <code>ResponseEntity</code> — hoàn toàn không inject
-            <code>Repository</code> và không đặt <code>@Transactional</code>. Toàn bộ nghiệp vụ, kiểm tra quyền sở hữu
-            và gom ghi nhiều bảng trong 1 transaction đều nằm ở tầng <code>Service</code> (như
-            <code>ContentManagementService</code>, <code>AdminManagementService</code>,
-            <code>ChapterAccessService</code>).</div>
-        </details>
-        <details>
-          <summary>2. “Vì sao phải gom lưu nhiều bảng vào 1 hàm Service có @Transactional?”</summary>
-          <div class="inside">Ví dụ khi tạo chương ảnh cần lưu <code>chapters</code>, lưu nhiều dòng
-            <code>chapter_pages</code>, cập nhật <code>mangas.updatedAt</code> và ghi <code>audit_logs</code>; hoặc khi
-            xóa user cần dọn 9 bảng phụ thuộc. Nếu đặt tách rời hoặc thiếu <code>@Transactional</code>, lỗi ở bước sau
-            sẽ để lại dữ liệu mồ côi (orphan data). Gom vào 1 hàm Service có <code>@Transactional</code> đảm bảo tính
-            nguyên tử (ACID): thành công hết hoặc rollback sạch.</div>
-        </details>
-        <details>
-          <summary>3. “Nếu upload ảnh lên MinIO thành công nhưng lưu DB thất bại thì sao?”</summary>
-          <div class="inside">DB transaction không tự rollback object trên MinIO, nên dự án dùng
-            <code>TransactionSynchronizationManager</code> trong <code>MinioStorageService</code>: đăng ký
-            <code>deleteFileAfterRollback(newObject)</code> để tự xóa ảnh mới nếu DB rollback, và
-            <code>deleteFileAfterCommit(oldObject)</code> để chỉ xóa ảnh cũ sau khi DB đã commit chắc chắn.</div>
-        </details>
-        <details>
-          <summary>4. “Làm sao đảm bảo User A không dùng token của mình sửa dữ liệu User B?”</summary>
-          <div class="inside">Tất cả API cá nhân (<code>/api/user/**</code>, <code>/api/user/bookmarks/**</code>,
-            <code>/api/series/follow</code>) đều lấy <code>userId</code>/<code>username</code> từ
-            <code>Authentication</code> đã xác thực chữ ký JWT trong <code>JwtAuthenticationFilter</code>, tuyệt đối
-            không tin <code>userId</code> gửi trong request body. Riêng API Author còn kiểm tra
-            <code>manga.ownerId == currentUser.id</code> ở tầng Service.</div>
-        </details>
-        <details>
-          <summary>5. “Tại sao lại có tới 2 loại token: Access Token và Reader-Session Token?”</summary>
-          <div class="inside">Access Token (<code>type=ACCESS</code>) dùng xác thực tài khoản cho API ứng dụng.
-            Reader-Session Token (<code>type=READER_SESSION</code>, sống 5 phút) chỉ cấp sau khi vượt qua kiểm tra
-            Anti-Bot và gắn chặt với <code>chapterId + userId + deviceFingerprint + authVersion</code>.
-            <code>JwtAuthenticationFilter</code> chặn không cho dùng Reader-Session Token để gọi API thường.</div>
-        </details>
-        <details>
-          <summary>6. “Cơ chế bảo vệ ảnh/VM của em có chống tải trộm 100% không?”</summary>
-          <div class="inside">Không. Cần trả lời trung thực: vì trình duyệt bắt buộc phải giải mã pixel để vẽ lên
-            <code>&lt;canvas&gt;</code> cho người đọc xem, người dùng toàn quyền kiểm soát máy vẫn có thể chụp màn hình
-            hoặc debug runtime. Mục tiêu của hệ thống là ngăn crawler/bot tải hàng loạt ảnh thô từ MinIO/API và nâng cao
-            đáng kể chi phí dịch ngược.</div>
-        </details>
-      </section>
+    <!-- 10. DATABASE & STORAGE -->
+    <section class="card" id="data">
+      <h2>10. Database, Model và MinIO Object Storage</h2>
+      <div class="grid3">
+        <div class="box"><h3>Entity (16 bảng)</h3><p><code>User</code>, <code>Manga</code>, <code>Chapter</code>, <code>ChapterPage</code>, <code>Category</code>, <code>MangaCategory</code>, <code>Comment</code>, <code>Bookmark</code>, <code>Follow</code>, <code>ReadingHistory</code>, <code>ReadingProgress</code>, <code>AuditLog</code>, <code>DeviceFingerprintLog</code>…</p></div>
+        <div class="box"><h3>Repository</h3><p>16 Spring Data JPA interfaces. Hỗ trợ khóa bi quan <code>@Lock(PESSIMISTIC_WRITE)</code> ở <code>lockActiveUsersByRole</code> để chống race condition khi hạ quyền/xóa Admin cuối cùng.</p></div>
+        <div class="box"><h3>MinIO Storage</h3><p><code>MinioStorageService</code> lưu byte ảnh xáo trộn, bìa, avatar, ciphertext. Dùng 2 <code>MinioClient</code> (nội bộ Docker để upload &amp; public URL để ký Presigned URL không lệch chữ ký SigV4).</p></div>
+      </div>
+      <table>
+        <thead><tr><th>Môi trường</th><th>Database</th><th>Storage</th><th>Cấu hình</th></tr></thead>
+        <tbody>
+          <tr><td><b>Local / Test</b></td><td>H2 in-memory (<code>create-drop</code>)</td><td>Local disk (hoặc MinIO nếu bật)</td><td><a href="backend/src/main/resources/application.yml"><code>application.yml</code></a> (profile <code>local</code>)</td></tr>
+          <tr><td><b>Docker</b></td><td>PostgreSQL 16 (<code>update</code>)</td><td>MinIO private bucket + Presigned URL 5 phút</td><td><a href="docker-compose.yml"><code>src/docker-compose.yml</code></a> (profile <code>docker</code>)</td></tr>
+        </tbody>
+      </table>
+    </section>
 
-      <!-- 12. TU LUYEN -->
-      <section class="card" id="practice">
-        <h2>12. Bài tự luyện 60 giây trước buổi bảo vệ</h2>
-        <p class="lead">Che cột “Gợi ý” rồi tự nói thành lời theo đúng thứ tự: <b>UI → API Core → Controller
-            (@PreAuthorize) → Service (@Transactional) → DB/MinIO</b>.</p>
-        <table>
-          <thead>
-            <tr>
-              <th>Câu hỏi của Hội đồng</th>
-              <th>File mở đầu tiên</th>
-              <th>Gợi ý chuỗi trả lời chuẩn</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Luồng đăng nhập chạy qua những lớp nào?</td>
-              <td><code>login-form.tsx</code></td>
-              <td>
-                <code>useAuth → AppApi.Auth.login → AuthController → AuthService (rate-limit + BCrypt + JwtService) → UserRepository</code>
-              </td>
-            </tr>
-            <tr>
-              <td>Admin khóa hoặc xóa 1 user thì chuyện gì xảy ra?</td>
-              <td><code>admin-panels.tsx</code></td>
-              <td>
-                <code>DashboardConfirmModal → AppApi.Dashboard → AdminController (@PreAuthorize ADMIN) → AdminManagementService (@Transactional khóa 9 bảng + tăng authVersion + AuditService)</code>
-              </td>
-            </tr>
-            <tr>
-              <td>Tải 1 chương ảnh lên được mã hóa ở đâu?</td>
-              <td><code>chapter-editor.tsx</code></td>
-              <td>
-                <code>AppApi.Dashboard → Author/AdminController → ContentManagementService → ChapterImageService → MatrixCipherService (Mulberry32 + Fisher–Yates) → MinioStorageService + ChapterPageRepository</code>
-              </td>
-            </tr>
-            <tr>
-              <td>Reader mở chương ảnh thì giải mã ở đâu?</td>
-              <td><code>secure-chapter-reader.tsx</code></td>
-              <td>
-                <code>useSecureChapterReader → VM.signRequest → AppApi.Reader.verifySession → ChapterAccessService (@Transactional tăng view) → Presigned URL MinIO → VM.decryptToCanvas</code>
-              </td>
-            </tr>
-            <tr>
-              <td>Admin lọc bình luận theo truyện &amp; mở link truyện?</td>
-              <td><code>admin-panels.tsx</code></td>
-              <td>
-                <code>SearchableSelect → AppApi.Dashboard.getAdminComments → AdminController → AdminManagementService (ghép avatarUrl, mangaSlug, mangaTitle)</code>
-              </td>
-            </tr>
-            <tr>
-              <td>Nếu user chưa cập nhật avatar thì hiển thị gì?</td>
-              <td><code>utils/url.ts</code></td>
-              <td><code>Utils.Url.getAvatarUrl()</code> tự fallback về <code>/nettruyen/images/default-avatar.jpg</code>
-                + <code>onError</code> trên toàn bộ ảnh avatar.</td>
-            </tr>
-          </tbody>
-        </table>
-        <h3>Checklist 60 giây khi bị hỏi bất kỳ tính năng nào</h3>
-        <div class="tagrow">
-          <span class="badge">1. Component &amp; Handler?</span>
-          <span class="badge">2. AppApi module nào?</span>
-          <span class="badge">3. HTTP Method &amp; URL?</span>
-          <span class="badge">4. @PreAuthorize yêu cầu role gì?</span>
-          <span class="badge">5. Service nào &amp; có @Transactional không?</span>
-          <span class="badge">6. Đọc/ghi bảng &amp; MinIO nào?</span>
-          <span class="badge">7. Lỗi (400/401/403/409) xử lý ra sao?</span>
-        </div>
-      </section>
+    <!-- 11. HOI DAP NHANH -->
+    <section class="card" id="qa">
+      <h2>11. Câu hỏi thầy hay hỏi khi đọc code</h2>
+      <details><summary>1. “Controller khác Service ở chỗ nào trong dự án của em?”</summary><div class="inside">Controller chỉ là lớp HTTP boundary: khai báo route, phân quyền <code>@PreAuthorize</code>, đọc tham số và trả <code>ResponseEntity</code> — hoàn toàn không inject <code>Repository</code> và không đặt <code>@Transactional</code>. Toàn bộ nghiệp vụ, kiểm tra quyền sở hữu và gom ghi nhiều bảng trong 1 transaction đều nằm ở tầng <code>Service</code> (như <code>ContentManagementService</code>, <code>AdminManagementService</code>, <code>ChapterAccessService</code>).</div></details>
+      <details><summary>2. “Vì sao phải gom lưu nhiều bảng vào 1 hàm Service có @Transactional?”</summary><div class="inside">Ví dụ khi tạo chương ảnh cần lưu <code>chapters</code>, lưu nhiều dòng <code>chapter_pages</code>, cập nhật <code>mangas.updatedAt</code> và ghi <code>audit_logs</code>; hoặc khi xóa user cần dọn 9 bảng phụ thuộc. Nếu đặt tách rời hoặc thiếu <code>@Transactional</code>, lỗi ở bước sau sẽ để lại dữ liệu mồ côi (orphan data). Gom vào 1 hàm Service có <code>@Transactional</code> đảm bảo tính nguyên tử (ACID): thành công hết hoặc rollback sạch.</div></details>
+      <details><summary>3. “Nếu upload ảnh lên MinIO thành công nhưng lưu DB thất bại thì sao?”</summary><div class="inside">DB transaction không tự rollback object trên MinIO, nên dự án dùng <code>TransactionSynchronizationManager</code> trong <code>MinioStorageService</code>: đăng ký <code>deleteFileAfterRollback(newObject)</code> để tự xóa ảnh mới nếu DB rollback, và <code>deleteFileAfterCommit(oldObject)</code> để chỉ xóa ảnh cũ sau khi DB đã commit chắc chắn.</div></details>
+      <details><summary>4. “Làm sao đảm bảo User A không dùng token của mình sửa dữ liệu User B?”</summary><div class="inside">Tất cả API cá nhân (<code>/api/user/**</code>, <code>/api/user/bookmarks/**</code>, <code>/api/series/follow</code>) đều lấy <code>userId</code>/<code>username</code> từ <code>Authentication</code> đã xác thực chữ ký JWT trong <code>JwtAuthenticationFilter</code>, tuyệt đối không tin <code>userId</code> gửi trong request body. Riêng API Author còn kiểm tra <code>manga.ownerId == currentUser.id</code> ở tầng Service.</div></details>
+      <details><summary>5. “Tại sao lại có tới 2 loại token: Access Token và Reader-Session Token?”</summary><div class="inside">Access Token (<code>type=ACCESS</code>) dùng xác thực tài khoản cho API ứng dụng. Reader-Session Token (<code>type=READER_SESSION</code>, sống 5 phút) chỉ cấp sau khi vượt qua kiểm tra Anti-Bot và gắn chặt với <code>chapterId + userId + deviceFingerprint + authVersion</code>. <code>JwtAuthenticationFilter</code> chặn không cho dùng Reader-Session Token để gọi API thường.</div></details>
+      <details><summary>6. “Cơ chế bảo vệ ảnh/VM của em có chống tải trộm 100% không?”</summary><div class="inside">Không. Cần trả lời trung thực: vì trình duyệt bắt buộc phải giải mã pixel để vẽ lên <code>&lt;canvas&gt;</code> cho người đọc xem, người dùng toàn quyền kiểm soát máy vẫn có thể chụp màn hình hoặc debug runtime. Mục tiêu của hệ thống là ngăn crawler/bot tải hàng loạt ảnh thô từ MinIO/API và nâng cao đáng kể chi phí dịch ngược.</div></details>
+    </section>
 
-      <footer>Tài liệu ôn tập độc lập · Truyen24h (DATN-K64-SV104) · Mở trực tiếp trên trình duyệt, bấm “In / lưu PDF”
-        để in mang theo ôn tập.</footer>
-    </main>
-  </div>
+    <!-- 12. TU LUYEN -->
+    <section class="card" id="practice">
+      <h2>12. Bài tự luyện 60 giây trước buổi bảo vệ</h2>
+      <p class="lead">Che cột “Gợi ý” rồi tự nói thành lời theo đúng thứ tự: <b>UI → API Core → Controller (@PreAuthorize) → Service (@Transactional) → DB/MinIO</b>.</p>
+      <table>
+        <thead><tr><th>Câu hỏi của Hội đồng</th><th>File mở đầu tiên</th><th>Gợi ý chuỗi trả lời chuẩn</th></tr></thead>
+        <tbody>
+          <tr><td>Luồng đăng nhập chạy qua những lớp nào?</td><td><code>login-form.tsx</code></td><td><code>useAuth → AppApi.Auth.login → AuthController → AuthService (rate-limit + BCrypt + JwtService) → UserRepository</code></td></tr>
+          <tr><td>Admin khóa hoặc xóa 1 user thì chuyện gì xảy ra?</td><td><code>admin-panels.tsx</code></td><td><code>DashboardConfirmModal → AppApi.Dashboard → AdminController (@PreAuthorize ADMIN) → AdminManagementService (@Transactional khóa 9 bảng + tăng authVersion + AuditService)</code></td></tr>
+          <tr><td>Tải 1 chương ảnh lên được mã hóa ở đâu?</td><td><code>chapter-editor.tsx</code></td><td><code>AppApi.Dashboard → Author/AdminController → ContentManagementService → ChapterImageService → MatrixCipherService (Mulberry32 + Fisher–Yates) → MinioStorageService + ChapterPageRepository</code></td></tr>
+          <tr><td>Reader mở chương ảnh thì giải mã ở đâu?</td><td><code>secure-chapter-reader.tsx</code></td><td><code>useSecureChapterReader → VM.signRequest → AppApi.Reader.verifySession → ChapterAccessService (@Transactional tăng view) → Presigned URL MinIO → VM.decryptToCanvas</code></td></tr>
+          <tr><td>Admin lọc bình luận theo truyện &amp; mở link truyện?</td><td><code>admin-panels.tsx</code></td><td><code>SearchableSelect → AppApi.Dashboard.getAdminComments → AdminController → AdminManagementService (ghép avatarUrl, mangaSlug, mangaTitle)</code></td></tr>
+          <tr><td>Nếu user chưa cập nhật avatar thì hiển thị gì?</td><td><code>utils/url.ts</code></td><td><code>Utils.Url.getAvatarUrl()</code> tự fallback về <code>/nettruyen/images/default-avatar.jpg</code> + <code>onError</code> trên toàn bộ ảnh avatar.</td></tr>
+        </tbody>
+      </table>
+      <h3>Checklist 60 giây khi bị hỏi bất kỳ tính năng nào</h3>
+      <div class="tagrow">
+        <span class="badge">1. Component &amp; Handler?</span>
+        <span class="badge">2. AppApi module nào?</span>
+        <span class="badge">3. HTTP Method &amp; URL?</span>
+        <span class="badge">4. @PreAuthorize yêu cầu role gì?</span>
+        <span class="badge">5. Service nào &amp; có @Transactional không?</span>
+        <span class="badge">6. Đọc/ghi bảng &amp; MinIO nào?</span>
+        <span class="badge">7. Lỗi (400/401/403/409) xử lý ra sao?</span>
+      </div>
+    </section>
 
-  <script>
-    const search = document.getElementById('search');
-    search.addEventListener('input', () => {
-      const q = search.value.trim().toLocaleLowerCase();
-      document.querySelectorAll('main section.card').forEach(section => {
-        section.classList.toggle('hide', Boolean(q) && !section.innerText.toLocaleLowerCase().includes(q));
-      });
+    <footer>Tài liệu ôn tập độc lập · Truyen24h (DATN-K64-SV104) · Mở trực tiếp trên trình duyệt, bấm “In / lưu PDF” để in mang theo ôn tập.</footer>
+  </main>
+</div>
+
+<script>
+  const search = document.getElementById('search');
+  search.addEventListener('input', () => {
+    const q = search.value.trim().toLocaleLowerCase();
+    document.querySelectorAll('main section.card').forEach(section => {
+      section.classList.toggle('hide', Boolean(q) && !section.innerText.toLocaleLowerCase().includes(q));
     });
-    document.querySelectorAll('pre').forEach(pre => {
-      if (pre.querySelector('.copy')) return;
-      const button = document.createElement('button');
-      button.className = 'copy';
-      button.type = 'button';
-      button.textContent = 'Sao chép';
-      button.addEventListener('click', async () => {
-        const code = pre.querySelector('code');
-        await navigator.clipboard.writeText(code ? code.innerText : pre.innerText);
-        button.textContent = 'Đã chép';
-        setTimeout(() => button.textContent = 'Sao chép', 1200);
-      });
-      pre.prepend(button);
+  });
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.querySelector('.copy')) return;
+    const button = document.createElement('button');
+    button.className = 'copy';
+    button.type = 'button';
+    button.textContent = 'Sao chép';
+    button.addEventListener('click', async () => {
+      const code = pre.querySelector('code');
+      await navigator.clipboard.writeText(code ? code.innerText : pre.innerText);
+      button.textContent = 'Đã chép';
+      setTimeout(() => button.textContent = 'Sao chép', 1200);
     });
-  </script>
+    pre.prepend(button);
+  });
+</script>
 </body>
-
 </html>
