@@ -30,6 +30,12 @@ export default function useTags() {
         relationships: [],
       }));
     },
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      revalidateIfStale: false,
+      dedupingInterval: 300_000,
+    },
   );
 
   return { tags: data || [], isLoading, error };

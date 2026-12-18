@@ -64,6 +64,10 @@ export const useAuth = ({
   const { data, error, isLoading, mutate } = useSWR<UserResponse | null>(
     userCacheKey(token),
     fetchUser,
+    {
+      revalidateOnFocus: false,
+      dedupingInterval: 30_000,
+    },
   );
 
   const user = token ? data : null;

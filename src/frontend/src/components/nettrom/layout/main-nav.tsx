@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { chunk } from "lodash";
+import { useEffect } from "react";
+import { useRouter } from "nextjs-toploader/app";
 import { Utils } from "@/utils";
 import { Constants } from "@/constants";
 import { useAuth } from "@/hooks/useAuth";
@@ -19,88 +20,128 @@ import {
 const navLinkClass =
   "group inline-flex h-10 w-full sm:w-max items-center justify-start sm:justify-center rounded-md bg-transparent px-4 py-2 text-sm font-semibold transition-colors hover:bg-neutral-800 hover:text-[#ff9601] focus:bg-neutral-800 focus:text-[#ff9601] disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-neutral-800/50 data-[state=open]:bg-neutral-800 data-[state=open]:text-[#ff9601] text-neutral-200";
 
+function chunkArray<T>(items: T[], size: number): T[][] {
+  const result: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    result.push(items.slice(i, i + size));
+  }
+  return result;
+}
+
+const warmedNavRoutes = new Set<string>();
+
 export default function MainNav() {
+  const router = useRouter();
   const { isAdmin, isAuthor } = useAuth();
   const { tags } = useTags();
+
+  // Warm main navigation routes one by one in the background so switching tabs is instant.
+  useEffect(() => {
+    let cancelled = false;
+    const targets = [
+      Constants.Routes.nettrom.index,
+      Constants.Routes.nettrom.search,
+      Constants.Routes.nettrom.following,
+      Constants.Routes.nettrom.bookmarks,
+      Constants.Routes.nettrom.history,
+    ];
+    if (isAdmin) targets.push(Constants.Routes.admin);
+    if (isAuthor) targets.push(Constants.Routes.author);
+
+    const timers: number[] = [];
+    let delay = 250;
+    for (const route of targets) {
+      if (warmedNavRoutes.has(route)) continue;
+      warmedNavRoutes.add(route);
+      const timer = window.setTimeout(() => {
+        if (!cancelled) {
+          router.prefetch(route);
+        }
+      }, delay);
+      timers.push(timer);
+      delay += 250;
+    }
+
+    return () => {
+      cancelled = true;
+      timers.forEach((t) => window.clearTimeout(t));
+    };
+  }, [router, isAdmin, isAuthor]);
 
   return (
     <NavigationMenu className="w-full max-w-full justify-start">
       <NavigationMenuList className="w-full flex-col flex-wrap items-start justify-start gap-1 space-x-0 sm:flex-row sm:items-center [&>li]:w-full sm:[&>li]:w-auto">
         <NavigationMenuItem>
-          <Link href={Constants.Routes.nettrom.index} legacyBehavior passHref>
-            <NavigationMenuLink className={navLinkClass}>
+          <NavigationMenuLink asChild className={navLinkClass}>
+            <Link href={Constants.Routes.nettrom.index} prefetch>
               <FaHome className="mr-2" />
               Trang chủ
-            </NavigationMenuLink>
-          </Link>
+            </Link>
+          </NavigationMenuLink>
         </NavigationMenuItem>
         <NavigationMenuItem>
-          <Link
-            href={Constants.Routes.nettrom.following}
-            legacyBehavior
-            passHref
-          >
-            <NavigationMenuLink className={navLinkClass}>
+          <NavigationMenuLink asChild className={navLinkClass}>
+            <Link href={Constants.Routes.nettrom.following} prefetch>
               Theo dõi
-            </NavigationMenuLink>
-          </Link>
+            </Link>
+          </NavigationMenuLink>
         </NavigationMenuItem>
         <NavigationMenuItem>
-          <Link
-            href={`${Constants.Routes.nettrom.search}?order[followedCount]=desc#results`}
-            legacyBehavior
-            passHref
-          >
-            <NavigationMenuLink className={navLinkClass}>
+          <NavigationMenuLink asChild className={navLinkClass}>
+            <Link
+              href={`${Constants.Routes.nettrom.search}?order[followedCount]=desc#results`}
+              prefetch
+            >
               Hot
-            </NavigationMenuLink>
-          </Link>
+            </Link>
+          </NavigationMenuLink>
         </NavigationMenuItem>
         <NavigationMenuItem>
-          <Link href={Constants.Routes.nettrom.bookmarks} legacyBehavior passHref>
-            <NavigationMenuLink className={navLinkClass}>
+          <NavigationMenuLink asChild className={navLinkClass}>
+            <Link href={Constants.Routes.nettrom.bookmarks} prefetch>
               Yêu thích
-            </NavigationMenuLink>
-          </Link>
+            </Link>
+          </NavigationMenuLink>
         </NavigationMenuItem>
         <NavigationMenuItem>
-          <Link
-            href={`${Constants.Routes.nettrom.search}?order[latestUploadedChapter]=desc#results`}
-            legacyBehavior
-            passHref
-          >
-            <NavigationMenuLink className={navLinkClass}>
+          <NavigationMenuLink asChild className={navLinkClass}>
+            <Link
+              href={`${Constants.Routes.nettrom.search}?order[latestUploadedChapter]=desc#results`}
+              prefetch
+            >
               Mới cập nhật
-            </NavigationMenuLink>
-          </Link>
+            </Link>
+          </NavigationMenuLink>
         </NavigationMenuItem>
         <NavigationMenuItem>
-          <Link href={Constants.Routes.nettrom.history} legacyBehavior passHref>
-            <NavigationMenuLink className={navLinkClass}>
+          <NavigationMenuLink asChild className={navLinkClass}>
+            <Link href={Constants.Routes.nettrom.history} prefetch>
               Lịch sử
-            </NavigationMenuLink>
-          </Link>
+            </Link>
+          </NavigationMenuLink>
         </NavigationMenuItem>
         {isAdmin && (
           <NavigationMenuItem>
-            <Link href={Constants.Routes.admin} legacyBehavior passHref>
-              <NavigationMenuLink
-                className={`${navLinkClass} font-bold text-[#ff9601] hover:text-[#ffb34d]`}
-              >
+            <NavigationMenuLink
+              asChild
+              className={`${navLinkClass} font-bold text-[#ff9601] hover:text-[#ffb34d]`}
+            >
+              <Link href={Constants.Routes.admin} prefetch>
                 Quản trị Admin
-              </NavigationMenuLink>
-            </Link>
+              </Link>
+            </NavigationMenuLink>
           </NavigationMenuItem>
         )}
         {isAuthor && (
           <NavigationMenuItem>
-            <Link href={Constants.Routes.author} legacyBehavior passHref>
-              <NavigationMenuLink
-                className={`${navLinkClass} font-bold text-[#ff9601] hover:text-[#ffb34d]`}
-              >
+            <NavigationMenuLink
+              asChild
+              className={`${navLinkClass} font-bold text-[#ff9601] hover:text-[#ffb34d]`}
+            >
+              <Link href={Constants.Routes.author} prefetch>
                 Khu vực tác giả
-              </NavigationMenuLink>
-            </Link>
+              </Link>
+            </NavigationMenuLink>
           </NavigationMenuItem>
         )}
         <NavigationMenuItem>
@@ -112,26 +153,27 @@ export default function MainNav() {
               {tags.length === 0 && (
                 <p className="col-span-full text-sm text-neutral-400">Chưa có thể loại nào.</p>
               )}
-              {chunk(tags, 13).map((col, i) => (
+              {chunkArray(tags, 13).map((col, i) => (
                 <ul key={i} className="flex flex-col space-y-1">
                   {col.map((tag) => (
                     <li key={tag.id}>
-                      <Link
-                        title={Utils.Mangadex.transLocalizedStr(
-                          tag.attributes.description,
-                        )}
-                        href={`${Constants.Routes.nettrom.search}?category=${encodeURIComponent(tag.id)}#results`}
-                        legacyBehavior
-                        passHref
+                      <NavigationMenuLink
+                        asChild
+                        className="block select-none space-y-1 rounded-md p-2 leading-none text-neutral-300 no-underline outline-none transition-colors hover:bg-neutral-800 hover:text-[#ff9601] focus:bg-neutral-800 focus:text-[#ff9601]"
                       >
-                        <NavigationMenuLink className="block select-none space-y-1 rounded-md p-2 leading-none text-neutral-300 no-underline outline-none transition-colors hover:bg-neutral-800 hover:text-[#ff9601] focus:bg-neutral-800 focus:text-[#ff9601]">
+                        <Link
+                          title={Utils.Mangadex.transLocalizedStr(
+                            tag.attributes.description,
+                          )}
+                          href={`${Constants.Routes.nettrom.search}?category=${encodeURIComponent(tag.id)}#results`}
+                        >
                           <div className="text-sm font-medium leading-none">
                             {Utils.Mangadex.transLocalizedStr(
                               tag.attributes.name,
                             )}
                           </div>
-                        </NavigationMenuLink>
-                      </Link>
+                        </Link>
+                      </NavigationMenuLink>
                     </li>
                   ))}
                 </ul>
@@ -140,11 +182,11 @@ export default function MainNav() {
           </NavigationMenuContent>
         </NavigationMenuItem>
         <NavigationMenuItem>
-          <Link href={Constants.Routes.nettrom.search} legacyBehavior passHref>
-            <NavigationMenuLink className={navLinkClass}>
+          <NavigationMenuLink asChild className={navLinkClass}>
+            <Link href={Constants.Routes.nettrom.search} prefetch>
               Tìm truyện
-            </NavigationMenuLink>
-          </Link>
+            </Link>
+          </NavigationMenuLink>
         </NavigationMenuItem>
       </NavigationMenuList>
     </NavigationMenu>
