@@ -4,6 +4,7 @@ import com.truyen24h.dto.CategoryDto;
 import com.truyen24h.dto.CategoryRequest;
 import com.truyen24h.exception.ApiException;
 import com.truyen24h.model.AuditLog;
+import com.truyen24h.model.Chapter;
 import com.truyen24h.model.Comment;
 import com.truyen24h.model.DeviceFingerprintLog;
 import com.truyen24h.model.Manga;
@@ -11,6 +12,7 @@ import com.truyen24h.model.User;
 import com.truyen24h.repository.AuditLogRepository;
 import com.truyen24h.repository.AuthorRepository;
 import com.truyen24h.repository.BookmarkRepository;
+import com.truyen24h.repository.ChapterRepository;
 import com.truyen24h.repository.CommentRepository;
 import com.truyen24h.repository.DeviceFingerprintLogRepository;
 import com.truyen24h.repository.FollowRepository;
@@ -23,8 +25,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -40,6 +44,7 @@ public class AdminManagementService {
     private final BookmarkRepository bookmarkRepository;
     private final AuthorRepository authorRepository;
     private final MangaRepository mangaRepository;
+    private final ChapterRepository chapterRepository;
     private final DeviceFingerprintLogRepository fingerprintLogRepository;
     private final AuditLogRepository auditLogRepository;
     private final ContentManagementService contentManagementService;
@@ -54,6 +59,7 @@ public class AdminManagementService {
                 "username", user.getUsername(),
                 "displayName", user.getDisplayName() == null ? user.getUsername() : user.getDisplayName(),
                 "email", user.getEmail() == null ? "" : user.getEmail(),
+                "avatarUrl", user.getAvatarUrl() == null ? "" : user.getAvatarUrl(),
                 "role", user.getRole(),
                 "status", user.getStatus(),
                 "createdAt", user.getCreatedAt()
@@ -161,8 +167,81 @@ public class AdminManagementService {
         return Map.of("success", true, "message", "Đã xóa người dùng và dữ liệu phụ thuộc");
     }
 
-    public List<Comment> getCommentsForModeration(String status) {
-        return commentRepository.findByStatusOrderByCreatedAtDesc(status.toUpperCase());
+    public List<Map<String, Object>> getCommentsForModeration(String status) {
+        List<Comment> comments = commentRepository.findByStatusOrderByCreatedAtDesc(status.toUpperCase());
+        Map<Long, User> userCache = new HashMap<>();
+        Map<String, Optional<Manga>> mangaCache = new HashMap<>();
+        Map<Long, Optional<Chapter>> chapterCache = new HashMap<>();
+
+        return comments.stream().map(comment -> {
+            Map<String, Object> item = new HashMap<>();
+            item.put("id", comment.getId());
+            item.put("type", comment.getType());
+            item.put("typeId", comment.getTypeId());
+            item.put("parentId", comment.getParentId());
+            item.put("username", comment.getUsername());
+            item.put("userId", comment.getUserId());
+            item.put("content", comment.getContent());
+            item.put("likes", comment.getLikes());
+            item.put("status", comment.getStatus());
+            item.put("createdAt", comment.getCreatedAt());
+
+            User user = null;
+            if (comment.getUserId() != null) {
+                user = userCache.computeIfAbsent(comment.getUserId(),
+                        uid -> userRepository.findById(uid).orElse(null));
+            }
+            if (user == null && comment.getUsername() != null) {
+                user = userRepository.findByUsername(comment.getUsername()).orElse(null);
+            }
+            item.put("displayName", user != null && user.getDisplayName() != null && !user.getDisplayName().isBlank()
+                    ? user.getDisplayName() : comment.getUsername());
+            item.put("avatarUrl", user != null ? user.getAvatarUrl() : null);
+
+            String mangaSlug = null;
+            String mangaTitle = null;
+            String chapterTitle = null;
+            if ("chapter".equalsIgnoreCase(comment.getType())) {
+                Long chapterId = parsePositiveLong(comment.getTypeId());
+                if (chapterId != null) {
+                    Chapter chapter = chapterCache
+                            .computeIfAbsent(chapterId, chapterRepository::findById)
+                            .orElse(null);
+                    if (chapter != null) {
+                        chapterTitle = chapter.getTitle();
+                        if (chapter.getManga() != null) {
+                            mangaSlug = chapter.getManga().getSlug();
+                            mangaTitle = chapter.getManga().getTitle();
+                        }
+                    }
+                }
+            } else if (comment.getTypeId() != null && !comment.getTypeId().isBlank()) {
+                Manga manga = mangaCache.computeIfAbsent(comment.getTypeId(), key -> {
+                    Optional<Manga> bySlug = mangaRepository.findBySlug(key);
+                    if (bySlug.isPresent()) return bySlug;
+                    Long mangaId = parsePositiveLong(key);
+                    return mangaId == null ? Optional.empty() : mangaRepository.findById(mangaId);
+                }).orElse(null);
+                if (manga != null) {
+                    mangaSlug = manga.getSlug();
+                    mangaTitle = manga.getTitle();
+                }
+            }
+            item.put("mangaSlug", mangaSlug);
+            item.put("mangaTitle", mangaTitle);
+            item.put("chapterTitle", chapterTitle);
+            return item;
+        }).toList();
+    }
+
+    private Long parsePositiveLong(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            long value = Long.parseLong(raw.trim());
+            return value > 0 ? value : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     @Transactional

@@ -90,8 +90,12 @@ export default function TopTitles({ groupId }: { groupId?: string }) {
                             alt={title}
                           />
                         </Link>
-                        <h3 className="title">
-                          <Link href={Constants.Routes.nettrom.manga(manga.id)}>
+                        <h3 className="title min-w-0">
+                          <Link
+                            href={Constants.Routes.nettrom.manga(manga.id)}
+                            title={title}
+                            className="line-clamp-2 break-words [overflow-wrap:anywhere]"
+                          >
                             {title}
                           </Link>
                         </h3>

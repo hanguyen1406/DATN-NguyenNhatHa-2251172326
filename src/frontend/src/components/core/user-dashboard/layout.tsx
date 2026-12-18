@@ -24,6 +24,11 @@ export default function UserDashboardLayoutView({
           <div className="relative shrink-0">
             <img
               src={Utils.Url.getAvatarUrl(user?.avatar_path)}
+              onError={(event) => {
+                if (!event.currentTarget.src.endsWith("/nettruyen/images/default-avatar.jpg")) {
+                  event.currentTarget.src = "/nettruyen/images/default-avatar.jpg";
+                }
+              }}
               className="h-64 w-full object-cover opacity-55 blur-[2px] sm:h-72"
               id="profile-banner"
               alt=""
@@ -43,16 +48,23 @@ export default function UserDashboardLayoutView({
                     <div className="relative mx-auto size-28">
                       <img
                         src={Utils.Url.getAvatarUrl(user?.avatar_path)}
-                        className="h-full w-full rounded-full shadow ring-4 ring-slate-50 dark:shadow-gray-800 dark:ring-slate-800"
+                        onError={(event) => {
+                          if (!event.currentTarget.src.endsWith("/nettruyen/images/default-avatar.jpg")) {
+                            event.currentTarget.src = "/nettruyen/images/default-avatar.jpg";
+                          }
+                        }}
+                        className="h-full w-full rounded-full object-cover shadow ring-4 ring-slate-50 dark:shadow-gray-800 dark:ring-slate-800"
                         id="profile-image"
                         alt=""
                       />
                     </div>
-                    <div className="mt-4">
-                      <h5 className="text-xs font-semibold">
+                    <div className="mt-4 min-w-0">
+                      <h5 className="truncate text-xs font-semibold" title={user?.displayName || undefined}>
                         {user?.displayName}
                       </h5>
-                      <p className="text-slate-400">{user?.email}</p>
+                      <p className="truncate text-slate-400" title={user?.email || undefined}>
+                        {user?.email}
+                      </p>
                     </div>
                   </div>
                 </div>

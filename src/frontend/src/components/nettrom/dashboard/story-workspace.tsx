@@ -666,13 +666,17 @@ export function StoryWorkspace({
           {selectedStory ? (
             <div className="space-y-5">
               <div className="flex flex-col justify-between gap-3 border-b border-neutral-800 pb-4 sm:flex-row sm:items-start">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-extrabold text-white">{selectedStory.title}</h2>
+                    <h2 className="break-words text-lg font-extrabold text-white [overflow-wrap:anywhere]">
+                      {selectedStory.title}
+                    </h2>
                     <StatusBadge status={selectedStory.status} />
                     <StatusBadge status={selectedStory.visibility} />
                   </div>
-                  <p className="mt-1 truncate text-xs text-neutral-500">/{selectedStory.slug}</p>
+                  <p className="mt-1 truncate text-xs text-neutral-500" title={`/${selectedStory.slug}`}>
+                    /{selectedStory.slug}
+                  </p>
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={() => openEditStory(selectedStory)}>
                   <Pencil aria-hidden="true" />
@@ -742,7 +746,10 @@ export function StoryWorkspace({
                             }}
                             className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-web-title"
                           >
-                            <span className="block truncate text-sm font-bold text-white">
+                            <span
+                              className="block truncate text-sm font-bold text-white"
+                              title={chapter.title || `Chương ${chapter.chapterNumber}`}
+                            >
                               {chapter.title || `Chương ${chapter.chapterNumber}`}
                             </span>
                             <span className="mt-1 block text-[11px] text-neutral-500">

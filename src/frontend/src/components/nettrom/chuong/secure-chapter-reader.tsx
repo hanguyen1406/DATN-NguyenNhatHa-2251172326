@@ -201,12 +201,12 @@ export default function SecureChapterReader({
       <header className="mb-6 border-b border-border pb-5">
         <Link
           href={Constants.Routes.nettrom.manga(mangaSlug)}
-          className="text-sm font-medium text-web-title transition hover:text-web-titleLighter"
+          className="block break-words text-sm font-medium text-web-title transition [overflow-wrap:anywhere] hover:text-web-titleLighter"
         >
           {mangaTitle}
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold leading-tight text-foreground sm:text-3xl">
+          <h1 className="min-w-0 break-words text-2xl font-bold leading-tight text-foreground [overflow-wrap:anywhere] sm:text-3xl">
             {title}
           </h1>
           {previewRequested && (
@@ -279,7 +279,7 @@ export default function SecureChapterReader({
             ))}
           </div>
         ) : (
-          <div className="whitespace-pre-wrap break-words px-2 font-serif text-[18px] leading-[2] text-foreground sm:px-4 sm:text-[19px]">
+          <div className="whitespace-pre-wrap break-words px-2 font-serif text-[18px] leading-[2] text-foreground [overflow-wrap:anywhere] sm:px-4 sm:text-[19px]">
             {reader.data.content}
           </div>
         )}

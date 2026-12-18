@@ -34,7 +34,7 @@ const MangaTile = (props: {
     return props.order < 3;
   }, [props.order]);
   return (
-    <li className="relative flex w-full gap-[8px] py-2" key={props.manga.id}>
+    <li className="relative flex w-full min-w-0 gap-[8px] overflow-hidden py-2" key={props.manga.id}>
       <div className="absolute left-2.5 top-0 flex h-[64px] w-5 items-center justify-center text-right">
         <span
           className={twMerge(
@@ -45,7 +45,7 @@ const MangaTile = (props: {
           {props.order + 1}
         </span>
       </div>
-      <div className="flex grow items-start gap-2.5 pl-[30px]">
+      <div className="flex min-w-0 flex-1 items-start gap-2.5 pl-[30px]">
         <Link
           className="relative w-[64px] shrink-0 rounded shadow-[-5px_0_20px_rgba(0,0,0,0.5)]"
           title={props.title}
@@ -59,11 +59,12 @@ const MangaTile = (props: {
             />
           </AspectRatio>
         </Link>
-        <div className="grow">
-          <h3>
+        <div className="min-w-0 flex-1">
+          <h3 className="min-w-0">
             <Link
               href={Constants.Routes.nettrom.manga(props.manga.id)}
-              className="line-clamp-2 text-[14px] font-semibold !text-white transition hover:no-underline"
+              title={props.title}
+              className="line-clamp-2 break-words text-[14px] font-semibold !text-white transition [overflow-wrap:anywhere] hover:no-underline"
             >
               {props.title}
             </Link>

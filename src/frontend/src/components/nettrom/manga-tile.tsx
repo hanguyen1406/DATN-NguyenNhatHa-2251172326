@@ -39,7 +39,7 @@ const MangaTile = (props: {
               />
             </AspectRatio>
             <div className="absolute bottom-0 left-0 z-[2] w-full px-2 py-1.5">
-              <h3 className="mb-2 line-clamp-2 text-[14px] font-semibold leading-tight text-white transition group-hover:line-clamp-4">
+              <h3 className="mb-2 line-clamp-2 break-words text-[14px] font-semibold leading-tight text-white transition group-hover:line-clamp-4">
                 {props.title}
               </h3>
               <span className="flex items-center justify-between gap-[4px] text-[11px] text-muted-foreground">
@@ -76,7 +76,7 @@ const MangaTile = (props: {
                   href={Constants.Routes.nettrom.chapter(chapter.id)}
                   title={chapter.title}
                   className={twMerge(
-                    "flex-grow overflow-hidden text-ellipsis whitespace-nowrap transition visited:text-web-titleDisabled hover:text-web-titleLighter",
+                    "min-w-0 flex-grow overflow-hidden text-ellipsis whitespace-nowrap transition visited:text-web-titleDisabled hover:text-web-titleLighter",
                     readedChaptersId === chapter.id
                       ? "text-web-titleDisabled"
                       : "text-web-title",
