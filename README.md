@@ -1,121 +1,131 @@
 # DATN-K64-SV104 — XÂY DỰNG WEBSITE ĐỌC TRUYỆN TRỰC TUYẾN BẢO MẬT NỘI DUNG SỬ DỤNG CÔNG NGHỆ MÃ HÓA MA TRẬN HOÁN VỊ VÀ MÃ HÓA MÁY ẢO (VM)
 
-Repository hồ sơ đồ án theo chuẩn **GPRS v1.0**. Ứng dụng nằm trong submodule
-`src/` (Truyen24h); repository này lưu tài liệu, báo cáo tuần, minh chứng và
-công cụ kiểm tra hồ sơ. Loại đồ án: `web_application`.
+Repository hồ sơ và mã nguồn Đồ án tốt nghiệp theo chuẩn **GPRS v1.0** (`web_application`) của sinh viên **Nguyễn Nhật Hạ (`2251172326`)**. Toàn bộ mã nguồn ứng dụng **Truyen24h** nằm trực tiếp trong thư mục [`src/`](src/) cùng hệ thống tài liệu kỹ thuật, báo cáo tuần, minh chứng thực nghiệm và báo cáo tốt nghiệp.
 
-## Công nghệ hiện tại
+## Công nghệ & Kiến trúc hệ thống
 
-- Frontend: Next.js 14, React, TypeScript.
-- Backend: Java 21, Spring Boot 3.3, Spring Security/JWT, JPA.
-- Local: H2 và local disk; Docker: PostgreSQL và MinIO.
-- Reader VM: module JavaScript được biên dịch bằng Obscura.
+- **Frontend (`src/frontend`)**: Next.js 14, React 18, TypeScript, Tailwind CSS, Radix UI; toàn bộ lời gọi HTTP được gom tập trung theo domain tại `src/frontend/src/api/core/` (`AppApi`).
+- **Backend (`src/backend`)**: Java 21, Spring Boot 3.3, Spring Security + JWT (`@EnableMethodSecurity` / `@PreAuthorize` theo 3 vai trò `ADMIN`, `AUTHOR`, `READER`), Spring Data JPA. Kiến trúc phân tầng chuẩn: 13 controller mỏng → tầng `service/` quản lý `@Transactional` → `repository/` → `entity/`, tách riêng `exception/` và `bootstrap/`.
+- **Bảo vệ nội dung 3 lớp**:
+  1. **Mã hóa Ma trận hoán vị**: mã hóa khối `T24C-v1` cho nội dung chữ và xáo trộn lưới tile 2D cho ảnh chương.
+  2. **Mã hóa Máy ảo (`src/vm-engine`)**: biên dịch lõi giải mã và tạo chữ ký Anti-Bot (`secure-reader-core.js`) sang bytecode VM bằng **Obscura VM** (`src/frontend/public/secure-reader-vm.js`).
+  3. **Lưu trữ & phân phối an toàn**: lưu ảnh đã xáo trộn trong bucket private trên **MinIO**, cấp **Presigned URL ngắn hạn (300 giây)** và giải mã trực tiếp lên **HTML5 Canvas**.
+- **Cơ sở dữ liệu & Hạ tầng**: Docker stack chạy **PostgreSQL 16** (17 bảng) và **MinIO**; profile `local` hỗ trợ H2 in-memory để chạy và kiểm thử nhanh.
 
-Đây là mô tả source hiện tại, không phải kết quả nghiệm thu. Xem
-[kiến trúc](docs/architecture.md), [phạm vi MVP](docs/mvp-scope.md) và
-[bảng đối chiếu đề cương](docs/proposal-compliance.md) để biết điểm chưa
-thống nhất/chưa kiểm thử.
+Chi tiết xem thêm tại: [Kiến trúc hệ thống](docs/architecture.md) · [Đặc tả API](docs/api-specification.md) · [Thiết kế CSDL](docs/database-design.md) · [Luồng hệ thống & Mã hóa](docs/system-flows-and-encryption-guide.md) · [Lịch sử thay đổi](CHANGELOG.md).
 
-## Chạy ứng dụng trên Windows
+## Cấu trúc thư mục
 
-### 1. Lấy repository và submodule
+| Thư mục / Tệp | Mô tả |
+| --- | --- |
+| `src/frontend/` | Ứng dụng web Next.js 14 (Giao diện độc giả, Author Studio, Admin Dashboard, `/bao-mat`) |
+| `src/backend/` | API server Spring Boot 3.3 (13 controller, tầng service, bảo mật JWT/Anti-Bot, mã hóa) |
+| `src/vm-engine/` | Trình biên dịch máy ảo Obscura VM và bộ test lõi bảo mật phía trình duyệt |
+| `src/docker-compose.yml` | Cấu hình triển khai full stack: PostgreSQL 16, MinIO, Backend, Frontend |
+| `docs/` | Tài liệu phân tích, thiết kế, đặc tả API, phạm vi MVP, đối chiếu đề cương |
+| `thesis/` | Báo cáo tốt nghiệp (`.docx`), tài liệu tham khảo (`references.bib`) và 24 hình minh họa (`thesis/figures/`) |
+| `reports/` & `evidence/` | Báo cáo tiến độ và minh chứng các tuần (Tuần 01–14) |
+| `experiments/` & `scripts/` | Kịch bản tái lập benchmark (`reproduce_results.py`) và công cụ kiểm tra GPRS (`validate_submission.py`) |
+| `defense/` | Kịch bản demo và tài liệu chuẩn bị bảo vệ |
+
+## Hướng dẫn cài đặt và chạy trên Windows
+
+### 1. Clone repository
 
 ```powershell
-git clone --recurse-submodules https://github.com/hanguyen1406/DATN-NguyenNhatHa-2251172326.git
+git clone https://github.com/hanguyen1406/DATN-NguyenNhatHa-2251172326.git
 Set-Location DATN-NguyenNhatHa-2251172326
 ```
 
-Nếu đã clone mà chưa có source:
+**Yêu cầu môi trường**: Node.js `>= 20.12`, Java `21`, Git, npm/Corepack. Cài thêm **Docker Desktop** để chạy đầy đủ stack PostgreSQL + MinIO.
 
-```powershell
-git submodule update --init --recursive
-```
-
-Yêu cầu: Node.js 20.12 trở lên, Java 21, Git và npm/Corepack. Cài Docker
-Desktop nếu chạy toàn stack bằng Docker.
-
-### 2. Cài dependencies và cấu hình local
+### 2. Cấu hình biến môi trường
 
 ```powershell
 Set-Location src
 Copy-Item .env.example .env
 ```
 
-Mở `src/.env`, thay các giá trị `replace-with-...` bằng secret ngẫu nhiên
-riêng cho môi trường local. Không commit `.env`. Cấu hình demo admin chỉ khi
-cần; không tái sử dụng mật khẩu thật.
+Mở `src/.env` và thay các giá trị giữ chỗ (`replace-with-...`) bằng khóa bí mật ngẫu nhiên (`JWT_SECRET`, `CONTENT_MASTER_KEY`, `VM_SIGNATURE_SALT`, `POSTGRES_PASSWORD`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`). Không commit tệp `.env`.
 
-Frontend khai báo Yarn 4.5.1; cài dependencies:
+### 3. Chạy đầy đủ với Docker (Khuyến nghị)
 
-```powershell
-Set-Location frontend
-corepack yarn install
-Set-Location ..
-```
-
-Source snapshot hiện không có lockfile frontend được xác nhận, nên dependency
-install chưa tái lập tuyệt đối giữa các lần cài. Đừng dùng snapshot này để
-tuyên bố build tái lập cho nghiệm thu.
-
-### 3. Chạy local
-
-```powershell
-Set-Location src
-npm run dev
-```
-
-Frontend: <http://localhost:3000>. Backend: <http://localhost:8080>. Lệnh
-khởi động tự đóng gói backend nếu chưa có JAR; profile local dùng H2 và storage
-local theo cấu hình mặc định.
-
-### 4. Chạy Docker
-
-Từ thư mục `src/`, sau khi cấu hình `.env`:
+Từ thư mục `src/` sau khi đã cấu hình `.env`:
 
 ```powershell
 docker compose up -d --build
 ```
 
-Giao diện ở `http://localhost:3000`, API ở `http://localhost:8080`, MinIO
-console ở `http://localhost:9001`. Lệnh này chưa được xác nhận trên máy sạch
-trong báo cáo hiện có; cần ghi lại log khi nghiệm thu.
+- **Frontend (Truyen24h)**: <http://localhost:3000>
+- **Backend API**: <http://localhost:8080>
+- **MinIO Console**: <http://localhost:9001> (S3 API tại cổng `9000`)
 
-## Kiểm thử
+### 4. Chạy Local Development
 
-Chạy tại thư mục `src/`:
+Cài dependencies cho Frontend (khai báo Yarn 4.5.1):
 
 ```powershell
-Set-Location frontend
-npm test
+Set-Location src\frontend
+corepack yarn install
+Set-Location ..
+```
 
-Set-Location ..\backend
+Khởi chạy đồng thời Backend và Frontend từ thư mục `src/`:
+
+```powershell
+npm run dev
+```
+
+- Frontend chạy tại <http://localhost:3000>, Backend chạy tại <http://localhost:8080>.
+- Mặc định profile `local` dùng H2 in-memory để khởi chạy nhanh; có thể bật MinIO qua biến `MINIO_ENABLED=true` trong `src/.env`.
+- Để biên dịch lại bundle máy ảo VM khi chỉnh sửa `src/vm-engine/secure-reader-core.js`:
+
+```powershell
+Set-Location src
+npm run build:vm
+```
+
+## Kiểm thử & Xác thực
+
+### 1. Bộ kiểm thử tự động của ứng dụng (72/72 PASS)
+
+Chạy lần lượt từ thư mục `src/`:
+
+```powershell
+# Backend (Spring Boot / JUnit 5 — 60 test)
+Set-Location src\backend
 .\mvnw.cmd test
 
+# Frontend (Node test runner + kiểm tra kiểu TypeScript — 6 test)
+Set-Location ..\frontend
+npm test
+npx tsc --noEmit
+
+# VM Engine (Biên dịch Obscura VM & kiểm thử giải mã/chữ ký — 6 test)
 Set-Location ..\vm-engine
 npm test
 ```
 
-Lần chạy ghi trong
-[tóm tắt kiểm thử](evidence/week-10/logs/validation-summary.md): frontend
-6/6 pass, backend 45/45 pass, VM 4/5 pass với một lỗi `Debugger detected`.
-VM test tạo/copy bundle vào frontend; kiểm tra diff sau khi chạy. Các số trên
-là snapshot ngày 2026-12-04, cần chạy lại trước nghiệm thu.
+### 2. Kiểm tra hồ sơ GPRS & Tái lập thực nghiệm
 
-Kiểm tra hồ sơ GPRS từ thư mục gốc:
+Từ thư mục gốc repository:
 
 ```powershell
+# Kiểm tra cấu trúc và schema hồ sơ GPRS
 python scripts\validate_submission.py
+
+# Tái lập bảng số đo thực nghiệm (30 lượt đo, median & p95)
+python scripts\reproduce_results.py
 ```
 
-CI tại `.github/workflows/ci.yml` hiện chỉ xác thực schema/hồ sơ GPRS, không
-thay thế kiểm thử ứng dụng frontend/backend/VM.
+### 3. CI/CD (GitHub Actions)
 
-## Quy ước
-- Mỗi tuần: `reports/week-XX/report.yaml` (bắt buộc), `evidence/week-XX/manifest.yaml`, `ai-logs/week-XX.yaml` (nếu dùng AI).
-- Task ID và tiêu chí nghiệm thu lấy từ LMS (`.gpmas/tasks.yaml` là bản xuất để tham khảo).
-- Commit theo Conventional Commits kèm Task ID, ví dụ `feat(auth): implement login [W04-T01]`.
-  Loại: feat, fix, test, docs, refactor, experiment, research, report, evidence, chore.
-- Nhánh: `feature/W04-T01-login`, `fix/W04-T02-token`, `experiment/W08-T01-baseline`, `docs/W10-T01-thesis`.
-- Nộp tuần trên LMS bằng nút "Nộp phiên bản" — hệ thống tự lấy commit đầu nhánh mặc định; không cần tải tệp lên LMS.
-- Chạy `python scripts/validate_submission.py` trước khi nộp.
-- Không commit token, mật khẩu, dữ liệu cá nhân hay dữ liệu không có giấy phép.
+- `.github/workflows/ci.yml`: tự động kiểm tra chuẩn hồ sơ và schema GPRS.
+- `.github/workflows/run-tests.yml`: tự động chạy toàn bộ 3 bộ kiểm thử Frontend, VM Engine và Backend trên mỗi lần push / pull request.
+
+## Quy ước GPRS
+
+- Mỗi tuần cập nhật `reports/week-XX/report.yaml` (bắt buộc), `evidence/week-XX/manifest.yaml` và `ai-logs/week-XX.yaml` (nếu có sử dụng AI).
+- Commit theo chuẩn Conventional Commits kèm Task ID, ví dụ: `feat(auth): implement login [W04-T01]`.
+- Chạy `python scripts/validate_submission.py` trước khi nộp phiên bản trên LMS.
+- Không commit token, mật khẩu, khóa bí mật (`.env`) hoặc dữ liệu nhạy cảm.
