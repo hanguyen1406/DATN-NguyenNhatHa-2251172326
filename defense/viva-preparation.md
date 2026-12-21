@@ -57,16 +57,41 @@ Tài liệu tổng hợp các câu hỏi trọng tâm hội đồng thường đ
 
 ### Q8. Trang `/bao-mat` giám sát Anti-Bot & VM có bị lộ thông tin cho người dùng thường không?
 - **Trả lời:**
-  - Không. Trang `/bao-mat` đã được gỡ khỏi trang chủ và toàn bộ thanh điều hướng công khai, chỉ đặt lối tắt bên trong bảng điều khiển `/admin`, đồng thời bọc `RoleGuard(ADMIN)` ở frontend và bảo vệ API `/api/admin/antibot/**` bằng `hasRole("ADMIN")` ở backend.
+  - Không. Trang `/bao-mat` đã được gỡ khỏi trang chủ và toàn bộ thanh điều hướng công khai, chỉ đặt lối tắt bên trong bảng điều khiển `/admin`, đồng thời bọc `RoleGuard(ADMIN)` ở frontend và bảo vệ API `/api/admin/antibot/**` bằng `@PreAuthorize("hasRole('ADMIN')")` ở backend.
+
+### Q9. Phần Payload (Body) của JWT trong hệ thống hiện tại đang lưu những thông tin gì?
+- **Trả lời (dẫn chứng từ `JwtService.java` và `JwtAuthenticationFilter.java`):**
+  - Hệ thống tách rõ **2 loại JWT** (ký HMAC-SHA với `JWT_SECRET >= 32 byte`) để tránh dùng chéo mục đích:
+    1. **Access Token (`generateToken`, thời hạn mặc định 24 giờ — `86.400.000 ms`)** gồm 7 trường trong payload:
+       - `type`: `"ACCESS"` — bắt buộc kiểm tra ở filter để không thể lấy Reader Session Token giả làm Access Token.
+       - `sub`: `username` của tài khoản.
+       - `userId`: ID số của người dùng trong bảng `users`.
+       - `role`: vai trò tại thời điểm cấp token (`ROLE_READER`, `ROLE_AUTHOR`, `ROLE_ADMIN`).
+       - `authVersion`: phiên bản phiên đăng nhập dùng để thu hồi tức thì khi đổi mật khẩu hoặc Admin bấm Reset phiên.
+       - `iat`: thời điểm phát hành (`issuedAt`).
+       - `exp`: thời điểm hết hạn (`expiration`).
+    2. **Reader Session Token (`generateSessionToken`, thời hạn ngắn 5 phút — `300.000 ms`)** dùng riêng cho phiên đọc chương bảo mật, gồm 8 trường:
+       - `type`: `"READER_SESSION"`, `sub` và `fp`: mã vân tay trình duyệt (`fingerprint`), `chapterId`: ID chương được cấp quyền đọc, `userId`, `authVersion`, `iat`, `exp`.
+  - **Nguyên tắc bảo mật:** Payload JWT chỉ là Base64Url (ai có token cũng giải mã đọc được), nên hệ thống **tuyệt đối không lưu dữ liệu nhạy cảm** (mật khẩu, email, khóa mã hóa). Khi xác thực, `JwtAuthenticationFilter` kiểm tra chéo với DB (`type == "ACCESS"`, `status == "ACTIVE"`, `userId` khớp `sub`, `authVersion` khớp DB) và nạp quyền mới nhất trực tiếp từ DB (`user.getRole()`), nên nếu Admin khóa tài khoản hoặc đổi quyền thì có hiệu lực ngay lập tức.
+
+### Q10. Kiến trúc phân tầng và cơ chế bảo mật API (phân quyền, chống IDOR, XSS, brute-force) được tổ chức như thế nào?
+- **Trả lời:**
+  - **Phân tầng rõ ràng:**
+    - **Backend:** 13 controller mỏng chỉ làm nhiệm vụ nhận/trả HTTP và gắn `@PreAuthorize` (`@EnableMethodSecurity`); không inject `*Repository` trực tiếp và không đặt `@Transactional` ở controller. Toàn bộ nghiệp vụ và giao dịch nhiều bảng được gom tại tầng `service/` với `@Transactional` (ví dụ `AdminManagementService` xóa user cascade 9 bảng kèm ghi `audit_logs` trong một transaction, `ContentManagementService` hợp nhất CRUD Admin/Author, `ChapterAccessService` tăng lượt xem nguyên tử). Ngoại lệ tách riêng tại package `exception/` (`GlobalExceptionHandler` trả chuẩn 401/403/400/404).
+    - **Frontend:** Toàn bộ lời gọi HTTP được gom tập trung theo từng domain trong `src/frontend/src/api/core/` (`AppApi`) dùng chung một `axios` instance.
+  - **Phòng chống lỗ hổng API phổ biến:**
+    - **Chống IDOR & rò rỉ dữ liệu:** Mọi thao tác sửa/xóa tài nguyên (`UserService`, `CommentService`, `ContentManagementService`, `BookmarkService`) đều lấy danh tính từ `SecurityContext` (không tin `userId` từ client), kiểm tra quyền sở hữu (owner hoặc `ROLE_ADMIN`), lọc bình luận thuộc truyện/chương ẩn trên API public.
+    - **Chống Stored XSS & dữ liệu đầu vào xấu:** Kiểm tra định dạng URL (`http`/`https`/relative path) cho `avatarUrl`, `coverUrl`, kiểm tra MIME ảnh thật khi upload, giới hạn độ dài và validate `email`, `displayName`, `slug`.
+    - **Chống brute-force & tự khóa:** Giới hạn số lần đăng nhập sai theo tài khoản/IP tại `AuthService`, chặn Admin tự khóa/tự hạ quyền/tự xóa chính mình tại `AdminManagementService`, bật HTTP Security Headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options`, `Referrer-Policy`).
 
 ---
 
 ## 4. Câu hỏi về Kiểm thử & Nghiệm thu
 
-### Q9. Hệ thống đã được kiểm thử ở những mức nào?
+### Q11. Hệ thống đã được kiểm thử ở những mức nào?
 - **Trả lời:**
-  - Tổng cộng **81/81 kiểm thử tự động PASS (0 fail)** tại tuần 12 (`evidence/week-12/logs/validation-summary.md`):
-    - **Backend (60/60):** JUnit 5 + Spring Boot MockMvc (RBAC, ownership, upload/append/reorder/delete trang ảnh, reset phiên, MinIO storage, tìm kiếm/phân trang, mã hóa 2D).
-    - **Frontend (6/6 + `tsc --noEmit` 0 lỗi):** kiểm tra cấu hình backend URL, session security và biên dịch TypeScript.
-    - **Obscura VM (6/6):** biên dịch bundle thật full cấu hình bảo vệ, kiểm tra fingerprint, chữ ký khớp backend, giải mã T24C-v1 biên độ dài, phát hiện sửa ciphertext và giải mã ảnh 2D khớp 100% pixel.
-    - **Repository Python (9/9):** kiểm tra hồ sơ GPRS (`validate_submission.py`) và thuật toán hoán vị cơ sở.
+  - Tổng cộng **72/72 kiểm thử tự động PASS (0 fail)** trên 3 bộ kiểm thử chính thức của ứng dụng (chạy tự động trên GitHub Actions qua `.github/workflows/run-tests.yml`):
+    - **Backend (60/60 — JUnit 5 + Spring Boot MockMvc):** kiểm tra RBAC/phân quyền `@PreAuthorize`, quyền sở hữu (ownership), upload/append/reorder/delete trang ảnh, reset phiên (`authVersion`), MinIO storage, tìm kiếm/phân trang, mã hóa Ma trận 2D và kiểm thử bảo mật API.
+    - **Frontend (6/6 + `npx tsc --noEmit` 0 lỗi):** kiểm tra cấu hình backend URL, session security và kiểm tra kiểu TypeScript toàn dự án.
+    - **Obscura VM (6/6):** biên dịch bundle thật với đầy đủ cấu hình bảo vệ, kiểm tra fingerprint, chữ ký khớp backend, giải mã `T24C-v1` ở các biên độ dài, phát hiện sửa ciphertext và giải mã ảnh 2D khớp 100% từng pixel.
+  - Ngoài ra, hồ sơ GPRS được kiểm tra tự động bằng `python scripts/validate_submission.py` (`OK`) qua `.github/workflows/ci.yml`, và toàn bộ số liệu hiệu năng có thể tái lập lại bằng `python scripts/reproduce_results.py`.
