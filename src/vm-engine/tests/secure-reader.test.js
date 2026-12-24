@@ -155,7 +155,7 @@ test.before(async () => {
 });
 
 test('1. VM bundle exposes SecurityAPI and generates valid SHA-256 fingerprint', () => {
-  assert.equal(vmCore.version, '3.0.0');
+  assert.equal(vmCore.version, '3.1.0');
   const fp = vmCore.getFingerprint();
   assert.match(fp.fingerprint, /^[a-f0-9]{64}$/);
   assert.equal(typeof fp.botScore, 'number');
@@ -278,5 +278,76 @@ test('6. decryptToCanvas restores 2D matrix-encrypted non-square image pixels 10
     if (restoredPixels[i] !== origPixels[i]) {
       assert.fail(`Pixel mismatch at index ${i}: expected ${origPixels[i]}, got ${restoredPixels[i]}`);
     }
+  }
+});
+
+test('7. K_session envelope unwraps matrixSeed inside VM and decrypts 2D image identically', () => {
+  const origW = 160;
+  const origH = 120;
+  const chapterId = 77;
+  const matrixSeedBig = 0x123456789ABCDEF0n;
+  const expectedSeed32 = Number(matrixSeedBig & 0xFFFFFFFFn) >>> 0;
+  const sessionKey = '0123456789abcdef0123456789abcdef';
+  const sessionTimestamp = 1765300000123;
+
+  // Wrap identically to Java AntiBotSecurityService.wrapSessionSeed
+  const maskDigest = crypto
+    .createHash('sha256')
+    .update(`${sessionKey}:${chapterId}:${sessionTimestamp}:${TEST_SALT}`)
+    .digest();
+  const seedBuf = Buffer.alloc(8);
+  seedBuf.writeBigInt64BE(matrixSeedBig);
+  const wrapped = Buffer.alloc(8);
+  for (let i = 0; i < 8; i++) wrapped[i] = seedBuf[i] ^ maskDigest[i];
+  const encryptedSeedPayload = wrapped.toString('hex');
+
+  const unwrapped = vmCore.unwrapSessionSeed(encryptedSeedPayload, sessionKey, chapterId, sessionTimestamp);
+  assert.equal(unwrapped, expectedSeed32);
+
+  // Encrypt a 160x120 image and verify decryptToCanvas accepts the K_session envelope directly
+  const origPixels = new Uint32Array(origW * origH);
+  for (let i = 0; i < origPixels.length; i++) {
+    origPixels[i] = (0xff000000 | ((i * 1103515245 + 12345) >>> 8)) >>> 0;
+  }
+  const prng = createMulberry32(expectedSeed32);
+  const pRow = new Int32Array(origH);
+  const pCol = new Int32Array(origH);
+  for (let i = 0; i < origH; i++) { pRow[i] = i; pCol[i] = i; }
+  for (let i = origH - 1; i > 0; i--) {
+    const j = prng.nextInt(i + 1);
+    const t = pRow[i]; pRow[i] = pRow[j]; pRow[j] = t;
+  }
+  for (let i = origH - 1; i > 0; i--) {
+    const j = prng.nextInt(i + 1);
+    const t = pCol[i]; pCol[i] = pCol[j]; pCol[j] = t;
+  }
+  const C = new Uint32Array(origW * origH);
+  for (let i = 0; i < origW; i++) {
+    for (let j = 0; j < origH; j++) {
+      C[i * origH + j] = origPixels[pRow[pCol[j]] * origW + i];
+    }
+  }
+  const scrambledImageData = { data: new Uint8ClampedArray(C.buffer.slice(0)), width: origH, height: origW };
+  let rendered = null;
+  const mockCanvas = {
+    width: 0,
+    height: 0,
+    getContext() {
+      return {
+        createImageData(w, h) { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; },
+        putImageData(imgData) { rendered = imgData; },
+      };
+    },
+  };
+  const ok = vmCore.decryptToCanvas(mockCanvas, scrambledImageData, origH, origW, {
+    encryptedSeedPayload,
+    sessionKey,
+    chapterId,
+    sessionTimestamp,
+  });
+  assert.equal(ok, true);
+  const restored = new Uint32Array(rendered.data.buffer);
+  for (let i = 0; i < origPixels.length; i++) {
+    assert.equal(restored[i], origPixels[i]);
   }
 });

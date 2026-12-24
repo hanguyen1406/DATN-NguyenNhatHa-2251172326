@@ -28,7 +28,7 @@ import {
   fetchReadingProgress,
   normalizeReaderError,
 } from "@/lib/api";
-import { ReaderChapterDetail, ReaderEncryptedPage } from "@/types/reader";
+import { ReaderChapterDetail, ReaderEncryptedPage, ReaderSeedEnvelope } from "@/types/reader";
 
 interface SecureChapterReaderProps {
   chapterId: string;
@@ -268,15 +268,31 @@ export default function SecureChapterReader({
         {reader.data.session.contentType === "IMAGES" &&
         reader.data.pages &&
         reader.data.pages.length > 0 &&
-        reader.data.session.matrixSeed != null ? (
+        ((reader.data.session.encryptedSeedPayload &&
+          reader.data.session.sessionKey &&
+          reader.data.session.sessionTimestamp != null) ||
+          reader.data.session.matrixSeed != null) ? (
           <div className="flex flex-col items-center gap-3">
-            {reader.data.pages.map((page) => (
-              <EncryptedCanvasPage
-                key={page.id}
-                page={page}
-                matrixSeed={reader.data?.session.matrixSeed ?? 0}
-              />
-            ))}
+            {reader.data.pages.map((page) => {
+              const seedOrEnvelope: number | ReaderSeedEnvelope =
+                reader.data?.session.encryptedSeedPayload &&
+                reader.data?.session.sessionKey &&
+                reader.data?.session.sessionTimestamp != null
+                  ? {
+                      encryptedSeedPayload: reader.data.session.encryptedSeedPayload,
+                      sessionKey: reader.data.session.sessionKey,
+                      chapterId: reader.data.session.chapterId,
+                      sessionTimestamp: reader.data.session.sessionTimestamp,
+                    }
+                  : (reader.data?.session.matrixSeed ?? 0);
+              return (
+                <EncryptedCanvasPage
+                  key={page.id}
+                  page={page}
+                  seedOrEnvelope={seedOrEnvelope}
+                />
+              );
+            })}
           </div>
         ) : (
           <div className="whitespace-pre-wrap break-words px-2 font-serif text-[18px] leading-[2] text-foreground [overflow-wrap:anywhere] sm:px-4 sm:text-[19px]">
@@ -386,10 +402,10 @@ function drainDecodeQueue() {
 
 function EncryptedCanvasPage({
   page,
-  matrixSeed,
+  seedOrEnvelope,
 }: {
   page: ReaderEncryptedPage;
-  matrixSeed: number;
+  seedOrEnvelope: number | ReaderSeedEnvelope;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -482,7 +498,7 @@ function EncryptedCanvasPage({
                 reject(new Error("VM core unavailable"));
                 return;
               }
-              vmCore.decryptToCanvas(canvas, img, page.origHeight, page.origWidth, matrixSeed);
+              vmCore.decryptToCanvas(canvas, img, page.origHeight, page.origWidth, seedOrEnvelope);
               decodedPageIdRef.current = page.id;
               setStatus("ready");
               resolve();
@@ -531,7 +547,7 @@ function EncryptedCanvasPage({
         setStatus("idle");
       }
     };
-  }, [inViewportRange, page.id, page.scrambledImageUrl, page.origHeight, page.origWidth, page.pageNumber, matrixSeed]);
+  }, [inViewportRange, page.id, page.scrambledImageUrl, page.origHeight, page.origWidth, page.pageNumber, seedOrEnvelope]);
 
   const aspectRatio =
     page.origWidth > 0 && page.origHeight > 0

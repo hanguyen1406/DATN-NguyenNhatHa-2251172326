@@ -157,7 +157,10 @@ class ImageChapterAndAdminSecurityTest {
 
         JsonNode accessJson = objectMapper.readTree(accessResult.getResponse().getContentAsString());
         String scrambledUrl = accessJson.get("pages").get(0).get("scrambledImageUrl").asText();
-        assertTrue(accessJson.get("matrixSeed").asLong() > 0);
+        assertNull(accessJson.get("matrixSeed"));
+        assertEquals(32, accessJson.get("sessionKey").asText().length());
+        assertTrue(accessJson.get("sessionTimestamp").asLong() > 0);
+        assertEquals(16, accessJson.get("encryptedSeedPayload").asText().length());
 
         mockMvc.perform(get(scrambledUrl).header("Authorization", "Bearer " + readerToken))
                 .andExpect(status().isOk())

@@ -283,11 +283,43 @@
     }
   }
 
-  // 5. 2D Permutation Matrix Decryptor matching Backend
+  // 5. Session Key (K_session) Seed Unwrapping + 2D Permutation Matrix Decryptor matching Backend
+  // Unwraps encryptedSeedPayload inside VM RAM using K_session + chapterId + sessionTimestamp + SECRET_SALT
+  function unwrapSessionSeed(encryptedSeedPayload, sessionKey, chapterId, sessionTimestamp) {
+    if (typeof encryptedSeedPayload !== 'string' || encryptedSeedPayload.length !== 16) {
+      throw new Error('Encrypted seed payload không hợp lệ');
+    }
+    if (typeof sessionKey !== 'string' || sessionKey.length < 16) {
+      throw new Error('Khóa phiên K_session không hợp lệ');
+    }
+    var maskHex = sha256(String(sessionKey) + ':' + String(chapterId) + ':' + String(sessionTimestamp) + ':' + SECRET_SALT);
+    var lo = 0;
+    for (var i = 4; i < 8; i++) {
+      var encByte = parseInt(encryptedSeedPayload.substr(i * 2, 2), 16) & 0xff;
+      var keyByte = parseInt(maskHex.substr(i * 2, 2), 16) & 0xff;
+      lo = ((lo << 8) | ((encByte ^ keyByte) & 0xff)) >>> 0;
+    }
+    return lo >>> 0;
+  }
+
   // Decrypts directly into an HTML5 Canvas element
-  function decryptToCanvas(targetCanvas, scrambledImgOrData, origHeight, origWidth, seed) {
+  function decryptToCanvas(targetCanvas, scrambledImgOrData, origHeight, origWidth, seedOrEnvelope) {
     var N = origWidth;   // Scrambled height = original width
     var M = origHeight;  // Scrambled width = original height
+
+    var seed;
+    if (typeof seedOrEnvelope === 'number') {
+      seed = seedOrEnvelope;
+    } else if (seedOrEnvelope && typeof seedOrEnvelope === 'object') {
+      seed = unwrapSessionSeed(
+        seedOrEnvelope.encryptedSeedPayload,
+        seedOrEnvelope.sessionKey,
+        seedOrEnvelope.chapterId,
+        seedOrEnvelope.sessionTimestamp
+      );
+    } else {
+      throw new Error('Thiếu tham số giải mã phiên');
+    }
 
     var prng = createPrng(seed);
     var pRow = generatePermutation(M, prng);
@@ -490,9 +522,10 @@
 
   // Export to global scope
   var SecurityAPI = {
-    version: '3.0.0',
+    version: '3.1.0',
     getFingerprint: collectFingerprint,
     signRequest: signReaderRequest,
+    unwrapSessionSeed: unwrapSessionSeed,
     decryptToCanvas: decryptToCanvas,
     decryptChapter: decryptChapter,
     checkDebug: antiDebugCheck

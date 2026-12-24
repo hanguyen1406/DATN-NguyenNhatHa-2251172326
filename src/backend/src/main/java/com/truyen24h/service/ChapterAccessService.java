@@ -165,9 +165,13 @@ public class ChapterAccessService {
                 log.error("Failed to create MinIO presigned URLs for chapter {}", id, e);
                 throw ApiException.internalError("Không thể tạo liên kết MinIO ngắn hạn cho chương");
             }
+            AntiBotSecurityService.WrappedSeedPayload wrappedSeed =
+                    antiBotSecurityService.wrapSessionSeed(chapter.getId(), chapter.getMatrixSeed());
             response.put("contentType", "IMAGES");
             response.put("storageMode", usePresigned ? "MINIO_PRESIGNED" : "BACKEND_PROXY");
-            response.put("matrixSeed", chapter.getMatrixSeed());
+            response.put("sessionKey", wrappedSeed.sessionKey());
+            response.put("sessionTimestamp", wrappedSeed.sessionTimestamp());
+            response.put("encryptedSeedPayload", wrappedSeed.encryptedSeedPayload());
             response.put("totalPages", pageDtos.size());
             response.put("pages", pageDtos);
             response.put("blockSize", 0);

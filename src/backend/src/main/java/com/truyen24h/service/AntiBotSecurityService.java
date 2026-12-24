@@ -10,10 +10,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -32,6 +35,33 @@ public class AntiBotSecurityService {
 
     // Cache of recent nonces with expiry timestamp to prevent replay attacks
     private final Map<String, Long> nonceCache = new ConcurrentHashMap<>();
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    public record WrappedSeedPayload(String sessionKey, long sessionTimestamp, String encryptedSeedPayload) {}
+
+    /**
+     * Wraps a chapter's matrixSeed with a per-request random K_session (sessionKey) + timestamp + secretSalt
+     * so the raw matrixSeed never appears in plaintext in network responses.
+     */
+    public WrappedSeedPayload wrapSessionSeed(Long chapterId, long matrixSeed) {
+        byte[] keyBytes = new byte[16];
+        secureRandom.nextBytes(keyBytes);
+        String sessionKey = HexFormat.of().formatHex(keyBytes);
+        long sessionTimestamp = System.currentTimeMillis();
+        String maskInput = sessionKey + ":" + chapterId + ":" + sessionTimestamp + ":" + secretSalt;
+        try {
+            byte[] maskDigest = MessageDigest.getInstance("SHA-256")
+                    .digest(maskInput.getBytes(StandardCharsets.UTF_8));
+            byte[] seedBytes = ByteBuffer.allocate(8).putLong(matrixSeed).array();
+            byte[] wrapped = new byte[8];
+            for (int i = 0; i < 8; i++) {
+                wrapped[i] = (byte) (seedBytes[i] ^ maskDigest[i]);
+            }
+            return new WrappedSeedPayload(sessionKey, sessionTimestamp, HexFormat.of().formatHex(wrapped));
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException("SHA-256 not available", e);
+        }
+    }
 
     public static class VerificationResult {
         private final boolean valid;
