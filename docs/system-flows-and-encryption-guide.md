@@ -299,5 +299,24 @@ Tệp nguồn [src/vm-engine/src-client/secure-reader-core.js](../src/vm-engine/
 - **Dòng `478–489` (`antiDebugCheck`):** Chạy vòng lặp 5.000 phép toán đơn giản `acc = (acc + ((i * 3) ^ 0x5a)) | 0` (bình thường chỉ mất vài mili-giây). Nếu thời gian đo `Date.now() - t0 > 1500 ms` (dấu hiệu trình duyệt bị tạm dừng bởi breakpoint hoặc stepping trong DevTools), hàm lập tức ném lỗi `Error('Debugger detected')` và dừng giải mã.
 
 #### Khối 8 — Xuất giao diện `SecurityAPI` (`dòng 491–511`)
-- **Dòng `492–499`:** Đóng gói đối tượng `SecurityAPI` phiên bản `'3.0.0'` chỉ phơi bày đúng 5 hàm cần thiết cho Frontend (`getFingerprint`, `signRequest`, `decryptToCanvas`, `decryptChapter`, `checkDebug`).
+- **Dòng `492–499`:** Đóng gói đối tượng `SecurityAPI` phiên bản `'3.1.0'` chỉ phơi bày các hàm cần thiết cho Frontend (`getFingerprint`, `signRequest`, `unwrapSessionSeed`, `decryptToCanvas`, `decryptChapter`, `checkDebug`).
 - **Dòng `501–510`:** Gán `SecurityAPI` vào `globalThis.__TRUYEN24H_VM_CORE__`, `window.__TRUYEN24H_VM_CORE__` và `global.__TRUYEN24H_VM_CORE__` để Next.js gọi trực tiếp sau khi tải xong `secure-reader-vm.js`.
+
+---
+
+## 7. Nâng cấp bảo vệ `K_session` & Chống Browser Extension / Auto-Scroll / Canvas Scraping
+
+Để đối phó trực tiếp với kịch bản tấn công bằng **Browser Extension (Manifest V3)** chạy trong phiên đăng nhập thật (tự động cuộn `Auto-Scroll`, tự bấm chuyển chương `Auto-Loop`, móc nối `history.pushState` / Canvas API để xuất ảnh qua `toDataURL()`), hệ thống đã bổ sung 4 lớp phòng thủ phối hợp:
+
+1. **Bọc hạt giống `matrixSeed` bằng khóa phiên `K_session` (`AntiBotSecurityService.wrapSessionSeed` + `unwrapSessionSeed` trong VM):**
+   - Mỗi lần mở chương (`POST /api/chapters/{id}/access`), Backend sinh `sessionKey` (`K_session`, 16 byte hex ngẫu nhiên) + `sessionTimestamp`, tính mặt nạ `SHA-256(sessionKey : chapterId : sessionTimestamp : VM_SIGNATURE_SALT)` và XOR bọc 8 byte `matrixSeed` thành `encryptedSeedPayload` (16 ký tự hex).
+   - `matrixSeed` **không bao giờ xuất hiện dạng bản rõ trên tab Network**; hàm `unwrapSessionSeed(...)` giải bọc trực tiếp ngay trong RAM của Obscura VM.
+2. **Phát hiện Extension Hook & Hành vi giả lập trong Obscura VM (`collectFingerprint` + `behaviorTelemetry`):**
+   - **Native Function Integrity Check:** Kiểm tra `Function.prototype.toString.call(...)` chứa `[native code]` trên `window.history.pushState`, `HTMLCanvasElement.prototype.toDataURL`, `HTMLCanvasElement.prototype.toBlob`, `CanvasRenderingContext2D.prototype.putImageData` — mỗi hàm bị hook cộng **+35 `botScore`** và gắn cờ `native_hook_*`.
+   - **Behavioral Telemetry:** Đối chiếu sự kiện `scroll` với tương tác vật lý thật (`wheel`, `touchmove`, `keydown` có `e.isTrusted === true`) để bắt `Auto-Scroll` (`synthetic_scroll_detected`, **+30**), và phát hiện sự kiện `click` giả lập (`e.isTrusted === false`, `untrusted_click_detected`, **+25**).
+3. **Giới hạn tổng theo tài khoản & Chống buff lượt xem ở Backend (`ChapterAccessService.java`):**
+   - **Quota 1 giờ (`allowUserHourlyQuota`):** Giới hạn tối đa **60 chương khác nhau / giờ** cho mỗi `userId` (trừ `ROLE_ADMIN`), vượt ngưỡng trả `429 Too Many Requests` để chặn `Auto-Loop` cào xuyên đêm.
+   - **Cooldown lượt xem 15 phút (`shouldCountView`):** Mở lại cùng `(userId, chapterId)` trong 15 phút không cộng dồn `chapter.viewCount` và `manga.views`.
+4. **Bảo vệ đầu ra `<canvas>` & Giải phóng bộ nhớ khi cuộn xa (`guardCanvasElement` + `SecureChapterReader`):**
+   - `guardCanvasElement(targetCanvas)` khóa cứng `toDataURL` và `toBlob` (`configurable: false, writable: false`) ngay trên từng `<canvas>` chương sau khi vẽ.
+   - `SecureChapterReader` chặn click giả lập (`!event.nativeEvent.isTrusted`) trên nút chuyển chương và dùng `evictObserver` (`rootMargin: 2200px`) tự xóa pixel buffer (`canvas.width = 0; canvas.height = 0`) khi trang cuộn xa khỏi khung nhìn.

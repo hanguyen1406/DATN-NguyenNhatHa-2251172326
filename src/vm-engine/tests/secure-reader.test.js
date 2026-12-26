@@ -346,8 +346,74 @@ test('7. K_session envelope unwraps matrixSeed inside VM and decrypts 2D image i
     sessionTimestamp,
   });
   assert.equal(ok, true);
+  // Verify canvas export guard blocks extension toDataURL/toBlob scraping
+  assert.throws(() => mockCanvas.toDataURL(), /Protected canvas export is disabled/);
+  assert.throws(() => mockCanvas.toBlob(() => {}), /Protected canvas export is disabled/);
+
   const restored = new Uint32Array(rendered.data.buffer);
   for (let i = 0; i < origPixels.length; i++) {
     assert.equal(restored[i], origPixels[i]);
   }
+});
+
+test('8. collectFingerprint detects hooked pushState and Canvas prototype tampering', async () => {
+  const code = fs.readFileSync(BUNDLE_PATH, 'utf8');
+  const hookedSandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    Date,
+    Math,
+    JSON,
+    Intl,
+    Map,
+    Set,
+    Promise,
+    RegExp,
+    Array,
+    Uint8Array,
+    Uint32Array,
+    Int32Array,
+    Uint8ClampedArray,
+    ArrayBuffer,
+    DataView,
+    Error,
+    Object,
+    Function,
+    String,
+    Number,
+    Boolean,
+    window: {
+      outerWidth: 1280,
+      outerHeight: 800,
+      history: {
+        // Non-native JS wrapper simulating extension SPA router hook
+        pushState: function (...args) { return args; },
+      },
+      HTMLCanvasElement: {
+        prototype: {
+          toDataURL: function () { return 'hooked'; },
+          toBlob: function () {},
+        },
+      },
+      CanvasRenderingContext2D: {
+        prototype: {
+          putImageData: function () {},
+        },
+      },
+    },
+  };
+  hookedSandbox.globalThis = hookedSandbox;
+  hookedSandbox.global = hookedSandbox;
+  vm.createContext(hookedSandbox);
+  await vm.runInContext(code, hookedSandbox);
+
+  const fp = hookedSandbox.__TRUYEN24H_VM_CORE__.getFingerprint();
+  assert.ok(fp.flags.includes('native_hook_pushState'));
+  assert.ok(fp.flags.includes('native_hook_toDataURL'));
+  assert.ok(fp.flags.includes('native_hook_toBlob'));
+  assert.ok(fp.flags.includes('native_hook_putImageData'));
+  assert.ok(fp.botScore >= 140);
 });

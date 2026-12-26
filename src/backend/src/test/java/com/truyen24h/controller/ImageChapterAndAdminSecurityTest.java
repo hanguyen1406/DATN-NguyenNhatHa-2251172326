@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.truyen24h.model.Manga;
 import com.truyen24h.model.User;
 import com.truyen24h.repository.ChapterPageRepository;
+import com.truyen24h.repository.ChapterRepository;
 import com.truyen24h.repository.MangaRepository;
 import com.truyen24h.repository.UserRepository;
 import com.truyen24h.service.AntiBotSecurityService;
@@ -50,6 +51,7 @@ class ImageChapterAndAdminSecurityTest {
     @Autowired private UserRepository userRepository;
     @Autowired private MangaRepository mangaRepository;
     @Autowired private ChapterPageRepository chapterPageRepository;
+    @Autowired private ChapterRepository chapterRepository;
     @Autowired private JwtService jwtService;
     @Autowired private PasswordEncoder passwordEncoder;
 
@@ -166,6 +168,26 @@ class ImageChapterAndAdminSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Encrypted-Format", "2D-Permutation-Matrix-Cipher"))
                 .andExpect(content().contentType(MediaType.IMAGE_PNG));
+
+        // Second immediate access by the same user within 15 minutes must NOT buff viewCount
+        long viewsAfterFirst = chapterRepository.findById(chapterId).orElseThrow().getViewCount();
+        String nonce2 = "nonce-image-test-2";
+        long ts2 = System.currentTimeMillis();
+        String sig2 = AntiBotSecurityService.sha256(fp + ":" + ts2 + ":" + chapterId + ":" + nonce2 + ":0:" + vmSalt);
+        mockMvc.perform(post("/api/chapters/" + chapterId + "/access")
+                        .header("Authorization", "Bearer " + readerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "chapterId", String.valueOf(chapterId),
+                                "fingerprint", fp,
+                                "timestamp", ts2,
+                                "nonce", nonce2,
+                                "botScore", 0,
+                                "flags", List.of(),
+                                "signature", sig2
+                        ))))
+                .andExpect(status().isOk());
+        assertEquals(viewsAfterFirst, chapterRepository.findById(chapterId).orElseThrow().getViewCount());
     }
 
     @Test
