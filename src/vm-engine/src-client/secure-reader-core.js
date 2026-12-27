@@ -179,6 +179,58 @@
         botScore += 40;
         flags.push('zero_window');
       }
+
+      // Extension / Monkey-patch integrity checks (detects hooked pushState / Canvas APIs)
+      try {
+        if (window.history && typeof window.history.pushState === 'function') {
+          var psStr = Function.prototype.toString.call(window.history.pushState);
+          if (psStr.indexOf('[native code]') === -1) {
+            botScore += 35;
+            flags.push('native_hook_pushState');
+          }
+        }
+      } catch (e) {}
+
+      try {
+        var canvasCtor = window.HTMLCanvasElement;
+        if (canvasCtor && canvasCtor.prototype) {
+          if (typeof canvasCtor.prototype.toDataURL === 'function') {
+            var tduStr = Function.prototype.toString.call(canvasCtor.prototype.toDataURL);
+            if (tduStr.indexOf('[native code]') === -1) {
+              botScore += 35;
+              flags.push('native_hook_toDataURL');
+            }
+          }
+          if (typeof canvasCtor.prototype.toBlob === 'function') {
+            var tbStr = Function.prototype.toString.call(canvasCtor.prototype.toBlob);
+            if (tbStr.indexOf('[native code]') === -1) {
+              botScore += 35;
+              flags.push('native_hook_toBlob');
+            }
+          }
+        }
+      } catch (e) {}
+
+      try {
+        var ctx2dCtor = window.CanvasRenderingContext2D;
+        if (ctx2dCtor && ctx2dCtor.prototype && typeof ctx2dCtor.prototype.putImageData === 'function') {
+          var pidStr = Function.prototype.toString.call(ctx2dCtor.prototype.putImageData);
+          if (pidStr.indexOf('[native code]') === -1) {
+            botScore += 35;
+            flags.push('native_hook_putImageData');
+          }
+        }
+      } catch (e) {}
+
+      // Behavioral telemetry flags (synthetic auto-scroll / untrusted programmatic clicks)
+      if (behaviorTelemetry.syntheticScrollCount >= 4) {
+        botScore += 30;
+        flags.push('synthetic_scroll_detected');
+      }
+      if (behaviorTelemetry.untrustedClickCount >= 2) {
+        botScore += 25;
+        flags.push('untrusted_click_detected');
+      }
     }
 
     // Canvas fingerprint
@@ -283,11 +335,103 @@
     }
   }
 
-  // 5. 2D Permutation Matrix Decryptor matching Backend
+  // Behavioral telemetry tracker (runs inside VM to detect Auto-Scroll & untrusted clicks)
+  var behaviorTelemetry = {
+    lastRealInputAt: 0,
+    syntheticScrollCount: 0,
+    untrustedClickCount: 0
+  };
+
+  try {
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      var markRealInput = function(e) {
+        if (e && e.isTrusted === true) {
+          behaviorTelemetry.lastRealInputAt = Date.now();
+          behaviorTelemetry.syntheticScrollCount = 0;
+        }
+      };
+      window.addEventListener('wheel', markRealInput, { passive: true, capture: true });
+      window.addEventListener('touchmove', markRealInput, { passive: true, capture: true });
+      window.addEventListener('keydown', markRealInput, { passive: true, capture: true });
+      window.addEventListener('scroll', function() {
+        var now = Date.now();
+        if (now - behaviorTelemetry.lastRealInputAt > 1200) {
+          behaviorTelemetry.syntheticScrollCount += 1;
+        }
+      }, { passive: true, capture: true });
+      window.addEventListener('click', function(e) {
+        if (e && e.isTrusted === false) {
+          behaviorTelemetry.untrustedClickCount += 1;
+        }
+      }, { passive: true, capture: true });
+    }
+  } catch (e) {}
+
+  // Lock down canvas export methods on protected reader canvas instances
+  function guardCanvasElement(targetCanvas) {
+    if (!targetCanvas || targetCanvas.__t24h_guarded__) return;
+    try {
+      var blockedExport = function() {
+        throw new Error('Protected canvas export is disabled');
+      };
+      Object.defineProperty(targetCanvas, 'toDataURL', {
+        value: blockedExport,
+        writable: false,
+        configurable: false
+      });
+      Object.defineProperty(targetCanvas, 'toBlob', {
+        value: function(cb) {
+          if (typeof cb === 'function') cb(null);
+          throw new Error('Protected canvas export is disabled');
+        },
+        writable: false,
+        configurable: false
+      });
+      Object.defineProperty(targetCanvas, '__t24h_guarded__', {
+        value: true,
+        writable: false,
+        configurable: false
+      });
+    } catch (e) {}
+  }
+
+  // 5. Session Key (K_session) Seed Unwrapping + 2D Permutation Matrix Decryptor matching Backend
+  // Unwraps encryptedSeedPayload inside VM RAM using K_session + chapterId + sessionTimestamp + SECRET_SALT
+  function unwrapSessionSeed(encryptedSeedPayload, sessionKey, chapterId, sessionTimestamp) {
+    if (typeof encryptedSeedPayload !== 'string' || encryptedSeedPayload.length !== 16) {
+      throw new Error('Encrypted seed payload không hợp lệ');
+    }
+    if (typeof sessionKey !== 'string' || sessionKey.length < 16) {
+      throw new Error('Khóa phiên K_session không hợp lệ');
+    }
+    var maskHex = sha256(String(sessionKey) + ':' + String(chapterId) + ':' + String(sessionTimestamp) + ':' + SECRET_SALT);
+    var lo = 0;
+    for (var i = 4; i < 8; i++) {
+      var encByte = parseInt(encryptedSeedPayload.substr(i * 2, 2), 16) & 0xff;
+      var keyByte = parseInt(maskHex.substr(i * 2, 2), 16) & 0xff;
+      lo = ((lo << 8) | ((encByte ^ keyByte) & 0xff)) >>> 0;
+    }
+    return lo >>> 0;
+  }
+
   // Decrypts directly into an HTML5 Canvas element
-  function decryptToCanvas(targetCanvas, scrambledImgOrData, origHeight, origWidth, seed) {
+  function decryptToCanvas(targetCanvas, scrambledImgOrData, origHeight, origWidth, seedOrEnvelope) {
     var N = origWidth;   // Scrambled height = original width
     var M = origHeight;  // Scrambled width = original height
+
+    var seed;
+    if (typeof seedOrEnvelope === 'number') {
+      seed = seedOrEnvelope;
+    } else if (seedOrEnvelope && typeof seedOrEnvelope === 'object') {
+      seed = unwrapSessionSeed(
+        seedOrEnvelope.encryptedSeedPayload,
+        seedOrEnvelope.sessionKey,
+        seedOrEnvelope.chapterId,
+        seedOrEnvelope.sessionTimestamp
+      );
+    } else {
+      throw new Error('Thiếu tham số giải mã phiên');
+    }
 
     var prng = createPrng(seed);
     var pRow = generatePermutation(M, prng);
@@ -320,6 +464,7 @@
     var outputImgData = ctx.createImageData(N, M);
     __novm_blitPermutedPixels(scrambledData, outputImgData.data, origRowMap, M, N);
     ctx.putImageData(outputImgData, 0, 0);
+    guardCanvasElement(targetCanvas);
 
     return true;
   }
@@ -490,9 +635,10 @@
 
   // Export to global scope
   var SecurityAPI = {
-    version: '3.0.0',
+    version: '3.1.0',
     getFingerprint: collectFingerprint,
     signRequest: signReaderRequest,
+    unwrapSessionSeed: unwrapSessionSeed,
     decryptToCanvas: decryptToCanvas,
     decryptChapter: decryptChapter,
     checkDebug: antiDebugCheck

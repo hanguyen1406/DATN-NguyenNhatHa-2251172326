@@ -28,7 +28,7 @@ import {
   fetchReadingProgress,
   normalizeReaderError,
 } from "@/lib/api";
-import { ReaderChapterDetail, ReaderEncryptedPage } from "@/types/reader";
+import { ReaderChapterDetail, ReaderEncryptedPage, ReaderSeedEnvelope } from "@/types/reader";
 
 interface SecureChapterReaderProps {
   chapterId: string;
@@ -268,15 +268,31 @@ export default function SecureChapterReader({
         {reader.data.session.contentType === "IMAGES" &&
         reader.data.pages &&
         reader.data.pages.length > 0 &&
-        reader.data.session.matrixSeed != null ? (
+        ((reader.data.session.encryptedSeedPayload &&
+          reader.data.session.sessionKey &&
+          reader.data.session.sessionTimestamp != null) ||
+          reader.data.session.matrixSeed != null) ? (
           <div className="flex flex-col items-center gap-3">
-            {reader.data.pages.map((page) => (
-              <EncryptedCanvasPage
-                key={page.id}
-                page={page}
-                matrixSeed={reader.data?.session.matrixSeed ?? 0}
-              />
-            ))}
+            {reader.data.pages.map((page) => {
+              const seedOrEnvelope: number | ReaderSeedEnvelope =
+                reader.data?.session.encryptedSeedPayload &&
+                reader.data?.session.sessionKey &&
+                reader.data?.session.sessionTimestamp != null
+                  ? {
+                      encryptedSeedPayload: reader.data.session.encryptedSeedPayload,
+                      sessionKey: reader.data.session.sessionKey,
+                      chapterId: reader.data.session.chapterId,
+                      sessionTimestamp: reader.data.session.sessionTimestamp,
+                    }
+                  : (reader.data?.session.matrixSeed ?? 0);
+              return (
+                <EncryptedCanvasPage
+                  key={page.id}
+                  page={page}
+                  seedOrEnvelope={seedOrEnvelope}
+                />
+              );
+            })}
           </div>
         ) : (
           <div className="whitespace-pre-wrap break-words px-2 font-serif text-[18px] leading-[2] text-foreground [overflow-wrap:anywhere] sm:px-4 sm:text-[19px]">
@@ -292,6 +308,9 @@ export default function SecureChapterReader({
         {previousId ? (
           <Link
             href={chapterHref(previousId)}
+            onClick={(event) => {
+              if (!event.nativeEvent.isTrusted) event.preventDefault();
+            }}
             className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold text-foreground transition hover:border-web-title hover:text-web-title"
           >
             <ChevronLeft size={18} />
@@ -303,6 +322,9 @@ export default function SecureChapterReader({
         {nextId ? (
           <Link
             href={chapterHref(nextId)}
+            onClick={(event) => {
+              if (!event.nativeEvent.isTrusted) event.preventDefault();
+            }}
             className="inline-flex items-center gap-2 rounded-lg bg-web-title px-4 py-3 text-sm font-semibold text-white transition hover:bg-web-titleLighter"
           >
             Chương tiếp theo
@@ -386,10 +408,10 @@ function drainDecodeQueue() {
 
 function EncryptedCanvasPage({
   page,
-  matrixSeed,
+  seedOrEnvelope,
 }: {
   page: ReaderEncryptedPage;
-  matrixSeed: number;
+  seedOrEnvelope: number | ReaderSeedEnvelope;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -397,11 +419,11 @@ function EncryptedCanvasPage({
   const [inViewportRange, setInViewportRange] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
 
-  // Track whether this page is near the viewport (~1 screen above/below).
-  // Once decoded, keep the canvas intact permanently for this chapter (no reload on tab switch or scroll back).
-  // If the user scrolls past before decoding even starts, dequeue it so pages 20-30 load immediately.
+  // Two-tier viewport observer:
+  // 1) loadObserver (900px): triggers lazy decoding when approaching viewport.
+  // 2) evictObserver (2200px): wipes decoded canvas pixels once scrolled far off-screen
+  //    to save RAM and defeat full-chapter auto-scroll canvas scraping extensions.
   useEffect(() => {
-    if (decodedPageIdRef.current === page.id) return;
     const el = containerRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
       setInViewportRange(true);
@@ -410,19 +432,33 @@ function EncryptedCanvasPage({
 
     const loadObserver = new IntersectionObserver(
       (entries) => {
-        if (decodedPageIdRef.current === page.id) {
-          loadObserver.disconnect();
-          return;
-        }
         const intersecting = Boolean(entries[0]?.isIntersecting);
         setInViewportRange(intersecting);
       },
       { rootMargin: "900px 0px 900px 0px" },
     );
 
+    const evictObserver = new IntersectionObserver(
+      (entries) => {
+        const stillNear = Boolean(entries[0]?.isIntersecting);
+        if (!stillNear && decodedPageIdRef.current === page.id) {
+          decodedPageIdRef.current = null;
+          const canvas = canvasRef.current;
+          if (canvas && (canvas.width > 0 || canvas.height > 0)) {
+            canvas.width = 0;
+            canvas.height = 0;
+          }
+          setStatus("idle");
+        }
+      },
+      { rootMargin: "2200px 0px 2200px 0px" },
+    );
+
     loadObserver.observe(el);
+    evictObserver.observe(el);
     return () => {
       loadObserver.disconnect();
+      evictObserver.disconnect();
     };
   }, [page.id]);
 
@@ -482,7 +518,7 @@ function EncryptedCanvasPage({
                 reject(new Error("VM core unavailable"));
                 return;
               }
-              vmCore.decryptToCanvas(canvas, img, page.origHeight, page.origWidth, matrixSeed);
+              vmCore.decryptToCanvas(canvas, img, page.origHeight, page.origWidth, seedOrEnvelope);
               decodedPageIdRef.current = page.id;
               setStatus("ready");
               resolve();
@@ -531,7 +567,7 @@ function EncryptedCanvasPage({
         setStatus("idle");
       }
     };
-  }, [inViewportRange, page.id, page.scrambledImageUrl, page.origHeight, page.origWidth, page.pageNumber, matrixSeed]);
+  }, [inViewportRange, page.id, page.scrambledImageUrl, page.origHeight, page.origWidth, page.pageNumber, seedOrEnvelope]);
 
   const aspectRatio =
     page.origWidth > 0 && page.origHeight > 0

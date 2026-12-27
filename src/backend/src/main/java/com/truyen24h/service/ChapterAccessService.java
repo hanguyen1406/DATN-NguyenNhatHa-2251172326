@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service
@@ -37,7 +38,16 @@ public class ChapterAccessService {
     private final MinioStorageService storageService;
     private final AntiBotSecurityService antiBotSecurityService;
 
+    private static final int MAX_CHAPTERS_PER_USER_PER_MINUTE = 10;
+    private static final int MAX_CHAPTERS_PER_USER_PER_HOUR = 60;
+    private static final long MINUTE_WINDOW_MS = 60_000L;
+    private static final long HOURLY_WINDOW_MS = 3_600_000L;
+    private static final long VIEW_COOLDOWN_MS = 15L * 60_000L;
+
     private final Map<String, AccessWindow> accessWindows = new ConcurrentHashMap<>();
+    private final Map<Long, ChapterQuotaWindow> userMinuteWindows = new ConcurrentHashMap<>();
+    private final Map<Long, ChapterQuotaWindow> userHourlyWindows = new ConcurrentHashMap<>();
+    private final Map<String, Long> viewCooldowns = new ConcurrentHashMap<>();
 
     public Map<String, Object> getChapterDetail(Long id, boolean preview, User currentUser) {
         Chapter chapter = chapterRepository.findById(id).orElseThrow(ApiException::notFound);
@@ -116,18 +126,26 @@ public class ChapterAccessService {
         if (!allowAccess(user.getId(), id)) {
             throw ApiException.tooManyRequests("Bạn yêu cầu phiên đọc quá nhanh, vui lòng thử lại");
         }
+        if (!"ROLE_ADMIN".equals(user.getRole()) && !allowUserChapterQuota(userMinuteWindows, user.getId(), id, MINUTE_WINDOW_MS, MAX_CHAPTERS_PER_USER_PER_MINUTE)) {
+            throw ApiException.tooManyRequests("Bạn đang chuyển chương quá nhanh (tối đa 10 chương/phút), vui lòng đọc chậm lại");
+        }
+        if (!"ROLE_ADMIN".equals(user.getRole()) && !allowUserChapterQuota(userHourlyWindows, user.getId(), id, HOURLY_WINDOW_MS, MAX_CHAPTERS_PER_USER_PER_HOUR)) {
+            throw ApiException.tooManyRequests("Bạn đã mở quá nhiều chương trong 1 giờ, vui lòng thử lại sau");
+        }
 
         String safeFingerprint = request.getFingerprint();
         String sessionToken = jwtService.generateSessionToken(id, user.getId(), safeFingerprint, user.getAuthVersion());
         long expiresAt = System.currentTimeMillis() + 300_000L;
 
-        // Atomically track chapter & manga view counts within a single transaction
-        chapter.setViewCount((chapter.getViewCount() == null ? 0L : chapter.getViewCount()) + 1L);
-        chapterRepository.save(chapter);
-        Manga parentManga = chapter.getManga();
-        if (parentManga != null) {
-            parentManga.setViews((parentManga.getViews() == null ? 0L : parentManga.getViews()) + 1L);
-            mangaRepository.save(parentManga);
+        // Atomically track chapter & manga view counts with 15-minute per-user cooldown (anti view-buff)
+        if (shouldCountView(user.getId(), id)) {
+            chapter.setViewCount((chapter.getViewCount() == null ? 0L : chapter.getViewCount()) + 1L);
+            chapterRepository.save(chapter);
+            Manga parentManga = chapter.getManga();
+            if (parentManga != null) {
+                parentManga.setViews((parentManga.getViews() == null ? 0L : parentManga.getViews()) + 1L);
+                mangaRepository.save(parentManga);
+            }
         }
 
         Map<String, Object> response = new HashMap<>();
@@ -165,9 +183,13 @@ public class ChapterAccessService {
                 log.error("Failed to create MinIO presigned URLs for chapter {}", id, e);
                 throw ApiException.internalError("Không thể tạo liên kết MinIO ngắn hạn cho chương");
             }
+            AntiBotSecurityService.WrappedSeedPayload wrappedSeed =
+                    antiBotSecurityService.wrapSessionSeed(chapter.getId(), chapter.getMatrixSeed());
             response.put("contentType", "IMAGES");
             response.put("storageMode", usePresigned ? "MINIO_PRESIGNED" : "BACKEND_PROXY");
-            response.put("matrixSeed", chapter.getMatrixSeed());
+            response.put("sessionKey", wrappedSeed.sessionKey());
+            response.put("sessionTimestamp", wrappedSeed.sessionTimestamp());
+            response.put("encryptedSeedPayload", wrappedSeed.encryptedSeedPayload());
             response.put("totalPages", pageDtos.size());
             response.put("pages", pageDtos);
             response.put("blockSize", 0);
@@ -299,6 +321,53 @@ public class ChapterAccessService {
             accessWindows.entrySet().removeIf(entry -> now - entry.getValue().start > 120_000L);
         }
         return window.count <= 30;
+    }
+
+    private boolean allowUserChapterQuota(Map<Long, ChapterQuotaWindow> store,
+                                          Long userId,
+                                          Long chapterId,
+                                          long windowMs,
+                                          int maxDistinctChapters) {
+        long now = System.currentTimeMillis();
+        ChapterQuotaWindow window = store.compute(userId, (ignored, current) -> {
+            if (current == null || now - current.start > windowMs) {
+                ChapterQuotaWindow fresh = new ChapterQuotaWindow(now);
+                fresh.chapterIds.add(chapterId);
+                return fresh;
+            }
+            current.chapterIds.add(chapterId);
+            return current;
+        });
+        if (store.size() > 10_000) {
+            store.entrySet().removeIf(entry -> now - entry.getValue().start > windowMs * 2);
+        }
+        return window.chapterIds.size() <= maxDistinctChapters;
+    }
+
+    private boolean shouldCountView(Long userId, Long chapterId) {
+        long now = System.currentTimeMillis();
+        String key = userId + ":" + chapterId;
+        final boolean[] counted = { false };
+        viewCooldowns.compute(key, (ignored, lastCountedAt) -> {
+            if (lastCountedAt == null || now - lastCountedAt >= VIEW_COOLDOWN_MS) {
+                counted[0] = true;
+                return now;
+            }
+            return lastCountedAt;
+        });
+        if (viewCooldowns.size() > 50_000) {
+            viewCooldowns.entrySet().removeIf(entry -> now - entry.getValue() > VIEW_COOLDOWN_MS * 2);
+        }
+        return counted[0];
+    }
+
+    private static final class ChapterQuotaWindow {
+        private final long start;
+        private final Set<Long> chapterIds = ConcurrentHashMap.newKeySet();
+
+        private ChapterQuotaWindow(long start) {
+            this.start = start;
+        }
     }
 
     private static final class AccessWindow {

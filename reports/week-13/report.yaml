@@ -1,40 +1,104 @@
-# Báo cáo tuần 13 — DATN-K64-SV104 (2026-12-21 → 2026-12-27)
-# Giai đoạn: NGHIỆM THU & VIẾT QUYỂN
-# Trọng tâm tuần (minh hoạ): Viết quyển: chương kết quả, đánh giá, hạn chế; số liệu khớp bảng tái lập.
-# Sản phẩm gợi ý: thesis/, experiments/results/
-# Chưa có nhiệm vụ chính thức trên LMS: tự khai việc đã làm bằng mã W13-S01, S02… (bắt buộc có title). GVHD có thể chuyển thành nhiệm vụ chính thức.
-# BẢN MẪU do LMS sinh. Điền nội dung thật, đổi declaration thành true khi cam kết, rồi XÓA dòng `draft: true`.
-# Hệ thống bỏ qua tệp còn `draft: true` khi quét định kỳ.
 schema_version: '1.0'
 project_id: DATN-K64-SV104
 week: 13
-draft: true
 period:
   start: '2026-12-21'
   end: '2026-12-27'
   phase: 'NGHIỆM THU & VIẾT QUYỂN'
 report:
-  summary: 'Tóm tắt việc đã làm trong tuần — có số liệu, không viết chung chung.'
+  summary: 'Hoàn thiện toàn diện kiến trúc phân tầng, tăng cường bảo mật chống extension/bot đa lớp và hoàn chỉnh quyển báo cáo đồ án tốt nghiệp (102 trang, đủ Mục lục/Danh mục hình ảnh 26 hình/Danh mục bảng biểu 18 bảng và 28 tệp ảnh trong thesis/figures/). Triển khai hoàn chỉnh cơ chế bọc hạt giống khóa phiên K_session, phát hiện hook native pushState/Canvas và hành vi giả lập (isTrusted=false), cách ly thiết bị 15 phút và hạn mức đọc 10 chương/phút – 60 chương/giờ; đồng bộ lại bộ 12 Use Case chuẩn UML 2.x, 7 biểu đồ tuần tự và 18 biểu đồ StarUML (.mdj). Toàn bộ 75/75 test tự động (Backend 61/61, Frontend 6/6 + tsc 0 lỗi, Obscura VM 8/8) và validate_submission.py đều đạt PASS.'
 tasks:
-  -
-    task_id: W13-S01
-    title: 'Sinh viên tự khai: Viết chương kết quả và đánh giá'
-    status: not_started
-    self_reported_progress: 0
+  - task_id: W13-S01
+    title: 'Sinh viên tự khai: Nâng cấp bảo mật K_session, chống Extension/Bot (hook native, isTrusted, cách ly thiết bị 15 phút, hạn mức tốc độ đọc) và tái cấu trúc phân tầng'
+    status: completed
+    self_reported_progress: 100
     result:
-      description: 'Tuần này chưa có nhiệm vụ chính thức trên LMS: đổi title thành việc thật em đã/đang làm, mô tả kết quả. Thêm W13-S02… nếu có nhiều việc.'
-      metrics: {  }
-    evidence_ids: []
+      description: 'Triển khai cơ chế bọc hạt giống chương bằng khóa phiên tạm K_session (encryptedSeedPayload — không truyền matrixSeed dạng bản rõ qua mạng); phân tích mẫu Chrome Extension do GVHD cung cấp và nâng cấp 3 lớp chống tự động hóa: kiểm tra [native code] trên pushState/HTMLCanvasElement.toDataURL/toBlob/putImageData (+35 botScore), phát hiện cuộn/click giả lập (isTrusted=false), khóa toDataURL/toBlob trên Canvas và giải phóng RAM ảnh ngoài khung nhìn (>2200px), cách ly thiết bị nghi bot 15 phút (DEVICE_QUARANTINED chặn mọi tài khoản trên cùng vân tay thiết bị), giới hạn tốc độ đọc 10 chương/phút và 60 chương/giờ (kèm cooldown 15 phút cho lượt xem). Biên dịch lại secure-reader-vm.js (111.806 bytes), tạo bộ ví dụ debug đầy đủ opcode trong src/vm-engine/ và kiểm chứng 75/75 test tự động PASS (61 Backend + 6 Frontend + 8 Obscura VM, tsc 0 lỗi).'
+      metrics:
+        backend_tests_passed:
+          value: 61
+          unit: tests
+        frontend_tests_passed:
+          value: 6
+          unit: tests
+        vm_tests_passed:
+          value: 8
+          unit: tests
+        total_tests_passed:
+          value: 75
+          unit: tests
+        total_tests_failed:
+          value: 0
+          unit: tests
+        vm_bundle_size_bytes:
+          value: 111806
+          unit: bytes
+        device_quarantine_minutes:
+          value: 15
+          unit: minutes
+        chapter_rate_limit_per_min:
+          value: 10
+          unit: chapters/min
+    evidence_ids:
+      - E-W13-001
+      - E-W13-002
+      - E-W13-003
+  - task_id: W13-S02
+    title: 'Sinh viên tự khai: Chuẩn hóa bộ biểu đồ phân tích thiết kế UML 2.x (12 Use Case, 7 Sequence Diagram, 18 biểu đồ StarUML .mdj)'
+    status: completed
+    self_reported_progress: 100
+    result:
+      description: 'Rà soát và chuẩn hóa toàn bộ biểu đồ UML theo chuẩn UML 2.x: tách và đánh mã thống nhất 12 Use Case nghiệp vụ (UC-01 → UC-12), bỏ chi tiết cài đặt thấp khỏi tên Use Case, chuẩn hóa quan hệ kế thừa Reader --|> Guest và bỏ kế thừa Admin -> Author, bổ sung 2 Swimlane + Fork/Join cho biểu đồ hoạt động và đủ 7 biểu đồ tuần tự có activation bar + khung alt/opt/loop/break. Cập nhật đồng bộ cả src/BIEU_DO_PHAN_TICH_THIET_KE.md và tệp StarUML docs/diagrams/Truyen24h-DATN-K64-SV104.mdj (18 biểu đồ, ẩn compartment thừa, bố cục thoáng).'
+      metrics:
+        use_cases_standardized:
+          value: 12
+          unit: use_cases
+        sequence_diagrams_standardized:
+          value: 7
+          unit: diagrams
+        staruml_diagrams_total:
+          value: 18
+          unit: diagrams
+    evidence_ids:
+      - E-W13-004
+      - E-W13-005
+  - task_id: W13-S03
+    title: 'Sinh viên tự khai: Hoàn thiện quyển báo cáo đồ án tốt nghiệp, tài liệu cơ sở lý thuyết, trích xuất 28 ảnh thesis/figures và bộ câu hỏi phản biện'
+    status: completed
+    self_reported_progress: 100
+    result:
+      description: 'Thẩm định toàn diện quyển báo cáo Word và khắc phục toàn bộ lỗi lệch mã nguồn/trình bày: đồng bộ 12 Use Case (Bảng 2.2 và 12 bảng đặc tả chi tiết), 7 mục biểu đồ tuần tự (Hình 2.10–2.16) và ERD (Hình 2.17); bổ sung đầy đủ 4 mục ví dụ minh họa kiến thức cốt lõi Chương 1 (Phép toán trên bit, Mulberry32 + Fisher-Yates, đối chiếu x86/Bytecode Obscura VM, làm rối PreObfuscator + XOR 2 lớp) kèm 5 hộp code tô màu cú pháp; tạo Mục lục tự động (62 mục), Danh mục hình ảnh (26 hình) và Danh mục bảng biểu (18 bảng) có số trang thực tế (102 trang). Trích xuất đầy đủ 28 ảnh từ báo cáo vào thesis/figures/, cập nhật README.md, CHANGELOG.md, docs/architecture.md, docs/api-specification.md và defense/viva-preparation.md.'
+      metrics:
+        thesis_total_pages:
+          value: 102
+          unit: pages
+        thesis_figures_indexed:
+          value: 26
+          unit: figures
+        thesis_tables_indexed:
+          value: 18
+          unit: tables
+        thesis_figure_files_exported:
+          value: 28
+          unit: files
+    evidence_ids:
+      - E-W13-006
+      - E-W13-007
+      - E-W13-008
+      - E-W13-009
+      - E-W13-010
 learning:
-  -
-    topic: 'Chủ đề đã học'
-    application: 'Áp dụng vào đồ án thế nào'
+  - topic: 'Phân tích hành vi Chrome Extension đánh cắp dữ liệu DOM/Canvas và kỹ thuật phòng thủ đa lớp'
+    application: 'Triển khai phát hiện monkey-patch hàm native (pushState, toDataURL, toBlob, putImageData) bên trong Obscura VM, lọc sự kiện isTrusted=false, bọc hạt giống K_session và cơ chế cách ly thiết bị 15 phút kết hợp giới hạn tốc độ đọc phía Backend.'
+  - topic: 'Chuẩn hóa biểu đồ UML 2.x và đối chiếu chéo đồng bộ giữa tài liệu thiết kế, mã nguồn và quyển báo cáo'
+    application: 'Đồng bộ xuyên suốt 12 Use Case, 7 Sequence Diagram, 18 biểu đồ StarUML và toàn bộ Chương 1–3 trong quyển báo cáo tốt nghiệp Word kèm Mục lục/Danh mục tự động.'
 blockers: []
 ai_usage:
   log_path: ai-logs/week-13.yaml
 next_week:
   proposed_tasks:
-    - 'Việc dự kiến tuần sau'
+    - 'Kiểm tra lần cuối định dạng in ấn của quyển báo cáo Word, xuất bản PDF cuối cùng và chốt slide bảo vệ cho cửa G3 (03/01/2027).'
+    - 'Ôn tập demo trực tiếp và bộ câu hỏi phản biện Hội đồng trong defense/viva-preparation.md.'
 declaration:
-  evidence_is_authentic: false
-  ai_usage_disclosed: false
+  evidence_is_authentic: true
+  ai_usage_disclosed: true

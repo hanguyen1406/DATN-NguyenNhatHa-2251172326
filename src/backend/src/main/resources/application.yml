@@ -25,6 +25,7 @@ app:
   security:
     secret-salt: "${VM_SIGNATURE_SALT:}"
     replay-window-ms: 60000
+    device-block-ms: 900000
     h2-console-enabled: false
   cors:
     allowed-origins: "${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}"

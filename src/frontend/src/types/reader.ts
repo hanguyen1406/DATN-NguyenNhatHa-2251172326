@@ -33,6 +33,13 @@ export interface ReaderEncryptedPage {
   scrambledHeight: number;
 }
 
+export interface ReaderSeedEnvelope {
+  encryptedSeedPayload: string;
+  sessionKey: string;
+  chapterId: number;
+  sessionTimestamp: number;
+}
+
 export interface ReaderVmCore {
   getFingerprint(): ReaderFingerprint;
   signRequest(
@@ -41,6 +48,12 @@ export interface ReaderVmCore {
     nonce: string,
     fingerprint: ReaderFingerprint,
   ): SignedReaderRequest;
+  unwrapSessionSeed?(
+    encryptedSeedPayload: string,
+    sessionKey: string,
+    chapterId: number,
+    sessionTimestamp: number,
+  ): number;
   decryptChapter(
     encrypted: ArrayBuffer,
     metadata: ReaderDecryptMetadata,
@@ -50,7 +63,7 @@ export interface ReaderVmCore {
     scrambledImgOrData: HTMLImageElement | ImageData,
     origHeight: number,
     origWidth: number,
-    seed: number,
+    seedOrEnvelope: number | ReaderSeedEnvelope,
   ): boolean;
 }
 
@@ -71,6 +84,9 @@ export interface VerifiedReaderSession {
   contentLength: number;
   blockSeeds: number[];
   matrixSeed?: number;
+  sessionKey?: string;
+  sessionTimestamp?: number;
+  encryptedSeedPayload?: string;
   totalPages?: number;
   pages?: ReaderEncryptedPage[];
   expiresAt: number;

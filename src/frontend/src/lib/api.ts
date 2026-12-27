@@ -287,8 +287,13 @@ function validateReaderSession(
     return invalid("Tiêu đề chương không hợp lệ");
   }
   if (isImageChapter) {
-    if (!isFiniteNumber(value.matrixSeed) || !isFiniteNumber(value.expiresAt)) {
-      return invalid("Thiếu seed giải mã ma trận ảnh");
+    const hasSeedEnvelope =
+      isString(value.encryptedSeedPayload) &&
+      isString(value.sessionKey) &&
+      isFiniteNumber(value.sessionTimestamp);
+    const hasLegacySeed = isFiniteNumber(value.matrixSeed);
+    if ((!hasSeedEnvelope && !hasLegacySeed) || !isFiniteNumber(value.expiresAt)) {
+      return invalid("Thiếu gói khóa phiên giải mã ma trận ảnh");
     }
     return {
       verified: true,
@@ -306,7 +311,10 @@ function validateReaderSession(
       blockCount: pagesList.length,
       contentLength: isNonNegativeInteger(value.contentLength) ? value.contentLength : 0,
       blockSeeds: [],
-      matrixSeed: value.matrixSeed,
+      matrixSeed: hasLegacySeed ? (value.matrixSeed as number) : undefined,
+      sessionKey: hasSeedEnvelope ? (value.sessionKey as string) : undefined,
+      sessionTimestamp: hasSeedEnvelope ? (value.sessionTimestamp as number) : undefined,
+      encryptedSeedPayload: hasSeedEnvelope ? (value.encryptedSeedPayload as string) : undefined,
       totalPages: pagesList.length,
       pages: pagesList as VerifiedReaderSession["pages"],
       expiresAt: value.expiresAt,
