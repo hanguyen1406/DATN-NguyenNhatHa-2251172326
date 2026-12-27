@@ -38,12 +38,15 @@ public class ChapterAccessService {
     private final MinioStorageService storageService;
     private final AntiBotSecurityService antiBotSecurityService;
 
+    private static final int MAX_CHAPTERS_PER_USER_PER_MINUTE = 10;
     private static final int MAX_CHAPTERS_PER_USER_PER_HOUR = 60;
+    private static final long MINUTE_WINDOW_MS = 60_000L;
     private static final long HOURLY_WINDOW_MS = 3_600_000L;
     private static final long VIEW_COOLDOWN_MS = 15L * 60_000L;
 
     private final Map<String, AccessWindow> accessWindows = new ConcurrentHashMap<>();
-    private final Map<Long, HourlyChapterWindow> userHourlyWindows = new ConcurrentHashMap<>();
+    private final Map<Long, ChapterQuotaWindow> userMinuteWindows = new ConcurrentHashMap<>();
+    private final Map<Long, ChapterQuotaWindow> userHourlyWindows = new ConcurrentHashMap<>();
     private final Map<String, Long> viewCooldowns = new ConcurrentHashMap<>();
 
     public Map<String, Object> getChapterDetail(Long id, boolean preview, User currentUser) {
@@ -123,7 +126,10 @@ public class ChapterAccessService {
         if (!allowAccess(user.getId(), id)) {
             throw ApiException.tooManyRequests("Bạn yêu cầu phiên đọc quá nhanh, vui lòng thử lại");
         }
-        if (!"ROLE_ADMIN".equals(user.getRole()) && !allowUserHourlyQuota(user.getId(), id)) {
+        if (!"ROLE_ADMIN".equals(user.getRole()) && !allowUserChapterQuota(userMinuteWindows, user.getId(), id, MINUTE_WINDOW_MS, MAX_CHAPTERS_PER_USER_PER_MINUTE)) {
+            throw ApiException.tooManyRequests("Bạn đang chuyển chương quá nhanh (tối đa 10 chương/phút), vui lòng đọc chậm lại");
+        }
+        if (!"ROLE_ADMIN".equals(user.getRole()) && !allowUserChapterQuota(userHourlyWindows, user.getId(), id, HOURLY_WINDOW_MS, MAX_CHAPTERS_PER_USER_PER_HOUR)) {
             throw ApiException.tooManyRequests("Bạn đã mở quá nhiều chương trong 1 giờ, vui lòng thử lại sau");
         }
 
@@ -317,21 +323,25 @@ public class ChapterAccessService {
         return window.count <= 30;
     }
 
-    private boolean allowUserHourlyQuota(Long userId, Long chapterId) {
+    private boolean allowUserChapterQuota(Map<Long, ChapterQuotaWindow> store,
+                                          Long userId,
+                                          Long chapterId,
+                                          long windowMs,
+                                          int maxDistinctChapters) {
         long now = System.currentTimeMillis();
-        HourlyChapterWindow window = userHourlyWindows.compute(userId, (ignored, current) -> {
-            if (current == null || now - current.start > HOURLY_WINDOW_MS) {
-                HourlyChapterWindow fresh = new HourlyChapterWindow(now);
+        ChapterQuotaWindow window = store.compute(userId, (ignored, current) -> {
+            if (current == null || now - current.start > windowMs) {
+                ChapterQuotaWindow fresh = new ChapterQuotaWindow(now);
                 fresh.chapterIds.add(chapterId);
                 return fresh;
             }
             current.chapterIds.add(chapterId);
             return current;
         });
-        if (userHourlyWindows.size() > 10_000) {
-            userHourlyWindows.entrySet().removeIf(entry -> now - entry.getValue().start > HOURLY_WINDOW_MS * 2);
+        if (store.size() > 10_000) {
+            store.entrySet().removeIf(entry -> now - entry.getValue().start > windowMs * 2);
         }
-        return window.chapterIds.size() <= MAX_CHAPTERS_PER_USER_PER_HOUR;
+        return window.chapterIds.size() <= maxDistinctChapters;
     }
 
     private boolean shouldCountView(Long userId, Long chapterId) {
@@ -351,11 +361,11 @@ public class ChapterAccessService {
         return counted[0];
     }
 
-    private static final class HourlyChapterWindow {
+    private static final class ChapterQuotaWindow {
         private final long start;
         private final Set<Long> chapterIds = ConcurrentHashMap.newKeySet();
 
-        private HourlyChapterWindow(long start) {
+        private ChapterQuotaWindow(long start) {
             this.start = start;
         }
     }

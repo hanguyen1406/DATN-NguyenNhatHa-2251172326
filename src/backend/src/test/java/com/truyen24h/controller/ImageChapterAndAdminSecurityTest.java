@@ -220,6 +220,93 @@ class ImageChapterAndAdminSecurityTest {
     }
 
     @Test
+    void botFlaggedDeviceIsQuarantinedAcrossAllAccountsUntilAdminReset() throws Exception {
+        MockMultipartFile page1 = new MockMultipartFile("files", "p1.png", "image/png", makePngBytes(32, 20));
+        MvcResult createResult = mockMvc.perform(multipart("/api/admin/manga/" + manga.getId() + "/chapters/images")
+                        .file(page1)
+                        .param("chapterNumber", "9")
+                        .param("title", "Chương Quarantine")
+                        .param("status", "PUBLISHED")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long chapterId = objectMapper.readTree(createResult.getResponse().getContentAsString()).get("id").asLong();
+
+        // Create a second completely separate reader account
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        User reader2 = userRepository.save(User.builder()
+                .username("reader2_q_" + suffix)
+                .displayName("Reader Two")
+                .email("reader2_q_" + suffix + "@test.local")
+                .password(passwordEncoder.encode("ReaderPass123!"))
+                .role("ROLE_READER")
+                .status("ACTIVE")
+                .authVersion(1)
+                .build());
+        String reader2Token = jwtService.generateToken(reader2.getUsername(), reader2.getId(), reader2.getRole(), reader2.getAuthVersion());
+
+        String botDeviceFp = "d".repeat(64);
+
+        // 1. Reader 1 triggers bot detection (botScore=65) on botDeviceFp -> 403 & device quarantined for 15 min
+        long ts1 = System.currentTimeMillis();
+        String nonce1 = "nonce_quarantine_1_" + UUID.randomUUID();
+        String sig1 = AntiBotSecurityService.sha256(botDeviceFp + ":" + ts1 + ":" + chapterId + ":" + nonce1 + ":65:" + vmSalt);
+        mockMvc.perform(post("/api/chapters/" + chapterId + "/access")
+                        .header("Authorization", "Bearer " + readerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "chapterId", String.valueOf(chapterId),
+                                "fingerprint", botDeviceFp,
+                                "timestamp", ts1,
+                                "nonce", nonce1,
+                                "botScore", 65,
+                                "flags", List.of("native_hook_toDataURL"),
+                                "signature", sig1
+                        ))))
+                .andExpect(status().isForbidden());
+
+        // 2. Reader 2 logs in on the SAME device with clean botScore=0 -> STILL BLOCKED (403 DEVICE_QUARANTINED)
+        long ts2 = System.currentTimeMillis();
+        String nonce2 = "nonce_quarantine_2_" + UUID.randomUUID();
+        String sig2 = AntiBotSecurityService.sha256(botDeviceFp + ":" + ts2 + ":" + chapterId + ":" + nonce2 + ":0:" + vmSalt);
+        mockMvc.perform(post("/api/chapters/" + chapterId + "/access")
+                        .header("Authorization", "Bearer " + reader2Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "chapterId", String.valueOf(chapterId),
+                                "fingerprint", botDeviceFp,
+                                "timestamp", ts2,
+                                "nonce", nonce2,
+                                "botScore", 0,
+                                "flags", List.of(),
+                                "signature", sig2
+                        ))))
+                .andExpect(status().isForbidden());
+
+        // 3. Admin resets Anti-Bot cache -> quarantine cleared -> Reader 2 succeeds (200 OK)
+        mockMvc.perform(post("/api/admin/antibot/reset-cache")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        long ts3 = System.currentTimeMillis();
+        String nonce3 = "nonce_quarantine_3_" + UUID.randomUUID();
+        String sig3 = AntiBotSecurityService.sha256(botDeviceFp + ":" + ts3 + ":" + chapterId + ":" + nonce3 + ":0:" + vmSalt);
+        mockMvc.perform(post("/api/chapters/" + chapterId + "/access")
+                        .header("Authorization", "Bearer " + reader2Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "chapterId", String.valueOf(chapterId),
+                                "fingerprint", botDeviceFp,
+                                "timestamp", ts3,
+                                "nonce", nonce3,
+                                "botScore", 0,
+                                "flags", List.of(),
+                                "signature", sig3
+                        ))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void adminAppendsReordersAndDeletesChapterPages() throws Exception {
         MockMultipartFile page1 = new MockMultipartFile("files", "p1.png", "image/png", makePngBytes(20, 16));
         MockMultipartFile page2 = new MockMultipartFile("files", "p2.png", "image/png", makePngBytes(24, 16));

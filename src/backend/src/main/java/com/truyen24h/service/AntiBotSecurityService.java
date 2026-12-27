@@ -33,8 +33,13 @@ public class AntiBotSecurityService {
     @Value("${app.security.replay-window-ms:60000}")
     private long replayWindowMs;
 
+    @Value("${app.security.device-block-ms:900000}")
+    private long deviceBlockMs;
+
     // Cache of recent nonces with expiry timestamp to prevent replay attacks
     private final Map<String, Long> nonceCache = new ConcurrentHashMap<>();
+    // Device-level quarantine map: fingerprint -> blockedUntilEpochMs (blocks ALL accounts on flagged device)
+    private final Map<String, Long> blockedDevices = new ConcurrentHashMap<>();
     private final SecureRandom secureRandom = new SecureRandom();
 
     public record WrappedSeedPayload(String sessionKey, long sessionTimestamp, String encryptedSeedPayload) {}
@@ -97,6 +102,16 @@ public class AntiBotSecurityService {
             return new VerificationResult(false, "Thiếu trường xác thực bắt buộc từ máy ảo");
         }
 
+        // 1b. Check device-level quarantine (blocks ANY account using a previously flagged bot device)
+        cleanExpiredBlockedDevices(now);
+        Long blockedUntil = blockedDevices.get(req.getFingerprint());
+        if (blockedUntil != null && blockedUntil > now) {
+            long remainSec = Math.max(1L, (blockedUntil - now + 999L) / 1000L);
+            logAttempt(req, clientIp, userAgent, false, "DEVICE_QUARANTINED (remain=" + remainSec + "s)");
+            return new VerificationResult(false,
+                    "Thiết bị đang bị tạm khóa do phát hiện hành vi bot, vui lòng thử lại sau " + remainSec + " giây");
+        }
+
         // 2. Timestamp replay window check (60s)
         long diff = Math.abs(now - req.getTimestamp());
         if (diff > replayWindowMs) {
@@ -110,20 +125,28 @@ public class AntiBotSecurityService {
             logAttempt(req, clientIp, userAgent, false, "DUPLICATE_NONCE");
             return new VerificationResult(false, "Nonce đã được sử dụng (Chống gửi lại gói tin)");
         }
-        // 4. Bot score & headless automation checks
+        // 4. Bot score & headless/extension automation checks -> quarantine device across all accounts
         int botScore = req.getBotScore() != null ? req.getBotScore() : 0;
-        if (botScore < 0 || botScore > 100) {
+        if (botScore < 0 || botScore > 500) {
             logAttempt(req, clientIp, userAgent, false, "INVALID_BOT_SCORE");
             return new VerificationResult(false, "Điểm rủi ro thiết bị không hợp lệ");
         }
         if (botScore >= 50) {
+            quarantineDevice(req.getFingerprint(), now);
             logAttempt(req, clientIp, userAgent, false, "BOT_DETECTED (Score=" + botScore + ")");
-            return new VerificationResult(false, "Phát hiện môi trường tự động hóa hoặc bot không hợp lệ");
+            return new VerificationResult(false, "Phát hiện môi trường tự động hóa hoặc bot; thiết bị bị tạm khóa 15 phút");
         }
 
-        if (req.getFlags() != null && (req.getFlags().contains("webdriver_true") || req.getFlags().contains("automation_globals"))) {
-            logAttempt(req, clientIp, userAgent, false, "HEADLESS_AUTOMATION_FLAG");
-            return new VerificationResult(false, "Trình duyệt ở chế độ tự động hóa (Headless/Selenium/Puppeteer bị chặn)");
+        boolean hasCriticalFlag = req.getFlags() != null && req.getFlags().stream().anyMatch(flag ->
+                "webdriver_true".equals(flag)
+                        || "automation_globals".equals(flag)
+                        || "doc_webdriver".equals(flag)
+                        || "synthetic_scroll_detected".equals(flag)
+                        || (flag != null && flag.startsWith("native_hook_")));
+        if (hasCriticalFlag) {
+            quarantineDevice(req.getFingerprint(), now);
+            logAttempt(req, clientIp, userAgent, false, "HEADLESS_OR_EXTENSION_FLAG");
+            return new VerificationResult(false, "Phát hiện công cụ tự động hóa hoặc can thiệp trình duyệt; thiết bị bị tạm khóa 15 phút");
         }
 
         // 5. Cryptographic signature check (recalculated with private secret salt)
@@ -146,13 +169,32 @@ public class AntiBotSecurityService {
         return new VerificationResult(true, "Xác thực thành công");
     }
 
+    private void quarantineDevice(String fingerprint, long now) {
+        if (fingerprint == null || fingerprint.isBlank()) return;
+        blockedDevices.put(fingerprint, now + deviceBlockMs);
+        if (blockedDevices.size() > 50_000) {
+            cleanExpiredBlockedDevices(now);
+        }
+    }
+
+    private void cleanExpiredBlockedDevices(long now) {
+        blockedDevices.entrySet().removeIf(entry -> entry.getValue() <= now);
+    }
+
+    public boolean isDeviceBlocked(String fingerprint) {
+        if (fingerprint == null) return false;
+        Long until = blockedDevices.get(fingerprint);
+        return until != null && until > System.currentTimeMillis();
+    }
+
     private void cleanExpiredNonces(long now) {
         nonceCache.entrySet().removeIf(entry -> entry.getValue() < now);
     }
 
     public int clearNonceCache() {
-        int cleared = nonceCache.size();
+        int cleared = nonceCache.size() + blockedDevices.size();
         nonceCache.clear();
+        blockedDevices.clear();
         return cleared;
     }
 
