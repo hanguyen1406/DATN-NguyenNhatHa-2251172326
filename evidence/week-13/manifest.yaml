@@ -1,9 +1,53 @@
-# Minh chứng tuần 13. Mỗi mục: id E-W13-NNN, task_id, criterion_id (nếu có), type, path HOẶC url.
-# Ví dụ:
-#  - id: "E-W13-001"
-#    task_id: "W13-S01"
-#    type: "experiment_result"
-#    path: "experiments/results/ket-qua.csv"
 schema_version: '1.0'
 week: 13
-evidence: []
+evidence:
+  - id: E-W13-001
+    task_id: W13-S01
+    type: source_code
+    path: src/backend/src/main/java/com/truyen24h/service/AntiBotSecurityService.java
+    description: 'Triển khai bọc hạt giống K_session (wrapSessionSeed), cơ chế cách ly thiết bị 15 phút (DEVICE_QUARANTINED), hạn mức đọc 10 chương/phút – 60 chương/giờ và cooldown lượt xem 15 phút.'
+  - id: E-W13-002
+    task_id: W13-S01
+    type: source_code
+    path: src/vm-engine/src-client/secure-reader-core.js
+    description: 'Nâng cấp Obscura VM phát hiện hook hàm native (pushState, toDataURL, toBlob, putImageData), theo dõi sự kiện cuộn/click giả lập (isTrusted=false), giải bọc K_session và khóa xuất ảnh Canvas.'
+  - id: E-W13-003
+    task_id: W13-S01
+    type: test_report
+    path: src/frontend/public/secure-reader-vm.js
+    description: 'Gói Obscura VM đã biên dịch (111.806 bytes) kiểm chứng qua 8/8 bài kiểm thử VM và tích hợp cùng 61/61 Backend tests + 6/6 Frontend tests (tổng 75/75 PASS, tsc 0 lỗi).'
+  - id: E-W13-004
+    task_id: W13-S02
+    type: architecture_diagram
+    path: src/BIEU_DO_PHAN_TICH_THIET_KE.md
+    description: 'Tài liệu đặc tả bộ biểu đồ UML 2.x chuẩn hóa gồm 12 Use Case (UC-01 → UC-12), 3 Activity Diagram và 7 Sequence Diagram.'
+  - id: E-W13-005
+    task_id: W13-S02
+    type: architecture_diagram
+    path: docs/diagrams/Truyen24h-DATN-K64-SV104.mdj
+    description: 'Tệp thiết kế StarUML gồm 18 biểu đồ UML 2.x (Use Case tổng quát & phân rã, Activity, 7 Sequence Diagram, Deployment, ERD) đồng bộ hoàn toàn với báo cáo.'
+  - id: E-W13-006
+    task_id: W13-S03
+    type: thesis_draft
+    path: thesis/DATN-2251172326-NguyenNhatHa-Bao-cao-tot-nghiep.docx
+    description: 'Quyển báo cáo đồ án tốt nghiệp hoàn chỉnh (102 trang) đã đồng bộ 12 Use Case, 7 biểu đồ tuần tự, 4 mục ví dụ minh họa cốt lõi kèm 5 hộp code tô màu cú pháp, Mục lục (62 mục), Danh mục 26 hình và Danh mục 18 bảng.'
+  - id: E-W13-007
+    task_id: W13-S03
+    type: research_note
+    path: docs/DATN-2251172326-NguyenNhatHa-Co-so-ly-thuyet.docx
+    description: 'Tài liệu Cơ sở lý thuyết bổ sung đầy đủ phép toán bit, Mulberry32 + Fisher-Yates, đối chiếu x86/Obscura VM và 5 hộp code định dạng chuẩn IDE.'
+  - id: E-W13-008
+    task_id: W13-S03
+    type: screenshot
+    path: thesis/figures/hinh-2-10-bieu-do-tuan-tu-dang-tai-ma-hoa-chuong-anh-uc-09.png
+    description: 'Bộ 28 ảnh trích xuất đồng bộ từ quyển báo cáo Word vào thư mục thesis/figures/ (gồm Hình 1.1–1.3, Hình 2.1–2.17 và Hình 3.1–3.6).'
+  - id: E-W13-009
+    task_id: W13-S03
+    type: research_note
+    path: defense/viva-preparation.md
+    description: 'Tài liệu chuẩn bị câu hỏi phản biện Hội đồng cập nhật chi tiết cấu trúc JWT payload, MinIO Presigned URL, Obscura VM và các biện pháp phòng chống bot/extension.'
+  - id: E-W13-010
+    task_id: W13-S03
+    type: research_note
+    path: CHANGELOG.md
+    description: 'Nhật ký thay đổi dự án đồng bộ phiên bản v1.1.0 cùng README.md, docs/architecture.md và docs/api-specification.md.'

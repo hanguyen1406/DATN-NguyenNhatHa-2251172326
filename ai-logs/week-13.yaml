@@ -1,4 +1,56 @@
-# Khai báo sử dụng AI tuần 13 (để trống sessions nếu không dùng).
 schema_version: '1.0'
 week: 13
-sessions: []
+sessions:
+  - id: AI-W13-001
+    date: '2026-12-24'
+    tool: Antigravity IDE Assistant
+    purpose: 'Triển khai cơ chế khóa phiên K_session, phân tích Chrome Extension mẫu do GVHD cung cấp và nâng cấp 3 lớp chống bot/extension (native hook detection, isTrusted, cách ly thiết bị 15 phút, hạn mức đọc 10 chương/phút – 60 chương/giờ), đồng thời xây dựng bộ ví dụ debug opcode cho Obscura VM.'
+    task_id: W13-S01
+    affected_files:
+      - src/backend/src/main/java/com/truyen24h/service/AntiBotSecurityService.java
+      - src/backend/src/main/java/com/truyen24h/service/ChapterAccessService.java
+      - src/backend/src/main/resources/application.yml
+      - src/backend/src/test/java/com/truyen24h/controller/ImageChapterAndAdminSecurityTest.java
+      - src/vm-engine/src-client/secure-reader-core.js
+      - src/vm-engine/examples/demo-opcodes.js
+      - src/vm-engine/debug-demo-vm.ts
+      - src/frontend/public/secure-reader-vm.js
+      - src/frontend/src/components/nettrom/chuong/secure-chapter-reader.tsx
+      - src/frontend/src/lib/api.ts
+      - src/frontend/src/types/reader.ts
+    assistance_type:
+      - code_generation
+      - debugging
+      - testing
+    contribution_summary: 'Hỗ trợ thiết kế và cài đặt bọc khóa phiên K_session, nâng cấp phát hiện hook native/isTrusted trong Obscura VM, thêm cơ chế cách ly thiết bị 15 phút và hạn mức tốc độ đọc phía Backend, biên dịch lại secure-reader-vm.js và cập nhật kiểm thử tự động.'
+    student_verification:
+      - 'Chạy kiểm thử tích hợp Backend (ImageChapterAndAdminSecurityTest 4/4 PASS, tổng 61/61 Backend tests), Frontend (6/6 + tsc 0 lỗi) và Obscura VM (8/8 PASS) đạt 75/75 PASS.'
+      - 'Chạy npm run debug:demo trong src/vm-engine kiểm chứng biên dịch và đối chiếu kết quả bytecode khớp 100%.'
+  - id: AI-W13-002
+    date: '2026-12-27'
+    tool: Antigravity IDE Assistant
+    purpose: 'Chuẩn hóa bộ 12 Use Case và 7 biểu đồ tuần tự theo chuẩn UML 2.x (Markdown + StarUML .mdj), thẩm định và đồng bộ quyển báo cáo tốt nghiệp Word (102 trang, 5 hộp code tô màu cú pháp, Mục lục/Danh mục tự động), trích xuất 28 ảnh vào thesis/figures/ và hoàn thiện báo cáo tuần 13.'
+    task_id: W13-S03
+    affected_files:
+      - src/BIEU_DO_PHAN_TICH_THIET_KE.md
+      - docs/diagrams/Truyen24h-DATN-K64-SV104.mdj
+      - docs/DATN-2251172326-NguyenNhatHa-Co-so-ly-thuyet.docx
+      - thesis/DATN-2251172326-NguyenNhatHa-Bao-cao-tot-nghiep.docx
+      - thesis/figures/
+      - README.md
+      - CHANGELOG.md
+      - docs/architecture.md
+      - docs/api-specification.md
+      - defense/viva-preparation.md
+      - reports/week-13/report.yaml
+      - reports/week-13/report.md
+      - evidence/week-13/manifest.yaml
+      - ai-logs/week-13.yaml
+    assistance_type:
+      - documentation
+      - writing
+      - code_generation
+    contribution_summary: 'Hỗ trợ chuẩn hóa 18 biểu đồ UML 2.x trong StarUML, đồng bộ nội dung báo cáo Word với mã nguồn và 12 Use Case/7 biểu đồ tuần tự, tạo 5 hộp code tô màu cú pháp, sinh Mục lục/Danh mục hình/bảng tự động và cập nhật hồ sơ báo cáo tuần 13.'
+    student_verification:
+      - 'Mở trực tiếp StarUML (.mdj), dán đủ ảnh biểu đồ vào báo cáo Word và kiểm tra hiển thị thực tế 102 trang trên Microsoft Word.'
+      - 'Chạy python scripts/validate_submission.py xác nhận toàn bộ hồ sơ GPRS tuần 13 đạt OK.'
