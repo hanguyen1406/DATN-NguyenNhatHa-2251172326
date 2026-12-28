@@ -127,13 +127,12 @@ export default function NettromLayout({
             </div>
             <div className="col-sm-8">
               <div className="link-footer">
-                <h4>Tuyên bố bãi trừ trách nhiệm</h4>
+                <h4>Về hệ thống {Constants.APP_NAME}</h4>
                 <p>
-                  {Constants.APP_NAME} chỉ cung cấp giao diện và tổng hợp dữ
-                  liệu từ MangaDex; chúng tôi không lưu trữ hay sở hữu nội dung.
-                  Thông tin chỉ mang tính tham khảo; chúng tôi không chịu trách
-                  nhiệm về độ chính xác, liên kết ngoài hoặc nội dung do bên thứ
-                  ba cung cấp.
+                  {Constants.APP_NAME} là nền tảng đọc truyện trực tuyến bảo vệ
+                  nội dung đa lớp với mã hóa ma trận hoán vị 2D, lưu trữ riêng tư
+                  MinIO và máy ảo Obscura VM. Toàn bộ dữ liệu truyện và chương
+                  được quản lý trực tiếp trên hệ thống nội bộ.
                 </p>
               </div>
             </div>

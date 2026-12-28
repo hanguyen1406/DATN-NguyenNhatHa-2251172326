@@ -1,8 +1,6 @@
 import { Metadata, ResolvingMetadata } from "next";
-import { AppApi, MangadexApi } from "@/api";
-import { Utils } from "@/utils";
+import { AppApi } from "@/api";
 import { Constants } from "@/constants";
-import { MangaDexError } from "@/api/mangadex/util";
 import { notFound } from "next/navigation";
 
 export async function generateMetadata(
@@ -10,55 +8,33 @@ export async function generateMetadata(
   parent: ResolvingMetadata,
 ): Promise<Metadata> {
   const id = params.mangaId;
-
   const previousImages = (await parent).openGraph?.images || [];
-  const mdImage = {
-    url: `https://og.mangadex.org/og-image/manga/${id}`,
-    width: 1200,
-    height: 630,
-  };
+  const fallbackImage = "/images/truyendex-loading.jpg";
 
   const internalManga = await AppApi.Manga.getMangaBySlugOrNull(id);
-  if (internalManga) {
-    return {
-      title: `${internalManga.title} - Đọc ngay tại ${Constants.APP_NAME}`,
-      description: internalManga.description || "Truyện bảo mật Truyen24h với máy ảo Bytecode và ma trận hoán vị.",
-      metadataBase: new URL(Constants.APP_URL),
-      openGraph: {
-        images: [{ url: internalManga.coverUrl || mdImage.url, width: 600, height: 800 }, ...previousImages],
-      },
-      twitter: {
-        images: [{ url: internalManga.coverUrl || mdImage.url, width: 600, height: 800 }, ...previousImages],
-      },
-    };
+  if (!internalManga) {
+    return notFound();
   }
 
-  try {
-    const {
-      data: { data: manga },
-    } = await MangadexApi.Manga.getMangaId(id);
-    return {
-      title: `${Utils.Mangadex.getMangaTitle(manga)} - Đọc ngay tại ${Constants.APP_NAME}`,
-      description: Utils.Mangadex.transLocalizedStr(
-        manga.attributes.description,
-      ),
-      metadataBase: new URL(Constants.APP_URL),
-      openGraph: {
-        images: [mdImage],
-      },
-      twitter: {
-        images: [mdImage],
-      },
-    };
-  } catch (error) {
-    if (error instanceof MangaDexError && error.status === 404) {
-      return notFound();
-    }
-    return {
-      title: "Đọc truyện tại NetTrom - Truyen24h",
-      metadataBase: new URL(Constants.APP_URL),
-    };
-  }
+  return {
+    title: `${internalManga.title} - Đọc ngay tại ${Constants.APP_NAME}`,
+    description:
+      internalManga.description ||
+      "Truyện bảo mật Truyen24h với máy ảo Bytecode và ma trận hoán vị.",
+    metadataBase: new URL(Constants.APP_URL),
+    openGraph: {
+      images: [
+        { url: internalManga.coverUrl || fallbackImage, width: 600, height: 800 },
+        ...previousImages,
+      ],
+    },
+    twitter: {
+      images: [
+        { url: internalManga.coverUrl || fallbackImage, width: 600, height: 800 },
+        ...previousImages,
+      ],
+    },
+  };
 }
 
 export default function RootLayout({

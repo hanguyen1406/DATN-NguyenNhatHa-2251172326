@@ -22,13 +22,6 @@ import { ErrorResponse } from "../../types/mangadex";
  * CONSTANT DECLARATIONS
  ************************/
 
-const MANGADEX_API_URL = "https://api.mangadex.org";
-const CORS = Constants.CORS_URL;
-const CORS_V2 = Constants.CORS_V2_URL;
-
-// process.env["NODE_TLS_REJECT_UNAUTHORIZED"] =
-//   process.env.NODE_ENV === "production" ? "1" : "0";
-
 export class MangaDexError extends Error {
   status?: number;
   response?: { data: ErrorResponse | any; headers: Record<string, any> };
@@ -420,17 +413,7 @@ export const createHttpsRequestPromise = async function <T>(
     };
   }
 
-  // 7. AtHome server: /at-home/server/:chapterId
-  if (pathname.includes("/at-home/server")) {
-    return {
-      data: {
-        baseUrl: "",
-        chapter: { hash: "local", data: [], dataSaver: [] },
-      } as any,
-    };
-  }
-
-  // 7. Fallback for static tags, scanlation groups, etc.
+  // 7. Fallback for unmapped legacy collection paths
   return {
     data: {
       result: "ok",

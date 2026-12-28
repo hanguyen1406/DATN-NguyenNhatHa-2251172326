@@ -3,16 +3,11 @@ import { Constants } from "@/constants";
 import { getBackendBaseUrl } from "@/lib/backend-url.mjs";
 import { LocalizedString } from "@/types/mangadex";
 import { Chapter, ExtendManga, Relationship } from "@/types/mangadex";
-import axios from "axios";
 import { ReadonlyURLSearchParams } from "next/navigation";
 
 const defaultImage = "/images/truyendex-loading.jpg";
 
 export class MangaDexUtils {
-  axiosInstance = axios.create({
-    baseURL: "https://api.mangadex.org",
-    timeout: 10000,
-  });
 
   transLocalizedStr(localizedString: LocalizedString) {
     if (!localizedString) return "";
@@ -176,9 +171,8 @@ export class MangaDexUtils {
         const normalized = coverPath.startsWith("/") ? coverPath : `/${coverPath}`;
         return `${getBackendBaseUrl()}${normalized}`;
       }
-      const originalUrl = `https://mangadex.org/covers/${manga.id}/${coverPath}.${size}.jpg`;
-      // use proxy because mangadex is blocked in some countries
-      return `https://services.f-ck.me/v1/image/${btoa(originalUrl).replace(/\+/g, "-").replace(/\//g, "_")}`;
+      if (coverPath.startsWith("/")) return coverPath;
+      return defaultImage;
     }
     return defaultImage;
   }

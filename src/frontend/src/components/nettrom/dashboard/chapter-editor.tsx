@@ -14,6 +14,7 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  FileText,
   GripVertical,
   Image as ImageIcon,
   ImagePlus,
@@ -35,8 +36,10 @@ import {
   getDashboardChapterPages,
   getDashboardErrorMessage,
   reorderDashboardChapterPages,
+  saveDashboardChapter,
   saveDashboardImageChapter,
 } from "./client";
+import { RichTextEditor, stripHtmlToPlainText } from "./rich-text-editor";
 import { DashboardConfirmModal, DashboardModal, DashboardSelect } from "./ui";
 import {
   formatBytes,
@@ -339,6 +342,11 @@ export function ChapterEditor({
   onSaved,
 }: ChapterEditorProps) {
   const id = useId();
+  const isExistingTextChapter = Boolean(chapter && (chapter.totalPages ?? 0) === 0);
+  const [chapterType, setChapterType] = useState<"images" | "text">(
+    isExistingTextChapter ? "text" : "images",
+  );
+  const [textContent, setTextContent] = useState("");
   const [chapterNumber, setChapterNumber] = useState(
     chapter ? String(chapter.chapterNumber) : String(initialChapterNumber ?? ""),
   );
@@ -352,7 +360,7 @@ export function ChapterEditor({
   const [existingMatrixSeed, setExistingMatrixSeed] = useState<number>(0);
   const [existingTab, setExistingTab] = useState<"drag" | "preview">("drag");
   const [queuedTab, setQueuedTab] = useState<"drag" | "preview">("drag");
-  const [loadingPages, setLoadingPages] = useState(Boolean(chapter));
+  const [loadingPages, setLoadingPages] = useState(Boolean(chapter && !isExistingTextChapter));
   const [mutatingPageId, setMutatingPageId] = useState<number | null>(null);
   const [pendingDeletePage, setPendingDeletePage] = useState<ChapterPageItem | null>(null);
   const [pendingReorder, setPendingReorder] = useState<PendingReorder | null>(null);
@@ -400,7 +408,7 @@ export function ChapterEditor({
   }, []);
 
   const loadExistingPages = useCallback(async () => {
-    if (!chapter) {
+    if (!chapter || chapterType === "text") {
       setExistingPages([]);
       setExistingMatrixSeed(0);
       setLoadingPages(false);
@@ -416,7 +424,7 @@ export function ChapterEditor({
     } finally {
       setLoadingPages(false);
     }
-  }, [chapter, mode]);
+  }, [chapter, chapterType, mode]);
 
   useEffect(() => {
     void loadExistingPages();
@@ -646,6 +654,44 @@ export function ChapterEditor({
       setError("Đường dẫn chương chỉ được chứa chữ thường, số, dấu gạch ngang hoặc dấu chấm.");
       return;
     }
+    if (chapterType === "text") {
+      const plainText = stripHtmlToPlainText(textContent);
+      if (!chapter && !plainText) {
+        setError("Vui lòng nhập nội dung truyện chữ để tạo chương mới.");
+        return;
+      }
+
+      setSaving(true);
+      try {
+        const payload: {
+          chapterNumber: number;
+          title?: string;
+          slug?: string;
+          status: ChapterStatus;
+          content?: string;
+        } = {
+          chapterNumber: parsedNumber,
+          status,
+        };
+        if (title.trim()) payload.title = title.trim();
+        if (trimmedSlug) payload.slug = trimmedSlug;
+        if (plainText) payload.content = textContent;
+
+        const savedChapter = await saveDashboardChapter(
+          mode,
+          story.id,
+          chapter?.id,
+          payload,
+        );
+        await onSaved(savedChapter);
+      } catch (saveError) {
+        setError(getDashboardErrorMessage(saveError, "Không thể lưu và mã hóa chương văn bản."));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     if (!chapter && pages.length === 0) {
       setError("Vui lòng chọn ít nhất 1 ảnh trang truyện để tạo chương mới.");
       return;
@@ -685,11 +731,17 @@ export function ChapterEditor({
         <div className="flex items-start justify-between gap-4 border-b border-neutral-800 pb-3">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-web-title">
-              Chương truyện tranh · Quản lý trang ảnh
+              {chapterType === "text"
+                ? "Chương truyện chữ · Trình soạn thảo bảo mật T24C"
+                : "Chương truyện tranh · Quản lý trang ảnh"}
             </p>
             <h2 className="mt-0.5 text-base font-extrabold text-white">
-              {chapter ? `Cập nhật chương ${chapter.chapterNumber}` : "Thêm chương ảnh mới"} —{" "}
-              <span className="font-normal text-neutral-400">{story.title}</span>
+              {chapter
+                ? `Cập nhật chương ${chapter.chapterNumber}`
+                : chapterType === "text"
+                  ? "Thêm chương truyện chữ mới"
+                  : "Thêm chương ảnh mới"}{" "}
+              — <span className="font-normal text-neutral-400">{story.title}</span>
             </h2>
           </div>
           <Button
@@ -703,6 +755,43 @@ export function ChapterEditor({
             <X aria-hidden="true" />
           </Button>
         </div>
+
+        {!chapter ? (
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-1.5">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                setChapterType("images");
+                setError("");
+              }}
+              className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition ${
+                chapterType === "images"
+                  ? "bg-web-title text-neutral-950 shadow-sm"
+                  : "text-neutral-300 hover:bg-neutral-800 hover:text-white"
+              }`}
+            >
+              <ImageIcon className="h-4 w-4" aria-hidden="true" />
+              Chương truyện tranh (Ảnh 2D)
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                setChapterType("text");
+                setError("");
+              }}
+              className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition ${
+                chapterType === "text"
+                  ? "bg-web-title text-neutral-950 shadow-sm"
+                  : "text-neutral-300 hover:bg-neutral-800 hover:text-white"
+              }`}
+            >
+              <FileText className="h-4 w-4" aria-hidden="true" />
+              Chương truyện chữ (Văn bản T24C)
+            </button>
+          </div>
+        ) : null}
 
         {error ? (
           <Alert
@@ -719,9 +808,13 @@ export function ChapterEditor({
         <div className="flex items-center gap-2.5 rounded-lg border border-web-title/25 bg-web-title/5 px-3 py-2 text-xs text-neutral-300">
           <LockKeyhole className="h-4 w-4 shrink-0 text-web-title" aria-hidden="true" />
           <span>
-            {chapter
-              ? `Chương hiện có ${existingPages.length} trang ảnh. Dùng tab Kéo thả để đổi vị trí nhanh và chuyển tab Xem ảnh để kiểm tra lại thứ tự.`
-              : "Ảnh tải lên sẽ tự động mã hóa và lưu trữ an toàn. Bạn có thể kéo thả sắp xếp thứ tự và xem trước ảnh trước khi lưu."}
+            {chapterType === "text"
+              ? chapter
+                ? "Chương văn bản đang được mã hóa khối T24C trên MinIO. Để trống khung soạn thảo nếu chỉ sửa thông tin chương, hoặc nhập nội dung mới để mã hóa lại."
+                : "Hỗ trợ đầy đủ chữ đậm, chữ nghiêng, gạch chân, đổi cỡ chữ, màu chữ, căn lề và danh sách. Nội dung sẽ được mã hóa khối T24C (4 vòng) trước khi lưu."
+              : chapter
+                ? `Chương hiện có ${existingPages.length} trang ảnh. Dùng tab Kéo thả để đổi vị trí nhanh và chuyển tab Xem ảnh để kiểm tra lại thứ tự.`
+                : "Ảnh tải lên sẽ tự động mã hóa và lưu trữ an toàn. Bạn có thể kéo thả sắp xếp thứ tự và xem trước ảnh trước khi lưu."}
           </span>
         </div>
 
@@ -788,6 +881,24 @@ export function ChapterEditor({
           </div>
         </div>
 
+        {chapterType === "text" ? (
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-neutral-300">
+              Nội dung chương truyện chữ
+            </label>
+            <RichTextEditor
+              value={textContent}
+              onChange={setTextContent}
+              disabled={saving}
+              placeholder={
+                chapter
+                  ? "Để trống nếu giữ nguyên nội dung đã mã hóa, hoặc nhập nội dung mới để thay thế..."
+                  : "Soạn thảo nội dung chương truyện chữ (hỗ trợ đậm, nghiêng, gạch chân, cỡ chữ, căn lề...)"
+              }
+            />
+          </div>
+        ) : (
+          <>
         {/* EXISTING PAGES SECTION WITH 2 TABS: DRAG (LABEL ONLY) & LIST ẢNH */}
         {chapter ? (
           <div className="rounded-xl border border-neutral-800 bg-neutral-900/50 p-3">
@@ -1282,6 +1393,8 @@ export function ChapterEditor({
             </div>
           ) : null}
         </div>
+          </>
+        )}
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-800 pt-3">
           <Button type="button" variant="ghost" onClick={onCancel} disabled={saving}>
@@ -1291,18 +1404,22 @@ export function ChapterEditor({
             {saving ? (
               <>
                 <LoaderCircle className="animate-spin" aria-hidden="true" />
-                Đang mã hóa &amp; tải lên...
+                {chapterType === "text" ? "Đang mã hóa văn bản..." : "Đang mã hóa & tải lên..."}
               </>
             ) : (
               <>
                 <Save aria-hidden="true" />
-                {chapter
-                  ? pages.length > 0
-                    ? replaceMode === "replace"
-                      ? "Thay thế ảnh & lưu chương"
-                      : `Thêm ${pages.length} ảnh & lưu chương`
-                    : "Lưu thay đổi chương"
-                  : "Tải lên & mã hóa chương"}
+                {chapterType === "text"
+                  ? chapter
+                    ? "Lưu chương truyện chữ"
+                    : "Lưu & mã hóa chương chữ"
+                  : chapter
+                    ? pages.length > 0
+                      ? replaceMode === "replace"
+                        ? "Thay thế ảnh & lưu chương"
+                        : `Thêm ${pages.length} ảnh & lưu chương`
+                      : "Lưu thay đổi chương"
+                    : "Tải lên & mã hóa chương"}
               </>
             )}
           </Button>
