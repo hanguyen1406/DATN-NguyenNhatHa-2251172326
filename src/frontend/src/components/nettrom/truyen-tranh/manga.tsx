@@ -149,12 +149,9 @@ export default function Manga({
         </div>
         <div className="mt-4 flex justify-center">
           <Button
-            icon={<FaExternalLinkAlt />}
-            onClick={() =>
-              window.open(`https://mangadex.org/title/${mangaId}`, "_blank")
-            }
+            onClick={() => router.push(Constants.Routes.nettrom.index)}
           >
-            Đọc trên MangaDex
+            Quay về trang chủ Truyen24h
           </Button>
         </div>
       </div>

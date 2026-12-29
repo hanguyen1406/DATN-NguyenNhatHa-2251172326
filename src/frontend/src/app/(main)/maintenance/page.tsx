@@ -4,54 +4,17 @@ import {
   BookOpen,
   History,
   Home,
-  ExternalLink,
 } from "lucide-react";
 import Link from "next/link";
-import { headers, cookies } from "next/headers";
+import { cookies } from "next/headers";
 
 export const metadata: Metadata = {
   title: "Bảo trì - Truyen24h",
 };
 
 export default function MaintenancePage() {
-  const headersList = headers();
   const cookieStore = cookies();
-  const originalPath = headersList.get("x-original-path") || "";
   const isLoggedIn = cookieStore.has("userId");
-
-  let extraLinks = null;
-
-  if (originalPath.startsWith("/nettrom/truyen-tranh/")) {
-    const mangaId = originalPath.split("/")[3];
-    if (mangaId) {
-      extraLinks = (
-        <Link
-          href={`https://cubari.moe/read/mangadex/${mangaId}/`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group relative mt-2 inline-flex w-full items-center justify-center gap-3 overflow-hidden rounded-xl bg-[#ff914d] px-8 py-4 font-semibold text-white transition-all duration-300 hover:scale-105 hover:bg-[#ff914d]/90 active:scale-95"
-        >
-          <ExternalLink className="h-6 w-6" />
-          <span className="text-lg">Đọc trên Cubari</span>
-        </Link>
-      );
-    }
-  } else if (originalPath.startsWith("/nettrom/chuong/")) {
-    const chapterId = originalPath.split("/")[3];
-    if (chapterId) {
-      extraLinks = (
-        <Link
-          href={`https://canary.mangadex.dev/chapter/${chapterId}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group relative mt-2 inline-flex w-full items-center justify-center gap-3 overflow-hidden rounded-xl bg-[#ff914d] px-8 py-4 font-semibold text-white transition-all duration-300 hover:scale-105 hover:bg-[#ff914d]/90 active:scale-95"
-        >
-          <ExternalLink className="h-6 w-6" />
-          <span className="text-lg">Đọc trên MangaDex Canary</span>
-        </Link>
-      );
-    }
-  }
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-neutral-900 via-zinc-900 to-black">
@@ -102,8 +65,6 @@ export default function MaintenancePage() {
                 <span>Lịch sử</span>
               </Link>
             </div>
-
-            {extraLinks}
           </div>
         </div>
       </div>

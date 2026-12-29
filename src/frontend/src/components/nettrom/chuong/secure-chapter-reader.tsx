@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { AppApi } from "@/api";
+import { isRichTextHtml, sanitizeRichTextHtml } from "@/lib/sanitize-rich-text";
 import { Select } from "@/components/nettrom/Select";
 import CommentSection from "@/components/nettrom/binh-luan/comment-section";
 import { Constants } from "@/constants";
@@ -294,6 +295,13 @@ export default function SecureChapterReader({
               );
             })}
           </div>
+        ) : isRichTextHtml(reader.data.content) ? (
+          <div
+            className="break-words px-2 font-serif text-[18px] leading-[2] text-foreground [overflow-wrap:anywhere] sm:px-4 sm:text-[19px] [&_h1]:mb-4 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mb-3 [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:mb-2.5 [&_h3]:text-xl [&_h3]:font-semibold [&_p]:mb-3 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-web-title [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-muted-foreground [&_hr]:my-5 [&_hr]:border-border"
+            dangerouslySetInnerHTML={{
+              __html: sanitizeRichTextHtml(reader.data.content),
+            }}
+          />
         ) : (
           <div className="whitespace-pre-wrap break-words px-2 font-serif text-[18px] leading-[2] text-foreground [overflow-wrap:anywhere] sm:px-4 sm:text-[19px]">
             {reader.data.content}

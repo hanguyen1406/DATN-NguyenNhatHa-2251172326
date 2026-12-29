@@ -35,7 +35,7 @@ export default function NotFound() {
         </h1>
         <p className="mb-6 max-w-md text-gray-200">
           Trang bạn đang tìm kiếm không tồn tại hoặc đã bị di chuyển. Có thể
-          truyện/chương này đã bị MangaDex xóa.
+          truyện/chương này đã bị ẩn hoặc xóa khỏi hệ thống Truyen24h.
         </p>
       </div>
 
