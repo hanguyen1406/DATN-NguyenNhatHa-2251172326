@@ -166,8 +166,10 @@
     <a href="#reader">6. Luồng Đọc chương (K_session &amp; Canvas)</a>
     <a href="#dashboard">7. Quản trị, Tác giả &amp; Rich Text</a>
     <a href="#bitwise-prng">8. Bitwise, Mulberry32 &amp; Fisher–Yates</a>
+    <a href="#keystream-demo" style="padding-left:18px;font-size:12.5px">↳ 8.3. Dòng khóa (Keystream) chi tiết</a>
     <a href="#crypto-data">9. Mã hóa Ảnh 2D, K_session &amp; T24C</a>
     <a href="#vm-engine">10. VM Engine tạo file mã hóa ra sao?</a>
+    <a href="#vm-bridge" style="padding-left:18px;font-size:12.5px">↳ 10.4. Code ngoài gọi hàm trong VM</a>
     <a href="#antibot-ext">11. Chống Bot, Extension &amp; MinIO SigV4</a>
     <a href="#security-lab">12. Bảo mật API &amp; Phân quyền 2 lớp</a>
     <a href="#data">13. Database (18 bảng) &amp; MinIO</a>
@@ -481,6 +483,69 @@ var r = ((t ^ (t >>> 14)) >>> 0) / 4294967296;           // >>> 0 ép không d�
           </tbody>
         </table>
       </div>
+
+      <h3 id="keystream-demo">8.3. Dòng khóa (Keystream) là gì &amp; hoạt động như thế nào? (Ví dụ chi tiết)</h3>
+      <div class="accent">
+        <b>Hiểu trong 10 giây:</b> Nếu chỉ dùng 1 khóa cố định (VD: byte nào cũng XOR với <code>0x5A</code>) thì 4 chữ giống nhau <code>"AAAA"</code> sẽ mã hóa ra 4 byte giống hệt nhau → rất dễ bị đoán. <b>Dòng khóa (Keystream)</b> khắc phục bằng cách từ 1 hạt giống ngắn (<code>seed</code>), thuật toán tự sinh ra một <b>dãy byte khóa dài bằng đúng độ dài dữ liệu</b> <code>K = [k₀, k₁, k₂, ..., kₙ₋₁]</code> để <b>mỗi vị trí byte có 1 khóa riêng</b>:
+        <br>• <b>Mã hóa:</b> <code>cᵢ = pᵢ ⊕ kᵢ</code> (mỗi byte dữ liệu XOR với byte khóa tại đúng vị trí <code>i</code>).
+        <br>• <b>Giải mã:</b> Chỉ cần biết lại đúng <code>seed</code> → sinh lại y hệt dãy <code>K</code> → tính <code>cᵢ ⊕ kᵢ = (pᵢ ⊕ kᵢ) ⊕ kᵢ = pᵢ</code> → khôi phục nguyên bản!
+      </div>
+
+      <div class="example-box">
+        <div class="ex-title">Ví dụ A · Dòng khóa trong mã hóa văn bản T24C (<code>ContentProtectionService.java</code>)</div>
+        <p>Giả sử ta mã hóa 4 ký tự giống hệt nhau là <code>"AAAA"</code> (mã ASCII đều là <code>0x41 = 65</code>) với <code>seed = 12345</code>. Hàm <code>keystream(length, seed)</code> gọi <b>Mulberry32</b> lấy 4 số <code>r ∈ [0, 1)</code> rồi nhân 256 (<code>floor(r × 256)</code>) để tạo 4 byte dòng khóa:</p>
+        <table>
+          <thead><tr><th>Vị trí <code>i</code></th><th>Bản rõ <code>pᵢ</code></th><th><code>rᵢ</code> từ Mulberry32</th><th>Byte dòng khóa <code>kᵢ = floor(rᵢ×256)</code></th><th>Mã hóa: <code>cᵢ = pᵢ ⊕ kᵢ</code></th><th>Giải mã: <code>cᵢ ⊕ kᵢ</code></th></tr></thead>
+          <tbody>
+            <tr><td><code>0</code></td><td><code>'A' (0x41)</code></td><td><code>0,979728</code></td><td><code>250 (0xFA)</code></td><td><code>0x41 ⊕ 0xFA = <b>0xBB</b></code></td><td><code>0xBB ⊕ 0xFA = 0x41 ('A')</code></td></tr>
+            <tr><td><code>1</code></td><td><code>'A' (0x41)</code></td><td><code>0,306752</code></td><td><code>78 (0x4E)</code></td><td><code>0x41 ⊕ 0x4E = <b>0x0F</b></code></td><td><code>0x0F ⊕ 0x4E = 0x41 ('A')</code></td></tr>
+            <tr><td><code>2</code></td><td><code>'A' (0x41)</code></td><td><code>0,484205</code></td><td><code>123 (0x7B)</code></td><td><code>0x41 ⊕ 0x7B = <b>0x3A</b></code></td><td><code>0x3A ⊕ 0x7B = 0x41 ('A')</code></td></tr>
+            <tr><td><code>3</code></td><td><code>'A' (0x41)</code></td><td><code>0,817934</code></td><td><code>209 (0xD1)</code></td><td><code>0x41 ⊕ 0xD1 = <b>0x90</b></code></td><td><code>0x90 ⊕ 0xD1 = 0x41 ('A')</code></td></tr>
+          </tbody>
+        </table>
+        <p style="margin:0"><b>Điểm đắt giá:</b> Cùng là chữ <code>'A'</code> nhưng bản mã lại ra 4 byte hoàn toàn khác nhau <code>[0xBB, 0x0F, 0x3A, 0x90]</code>. Trong T24C, sau bước XOR dòng khóa này còn chạy thêm bước <b>hoán vị vị trí byte</b> và lặp đủ <b>4 vòng</b> với seed riêng cho từng vòng (<code>keystreamSeed(baseSeed, round, length)</code>).</p>
+      </div>
+
+      <div class="example-box">
+        <div class="ex-title">Ví dụ B · Dòng khóa trong Obscura VM (<code>async-vm-template.js</code> dòng 46–54)</div>
+        <p>Khi đóng gói <code>secure-reader-vm.js</code>, Obscura không dùng Mulberry32 mà dùng hàm trộn kiểu DJB2 nhận mảng hạt giống <code>s</code> (VD: <code>s = [10, 20]</code>) và độ dài bytecode <code>l</code> để sinh mảng dòng khóa <code>k</code>:</p>
+        <pre><button class="copy" type="button">Sao chép</button><code>// Hàm sinh dòng khóa thật nằm trong src/vm-engine/src/runtime/async-vm-template.js
+function deriveKeystream(s, l) {
+  var k = [];
+  for (var i = 0; i &lt; l; i++) {
+    var h = s[i % s.length] ^ ((i * 157 + 63) &amp; 255);        // Bước 1: trộn seed với vị trí i
+    for (var j = 0; j &lt; s.length; j++)
+      h = ((h &lt;&lt; 3) - h + s[j]) | 0;                         // Bước 2: h = h * 7 + s[j] (vì h&lt;&lt;3 - h = 8h - h = 7h)
+    k.push(h &amp; 255);                                         // Bước 3: lấy 8 bit thấp (0..255) làm byte khóa k[i]
+  }
+  return k;
+}</code></pre>
+        <p><b>Tính tay từng bước với <code>s = [10, 20]</code> cho 3 byte bytecode đầu tiên (<code>l = 3</code>):</b></p>
+        <table>
+          <thead><tr><th>Vị trí <code>i</code></th><th>Bước 1: <code>h = s[i%2] ⊕ ((i×157+63) &amp; 255)</code></th><th>Bước 2: lặp <code>j=0,1</code> (<code>h = h×7 + s[j]</code>)</th><th>Bước 3: <code>k[i] = h &amp; 255</code></th></tr></thead>
+          <tbody>
+            <tr>
+              <td><code>i = 0</code></td>
+              <td><code>10 ⊕ 63 = 53</code></td>
+              <td><code>j=0: 53×7 + 10 = 381</code><br><code>j=1: 381×7 + 20 = 2687</code></td>
+              <td><code>2687 mod 256 = <b>127 (0x7F)</b></code></td>
+            </tr>
+            <tr>
+              <td><code>i = 1</code></td>
+              <td><code>20 ⊕ 220 = 200</code></td>
+              <td><code>j=0: 200×7 + 10 = 1410</code><br><code>j=1: 1410×7 + 20 = 9890</code></td>
+              <td><code>9890 mod 256 = <b>162 (0xA2)</b></code></td>
+            </tr>
+            <tr>
+              <td><code>i = 2</code></td>
+              <td><code>10 ⊕ (377 &amp; 255 = 121) = 115</code></td>
+              <td><code>j=0: 115×7 + 10 = 815</code><br><code>j=1: 815×7 + 20 = 5725</code></td>
+              <td><code>5725 mod 256 = <b>93 (0x5D)</b></code></td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="margin:0"><b>Kết quả:</b> Chỉ từ 2 byte hạt giống <code>[10, 20]</code>, VM sinh ra dòng khóa <code>K = [0x7F, 0xA2, 0x5D]</code>. Lúc build, <code>Builder.ts</code> lấy từng byte bytecode <code>bᵢ ⊕ kᵢ</code> để mã hóa; lúc chạy trên trình duyệt, VM chạy lại đúng hàm <code>deriveKeystream(s, l)</code> và XOR ngược lại để lấy bytecode gốc trong RAM.</p>
+      </div>
     </section>
 
     <!-- 9. MA HOA ANH 2D, K_SESSION & VAN BAN T24C -->
@@ -642,6 +707,52 @@ IP=26 | RETURN                          // pop và trả về kết quả cuối
         <b>Cách thực hành trực tiếp trên máy:</b> Mở terminal trong <code>src/vm-engine/</code> và chạy:<br>
         <code>npm run debug:demo</code><br>
         Script <a href="vm-engine/debug-demo-vm.ts"><code>debug-demo-vm.ts</code></a> sẽ biên dịch file mẫu <a href="vm-engine/examples/demo-opcodes.js"><code>examples/demo-opcodes.js</code></a> (chứa đầy đủ opcode: số học, bitwise, nhánh, vòng lặp, mảng, đối tượng, closure, chuỗi, gọi hàm) ra 2 file: <code>dist/demo-opcodes-vm.debug.js</code> (dễ đọc để soi cấu trúc máy ảo) và <code>dist/demo-opcodes-vm.min.js</code> (bản nén), đồng thời đối chiếu kết quả thực thi khớp 100% với JS gốc.
+      </div>
+
+      <h3 id="vm-bridge">10.4. Code bên ngoài (Next.js / React) gọi các hàm trong Obscura VM như thế nào?</h3>
+      <div class="accent">
+        <b>Cơ chế cầu nối (Bridge):</b> Vì Obscura VM không hỗ trợ <code>import/export</code> ES Module trực tiếp, mã bên trong <a href="vm-engine/src-client/secure-reader-core.js"><code>secure-reader-core.js</code></a> tự gắn đối tượng <code>SecurityAPI</code> ra biến toàn cục <b><code>window.__TRUYEN24H_VM_CORE__</code></b>. Khi chạy trên trình duyệt, mỗi hàm bên trong <code>window.__TRUYEN24H_VM_CORE__</code> thực chất là một <b>hàm bọc (wrapper closure)</b>: mỗi khi React gọi hàm đó, wrapper tự tạo ngăn xếp ảo mới, nhảy con trỏ lệnh <code>st.i</code> tới địa chỉ bytecode của hàm, chạy vòng Fetch–Decode–Execute rồi trả kết quả về cho React như một hàm JS bình thường!
+      </div>
+
+      <div class="example-box">
+        <div class="ex-title">4 bước kết nối thực tế trong Frontend (Code thật 100%)</div>
+        <pre><button class="copy" type="button">Sao chép</button><code>// BƯỚC 1: Nạp file máy ảo đã biên dịch (src/frontend/src/components/LayoutWrapper.tsx:47)
+&lt;script src="/secure-reader-vm.js" defer /&gt;
+// → Khi chạy xong, VM tự gắn: window.__TRUYEN24H_VM_CORE__ = SecurityAPI;
+
+// BƯỚC 2: Khai báo kiểu TypeScript toàn cục (src/frontend/src/types/reader.ts:160)
+declare global {
+  interface Window {
+    __TRUYEN24H_VM_CORE__?: ReaderVmCore; // getFingerprint, signRequest, decryptChapter, decryptToCanvas
+  }
+}
+
+// BƯỚC 3: Gọi VM để lấy vân tay, ký Anti-Bot &amp; giải mã chương chữ (src/frontend/src/lib/api.ts:221)
+const vmCore = window.__TRUYEN24H_VM_CORE__;
+const fpInfo = vmCore.getFingerprint();                         // → { fingerprint, botScore, flags }
+const sig    = vmCore.signRequest(chapterId, timestamp, nonce); // → chữ ký SHA-256 gắn VM_SALT
+// ... Gửi POST /api/reader/verify-session kèm (fpInfo, sig) ...
+const plainText = vmCore.decryptChapter(cipherBytes, session.blockSeeds); // Giải mã T24C 4 vòng
+
+// BƯỚC 4: Gọi VM để giải bọc K_session &amp; vẽ ảnh 2D lên Canvas (secure-chapter-reader.tsx:524)
+const vmCore = window.__TRUYEN24H_VM_CORE__;
+vmCore.decryptToCanvas(canvas, img, page.origHeight, page.origWidth, {
+  encryptedSeedPayload: session.encryptedSeedPayload,
+  sessionKey: session.sessionKey,
+  chapterId: session.chapterId,
+  sessionTimestamp: session.sessionTimestamp,
+}); // → VM tự giải bọc matrixSeed trong RAM, vẽ pixel gốc &amp; khóa toDataURL/toBlob!</code></pre>
+
+        <table>
+          <thead><tr><th>File Frontend gọi VM</th><th>Hàm VM được gọi</th><th>Mục đích sử dụng</th></tr></thead>
+          <tbody>
+            <tr><td><a href="frontend/src/components/LayoutWrapper.tsx"><code>LayoutWrapper.tsx:47</code></a></td><td><code>&lt;script src="/secure-reader-vm.js"&gt;</code></td><td>Tải và khởi chạy Obscura VM một lần duy nhất cho toàn ứng dụng.</td></tr>
+            <tr><td><a href="frontend/src/lib/api.ts"><code>lib/api.ts:223</code></a></td><td><code>getFingerprint()</code>, <code>signRequest()</code>, <code>decryptChapter()</code></td><td>Lấy vân tay + kiểm tra hook native, ký Anti-Bot và giải mã chương văn bản T24C.</td></tr>
+            <tr><td><a href="frontend/src/components/nettrom/chuong/secure-chapter-reader.tsx"><code>secure-chapter-reader.tsx:524</code></a></td><td><code>decryptToCanvas(canvas, img, h, w, K_session)</code></td><td>Giải bọc khóa phiên <code>K_session</code>, đảo Ma trận 2D vẽ lên Canvas và khóa xuất ảnh.</td></tr>
+            <tr><td><a href="frontend/src/components/nettrom/dashboard/chapter-editor.tsx"><code>chapter-editor.tsx:224</code></a></td><td><code>decryptToCanvas(fullCanvas, img, h, w, seed)</code></td><td>Giải mã trang ảnh khi Admin/Author mở tab <b>Xem ảnh</b> để sắp xếp thứ tự trang.</td></tr>
+            <tr><td><a href="frontend/src/app/(nettrom)/bao-mat/page.tsx"><code>app/(nettrom)/bao-mat/page.tsx:61</code></a></td><td><code>getFingerprint()</code></td><td>Hiển thị vân tay thiết bị, <code>botScore</code> và cờ phát hiện trực tiếp tại trang giám sát <code>/bao-mat</code>.</td></tr>
+          </tbody>
+        </table>
       </div>
 
       <div class="accent warning">
