@@ -20,6 +20,7 @@ export {
   moderateAdminComment,
   reorderDashboardChapterPages,
   resetAdminAntiBotCache,
+  unblockAdminDeviceFingerprint,
   resetAdminUserPassword,
   resetAdminUserSession,
   saveDashboardChapter,

@@ -168,6 +168,11 @@ public class AdminController {
         return ResponseEntity.ok(adminManagementService.resetAntiBotCache());
     }
 
+    @PostMapping("/antibot/unblock-device")
+    public ResponseEntity<?> unblockDeviceFingerprint(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(adminManagementService.unblockDeviceFingerprint(string(body, "fingerprint")));
+    }
+
     private String string(Map<String, Object> body, String key) {
         Object value = body.get(key);
         return value == null ? "" : value.toString();

@@ -49,6 +49,7 @@ import {
   resetAdminAntiBotCache,
   resetAdminUserPassword,
   resetAdminUserSession,
+  unblockAdminDeviceFingerprint,
   updateAdminCategory,
   updateAdminUserRole,
   updateAdminUserStatus,
@@ -1460,6 +1461,9 @@ export function ActivityPanel() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [resettingCache, setResettingCache] = useState(false);
+  const [manualFingerprint, setManualFingerprint] = useState("");
+  const [unblockingFp, setUnblockingFp] = useState<string | null>(null);
+  const [pendingUnblockFp, setPendingUnblockFp] = useState<string | null>(null);
   const [auditPage, setAuditPage] = useState(1);
   const [botPage, setBotPage] = useState(1);
   const LOGS_PER_PAGE = 10;
@@ -1486,13 +1490,42 @@ export function ActivityPanel() {
     setNotice("");
     try {
       const result = await resetAdminAntiBotCache();
-      setNotice(result.message || "Đã làm mới bộ nhớ đệm chống replay.");
+      setNotice(result.message || "Đã làm mới bộ nhớ đệm chống bot & gỡ toàn bộ thiết bị cách ly.");
       await loadActivity();
     } catch (resetError) {
       setError(getDashboardErrorMessage(resetError, "Không thể xóa cache chống bot."));
     } finally {
       setResettingCache(false);
     }
+  };
+
+  const executeUnblockDevice = async (fingerprint: string) => {
+    const trimmed = fingerprint.trim();
+    if (!trimmed) {
+      setError("Vui lòng nhập mã vân tay thiết bị cần gỡ chặn.");
+      return;
+    }
+    setUnblockingFp(trimmed);
+    setError("");
+    setNotice("");
+    try {
+      const result = await unblockAdminDeviceFingerprint(trimmed);
+      setNotice(result.message || `Đã gỡ chặn thiết bị ${trimmed}.`);
+      setManualFingerprint("");
+      setPendingUnblockFp(null);
+      await loadActivity();
+    } catch (unblockError) {
+      setError(getDashboardErrorMessage(unblockError, "Không thể gỡ chặn vân tay thiết bị."));
+      setPendingUnblockFp(null);
+    } finally {
+      setUnblockingFp(null);
+    }
+  };
+
+  const formatRemain = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return m > 0 ? `${m}p ${s.toString().padStart(2, "0")}s` : `${s}s`;
   };
 
   if (loading && !activity) return <LoadingState label="Đang tải nhật ký và thống kê..." />;
@@ -1502,10 +1535,12 @@ export function ActivityPanel() {
 
   const stats = activity?.stats;
   const recentLogs = stats?.recentLogs || [];
+  const blockedDevices = stats?.blockedDevices || [];
+  const blockedFpSet = new Set(blockedDevices.map((d) => d.fingerprint));
   const metricCards = [
     { label: "Tổng yêu cầu", value: stats?.totalRequests ?? 0, icon: ActivityIcon, color: "text-white" },
     { label: "Yêu cầu bị chặn", value: stats?.blockedBots ?? 0, icon: Ban, color: "text-rose-400" },
-    { label: "Yêu cầu hợp lệ", value: stats?.allowedRequests ?? 0, icon: ShieldCheck, color: "text-emerald-400" },
+    { label: "Thiết bị đang cách ly", value: blockedDevices.length, icon: Lock, color: blockedDevices.length > 0 ? "text-amber-400" : "text-emerald-400" },
     {
       label: "Tỷ lệ chặn",
       value: `${Number(stats?.blockRatePercent ?? 0).toFixed(1)}%`,
@@ -1556,6 +1591,97 @@ export function ActivityPanel() {
           );
         })}
       </div>
+
+      <DashboardPanel>
+        <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2">
+            <Unlock className="h-4 w-4 text-amber-400" aria-hidden="true" />
+            <div>
+              <h3 className="text-sm font-bold text-white">
+                Thiết bị đang bị cách ly theo vân tay ({blockedDevices.length})
+              </h3>
+              <p className="text-xs text-neutral-500">
+                Gỡ chặn từng vân tay thiết bị để thiết bị đó có thể đọc truyện lại ngay lập tức.
+              </p>
+            </div>
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (manualFingerprint.trim()) setPendingUnblockFp(manualFingerprint.trim());
+            }}
+            className="flex w-full items-center gap-2 sm:w-auto"
+          >
+            <Input
+              value={manualFingerprint}
+              onChange={(e) => setManualFingerprint(e.target.value)}
+              placeholder="Dán mã vân tay thiết bị..."
+              className="h-8 w-full font-mono text-xs sm:w-64"
+              disabled={unblockingFp !== null}
+            />
+            <Button
+              type="submit"
+              variant="outline"
+              size="sm"
+              disabled={!manualFingerprint.trim() || unblockingFp !== null}
+              className="shrink-0 text-emerald-400"
+            >
+              <Unlock aria-hidden="true" />
+              Gỡ chặn
+            </Button>
+          </form>
+        </div>
+
+        {blockedDevices.length > 0 ? (
+          <div className="overflow-hidden rounded-xl border border-amber-500/30 bg-amber-950/10">
+            <table className="w-full table-fixed border-collapse text-left text-xs">
+              <thead className="border-b border-neutral-800 bg-neutral-900/80 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                <tr>
+                  <th scope="col" className="w-[56%] px-3 py-2.5">Mã vân tay thiết bị (Fingerprint)</th>
+                  <th scope="col" className="w-[22%] px-3 py-2.5">Thời gian chặn còn lại</th>
+                  <th scope="col" className="w-[22%] px-3 py-2.5 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-800/80">
+                {blockedDevices.map((item) => {
+                  const busy = unblockingFp === item.fingerprint;
+                  return (
+                    <tr key={item.fingerprint} className="align-middle hover:bg-neutral-900/60">
+                      <td className="px-3 py-2.5 font-mono text-amber-300">
+                        <span className="block truncate" title={item.fingerprint}>{item.fingerprint}</span>
+                      </td>
+                      <td className="px-3 py-2.5 font-semibold text-rose-400">
+                        Còn {formatRemain(item.remainingSeconds)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={busy || unblockingFp !== null}
+                          onClick={() => setPendingUnblockFp(item.fingerprint)}
+                          className="text-emerald-400"
+                        >
+                          {busy ? (
+                            <LoaderCircle className="animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Unlock aria-hidden="true" />
+                          )}
+                          Reset vân tay
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs text-neutral-400">
+            Hiện không có thiết bị nào đang bị cách ly 15 phút.
+          </p>
+        )}
+      </DashboardPanel>
 
       <DashboardPanel>
         <div className="mb-4 flex items-center gap-2">
@@ -1641,11 +1767,13 @@ export function ActivityPanel() {
               <caption className="sr-only">Nhật ký yêu cầu chống bot gần đây</caption>
               <thead className="border-b border-neutral-800 bg-neutral-900/70 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
                 <tr>
-                  <th scope="col" className="w-[18%] px-3 py-3">Thời gian</th>
-                  <th scope="col" className="w-[16%] px-3 py-3">IP</th>
-                  <th scope="col" className="w-[12%] px-3 py-3">Điểm bot</th>
-                  <th scope="col" className="w-[12%] px-3 py-3">Kết quả</th>
-                  <th scope="col" className="w-[42%] px-3 py-3">Lý do / cờ phát hiện</th>
+                  <th scope="col" className="w-[14%] px-3 py-3">Thời gian</th>
+                  <th scope="col" className="w-[18%] px-3 py-3">Vân tay thiết bị</th>
+                  <th scope="col" className="w-[12%] px-3 py-3">IP</th>
+                  <th scope="col" className="w-[8%] px-3 py-3">Điểm</th>
+                  <th scope="col" className="w-[10%] px-3 py-3">Kết quả</th>
+                  <th scope="col" className="w-[26%] px-3 py-3">Lý do / cờ phát hiện</th>
+                  <th scope="col" className="w-[12%] px-3 py-3 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-800/80">
@@ -1654,12 +1782,26 @@ export function ActivityPanel() {
                     (Math.min(botPage, Math.max(1, Math.ceil(recentLogs.length / LOGS_PER_PAGE))) - 1) * LOGS_PER_PAGE,
                     Math.min(botPage, Math.max(1, Math.ceil(recentLogs.length / LOGS_PER_PAGE))) * LOGS_PER_PAGE,
                   )
-                  .map((log) => (
+                  .map((log) => {
+                    const fp = log.fingerprint?.trim() || "";
+                    const isQuarantined = Boolean(fp && blockedFpSet.has(fp));
+                    const canReset = Boolean(fp && fp !== "unknown" && (isQuarantined || !log.allowed));
+                    return (
                   <tr key={log.id} className="align-top transition-colors hover:bg-neutral-900/60">
                     <td className="px-3 py-3 text-neutral-400">
                       <span className="block truncate" title={formatDashboardDate(log.createdAt)}>
                         {formatDashboardDate(log.createdAt)}
                       </span>
+                    </td>
+                    <td className="px-3 py-3 font-mono text-neutral-300">
+                      <span className="block truncate" title={fp || undefined}>
+                        {fp || "—"}
+                      </span>
+                      {isQuarantined ? (
+                        <span className="mt-1 inline-block rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                          Đang cách ly
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-3 py-3 font-mono text-neutral-400">
                       <span className="block truncate" title={log.ipAddress || undefined}>
@@ -1677,8 +1819,27 @@ export function ActivityPanel() {
                         {[log.blockReason, log.flags].filter(Boolean).join(" · ") || "—"}
                       </p>
                     </td>
+                    <td className="px-3 py-3 text-right">
+                      {canReset ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={unblockingFp !== null}
+                          onClick={() => setPendingUnblockFp(fp)}
+                          className="h-7 px-2 text-[11px] text-emerald-400"
+                          title="Gỡ chặn vân tay thiết bị này"
+                        >
+                          <Unlock className="h-3 w-3" aria-hidden="true" />
+                          Gỡ chặn
+                        </Button>
+                      ) : (
+                        <span className="text-neutral-600">—</span>
+                      )}
+                    </td>
                   </tr>
-                ))}
+                    );
+                  })}
               </tbody>
             </table>
           </div>
@@ -1694,6 +1855,22 @@ export function ActivityPanel() {
           />
         ) : null}
       </DashboardPanel>
+
+      <DashboardConfirmModal
+        open={pendingUnblockFp !== null}
+        title="Gỡ chặn vân tay thiết bị này?"
+        description={
+          pendingUnblockFp
+            ? `Vân tay thiết bị "${pendingUnblockFp}" sẽ được xóa khỏi danh sách cách ly 15 phút và có thể đọc chương trở lại ngay lập tức.`
+            : ""
+        }
+        confirmLabel="Xác nhận gỡ chặn"
+        busy={unblockingFp !== null}
+        onConfirm={() => {
+          if (pendingUnblockFp) void executeUnblockDevice(pendingUnblockFp);
+        }}
+        onCancel={() => setPendingUnblockFp(null)}
+      />
     </div>
   );
 }

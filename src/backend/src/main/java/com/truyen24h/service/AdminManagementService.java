@@ -21,6 +21,7 @@ import com.truyen24h.repository.ReadingHistoryRepository;
 import com.truyen24h.repository.ReadingProgressRepository;
 import com.truyen24h.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -285,11 +286,13 @@ public class AdminManagementService {
         long totalLogs = fingerprintLogRepository.count();
         long blockedCount = fingerprintLogRepository.countByAllowedFalse();
         List<DeviceFingerprintLog> recentLogs = fingerprintLogRepository.findTop50ByOrderByCreatedAtDesc();
+        List<Map<String, Object>> blockedDevices = antiBotSecurityService.getBlockedDevicesSnapshot();
         return Map.of(
                 "totalRequests", totalLogs,
                 "blockedBots", blockedCount,
                 "allowedRequests", totalLogs - blockedCount,
                 "blockRatePercent", totalLogs > 0 ? blockedCount * 100.0 / totalLogs : 0,
+                "blockedDevices", blockedDevices,
                 "recentLogs", recentLogs
         );
     }
@@ -301,7 +304,25 @@ public class AdminManagementService {
         return Map.of(
                 "success", true,
                 "clearedEntries", cleared,
-                "message", "Đã làm mới bộ nhớ đệm chống replay (" + cleared + " nonce)"
+                "message", "Đã làm mới bộ nhớ đệm chống bot & gỡ toàn bộ thiết bị cách ly (" + cleared + " mục)"
+        );
+    }
+
+    @Transactional
+    public Map<String, Object> unblockDeviceFingerprint(String fingerprint) {
+        if (fingerprint == null || fingerprint.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng cung cấp mã vân tay thiết bị cần gỡ chặn");
+        }
+        String trimmed = fingerprint.trim();
+        boolean wasBlocked = antiBotSecurityService.unblockDevice(trimmed);
+        auditService.record("ANTIBOT_DEVICE_UNBLOCK", "DEVICE", trimmed, Map.of("wasBlocked", wasBlocked));
+        return Map.of(
+                "success", true,
+                "fingerprint", trimmed,
+                "wasBlocked", wasBlocked,
+                "message", wasBlocked
+                        ? "Đã gỡ chặn vân tay thiết bị thành công. Thiết bị có thể đọc truyện bình thường trở lại."
+                        : "Vân tay thiết bị này hiện không nằm trong danh sách bị cách ly (đã reset an toàn)."
         );
     }
 

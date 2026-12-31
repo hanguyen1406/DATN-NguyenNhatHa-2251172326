@@ -323,6 +323,25 @@ export async function resetAdminAntiBotCache(): Promise<{
   return unwrapObject<{ message: string; clearedEntries: number }>(data);
 }
 
+export async function unblockAdminDeviceFingerprint(
+  fingerprint: string,
+): Promise<{
+  success: boolean;
+  fingerprint: string;
+  wasBlocked: boolean;
+  message: string;
+}> {
+  const { data } = await axios.post<unknown>("/api/admin/antibot/unblock-device", {
+    fingerprint,
+  });
+  return unwrapObject<{
+    success: boolean;
+    fingerprint: string;
+    wasBlocked: boolean;
+    message: string;
+  }>(data);
+}
+
 export async function getAdminComments(
   status: CommentStatus,
 ): Promise<AdminComment[]> {

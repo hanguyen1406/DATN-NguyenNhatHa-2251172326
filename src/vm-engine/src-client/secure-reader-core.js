@@ -165,32 +165,95 @@
       }
     }
 
-    // Automation globals detection
+    // Automation globals & environment integrity detection
     if (typeof window !== 'undefined') {
-      if (window.__nightmare || window.callPhantom || window._phantom || window.__selenium_evaluate) {
+      var uaStr = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+      var isMobileUa = /mobile|android|iphone|ipad/i.test(uaStr);
+
+      if (/HeadlessChrome|PhantomJS|Playwright|Puppeteer/i.test(uaStr)) {
+        botScore += 60;
+        flags.push('headless_user_agent');
+      }
+      if (!isMobileUa && /Chrome\//i.test(uaStr) && !/Edg\/|OPR\/|Firefox\//i.test(uaStr) && typeof window.chrome === 'undefined') {
+        botScore += 25;
+        flags.push('missing_window_chrome');
+      }
+
+      if (
+        window.__nightmare ||
+        window.callPhantom ||
+        window._phantom ||
+        window.__selenium_evaluate ||
+        window.__playwright ||
+        window.__pw_manual ||
+        window.__puppeteer_evaluation_script__ ||
+        window._Selenium_IDE_Recorder ||
+        window.domAutomation ||
+        window.domAutomationController
+      ) {
         botScore += 90;
         flags.push('automation_globals');
       }
-      if (window.document && window.document.__webdriver_evaluate) {
+      if (window.document && (window.document.__webdriver_evaluate || window.document.__selenium_unwrapped || window.document.__fxdriver_evaluate)) {
         botScore += 90;
         flags.push('doc_webdriver');
       }
-      if (window.outerWidth === 0 && window.outerHeight === 0) {
-        botScore += 40;
-        flags.push('zero_window');
-      }
 
-      // Extension / Monkey-patch integrity checks (detects hooked pushState / Canvas APIs)
+      // ChromeDriver / CDP injected $cdc_ / cdc_ marker scan
       try {
-        if (window.history && typeof window.history.pushState === 'function') {
-          var psStr = Function.prototype.toString.call(window.history.pushState);
-          if (psStr.indexOf('[native code]') === -1) {
-            botScore += 35;
-            flags.push('native_hook_pushState');
+        var docKeys = window.document ? Object.keys(window.document) : [];
+        for (var dk = 0; dk < docKeys.length; dk++) {
+          if (/^\$?cdc_/.test(docKeys[dk])) {
+            botScore += 75;
+            flags.push('cdp_cdc_artifact');
+            break;
           }
         }
       } catch (e) {}
 
+      // Viewport & screen geometry anomalies
+      if (window.outerWidth === 0 && window.outerHeight === 0) {
+        botScore += 40;
+        flags.push('zero_window');
+      }
+      if (
+        typeof document !== 'undefined' &&
+        typeof document.visibilityState === 'string' &&
+        document.visibilityState === 'visible' &&
+        (window.innerWidth === 0 || window.innerHeight === 0)
+      ) {
+        botScore += 35;
+        flags.push('zero_viewport_geometry');
+      }
+      if (typeof screen !== 'undefined') {
+        if (screen.width === 0 || screen.height === 0) {
+          botScore += 40;
+          flags.push('zero_screen_size');
+        } else if (screen.availWidth > screen.width || screen.availHeight > screen.height) {
+          botScore += 25;
+          flags.push('spoofed_screen_metrics');
+        }
+      }
+      if (typeof window.devicePixelRatio === 'number' && window.devicePixelRatio <= 0) {
+        botScore += 25;
+        flags.push('invalid_dpr');
+      }
+      if (typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 0) {
+        botScore += 25;
+        flags.push('invalid_hardware_concurrency');
+      }
+
+      // Detect Function.prototype.toString tampering used by stealth scripts
+      try {
+        var fnToStr = Function.prototype.toString.call(Function.prototype.toString);
+        if (fnToStr.indexOf('[native code]') === -1) {
+          botScore += 40;
+          flags.push('tampered_function_tostring');
+        }
+      } catch (e) {}
+
+      // Extension / Monkey-patch integrity checks (Canvas APIs only; skip history.pushState
+      // because Next.js App Router & nextjs-toploader legitimately wrap pushState for SPA routing)
       try {
         var canvasCtor = window.HTMLCanvasElement;
         if (canvasCtor && canvasCtor.prototype) {
@@ -213,21 +276,37 @@
 
       try {
         var ctx2dCtor = window.CanvasRenderingContext2D;
-        if (ctx2dCtor && ctx2dCtor.prototype && typeof ctx2dCtor.prototype.putImageData === 'function') {
-          var pidStr = Function.prototype.toString.call(ctx2dCtor.prototype.putImageData);
-          if (pidStr.indexOf('[native code]') === -1) {
-            botScore += 35;
-            flags.push('native_hook_putImageData');
+        if (ctx2dCtor && ctx2dCtor.prototype) {
+          if (typeof ctx2dCtor.prototype.putImageData === 'function') {
+            var pidStr = Function.prototype.toString.call(ctx2dCtor.prototype.putImageData);
+            if (pidStr.indexOf('[native code]') === -1) {
+              botScore += 35;
+              flags.push('native_hook_putImageData');
+            }
+          }
+          if (typeof ctx2dCtor.prototype.getImageData === 'function') {
+            var gidStr = Function.prototype.toString.call(ctx2dCtor.prototype.getImageData);
+            if (gidStr.indexOf('[native code]') === -1) {
+              botScore += 35;
+              flags.push('native_hook_getImageData');
+            }
           }
         }
       } catch (e) {}
 
-      // Behavioral telemetry flags (synthetic auto-scroll / untrusted programmatic clicks)
-      if (behaviorTelemetry.syntheticScrollCount >= 4) {
+      // Behavioral telemetry flags (auto-scroll / hyper-velocity / robotic cadence / static or robotic mouse / untrusted clicks)
+      var scrollEval = evaluateScrollBehavior();
+      if (scrollEval.flags.length > 0) {
+        botScore += scrollEval.score;
+        for (var sf = 0; sf < scrollEval.flags.length; sf++) {
+          flags.push(scrollEval.flags[sf]);
+        }
+      }
+      if (behaviorTelemetry.syntheticScrollCount >= 25) {
         botScore += 30;
         flags.push('synthetic_scroll_detected');
       }
-      if (behaviorTelemetry.untrustedClickCount >= 2) {
+      if (behaviorTelemetry.untrustedClickCount >= 3) {
         botScore += 25;
         flags.push('untrusted_click_detected');
       }
@@ -335,29 +414,205 @@
     }
   }
 
-  // Behavioral telemetry tracker (runs inside VM to detect Auto-Scroll & untrusted clicks)
+  // Behavioral telemetry tracker (runs inside VM to detect Auto-Scroll, static mouse & robotic pointer)
   var behaviorTelemetry = {
     lastRealInputAt: 0,
     syntheticScrollCount: 0,
-    untrustedClickCount: 0
+    untrustedClickCount: 0,
+    untrustedPointerCount: 0,
+    trustedWheelCount: 0,
+    trustedKeyCount: 0,
+    touchEventCount: 0,
+    mouseMoveCount: 0,
+    mouseDistancePx: 0,
+    mouseDirectionChanges: 0,
+    lastMouseX: null,
+    lastMouseY: null,
+    lastMouseDx: 0,
+    lastMouseDy: 0,
+    lastMouseMoveAt: 0,
+    totalDownScrollPx: 0,
+    downScrollStepCount: 0,
+    lastScrollY: 0,
+    lastScrollAt: 0,
+    lastUnassistedDy: 0,
+    unassistedDownPx: 0,
+    unassistedStepCount: 0,
+    roboticStepCount: 0,
+    fastVelocityStreak: 0,
+    maxVelocityPxPerSec: 0
   };
+
+  function evaluateScrollBehavior() {
+    var sFlags = [];
+    var sScore = 0;
+    var isMobileDevice = false;
+    try {
+      var uaCheck = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+      isMobileDevice = /mobile|android|iphone|ipad/i.test(uaCheck) || behaviorTelemetry.touchEventCount > 0;
+    } catch (e) {}
+
+    // 1. Auto-scroll without real wheel/touch/pointerdown/keydown input (catches both fast & random-delay extensions)
+    if (behaviorTelemetry.unassistedDownPx >= 1800 && behaviorTelemetry.unassistedStepCount >= 6) {
+      sFlags.push('no_input_scroll_sweep');
+      sScore += 40;
+    }
+    // 2. Sustained superhuman scroll velocity (> 4500 px/s across >= 6 consecutive downward steps)
+    if (behaviorTelemetry.fastVelocityStreak >= 6) {
+      sFlags.push('hyper_scroll_velocity');
+      sScore += 35;
+    }
+    // 3. Fixed pixel step cadence without real input (catches extensions using random sleep + fixed scrollBy(0, step))
+    if (behaviorTelemetry.roboticStepCount >= 8) {
+      sFlags.push('robotic_scroll_cadence');
+      sScore += 35;
+    }
+    // 4. Synthetic mouse/pointer events dispatched by script/extension (isTrusted === false)
+    if (behaviorTelemetry.untrustedPointerCount >= 3) {
+      sFlags.push('untrusted_pointer_events');
+      sScore += 45;
+    }
+    // 5. Desktop scrolling deeply with zero mouse movement (strong signal for headless/extension auto-scroll)
+    if (!isMobileDevice) {
+      if (
+        behaviorTelemetry.totalDownScrollPx >= 2000 &&
+        behaviorTelemetry.downScrollStepCount >= 6 &&
+        behaviorTelemetry.mouseDistancePx < 15 &&
+        (behaviorTelemetry.unassistedDownPx >= 1200 || (behaviorTelemetry.trustedWheelCount === 0 && behaviorTelemetry.trustedKeyCount === 0))
+      ) {
+        sFlags.push('no_mouse_movement_scroll');
+        sScore += 45;
+      } else if (
+        behaviorTelemetry.totalDownScrollPx >= 4500 &&
+        behaviorTelemetry.downScrollStepCount >= 12 &&
+        behaviorTelemetry.mouseMoveCount === 0
+      ) {
+        // Moderate signal alone (avoids blocking legitimate wheel/keyboard-only desktop readers),
+        // but triggers quarantine when combined with any environment/pace anomaly.
+        sFlags.push('static_mouse_prolonged_scroll');
+        sScore += 25;
+      }
+      // 6. Perfectly collinear robotic mouse movement (zero human micro-jitter across >= 20 samples & >= 300px)
+      if (
+        behaviorTelemetry.mouseMoveCount >= 20 &&
+        behaviorTelemetry.mouseDistancePx >= 300 &&
+        behaviorTelemetry.mouseDirectionChanges === 0
+      ) {
+        sFlags.push('robotic_linear_mouse');
+        sScore += 35;
+      }
+    }
+
+    return {
+      suspicious: sScore >= 35,
+      score: sScore,
+      flags: sFlags,
+      unassistedDownPx: Math.round(behaviorTelemetry.unassistedDownPx),
+      maxVelocityPxPerSec: Math.round(behaviorTelemetry.maxVelocityPxPerSec),
+      mouseMoveCount: behaviorTelemetry.mouseMoveCount,
+      mouseDistancePx: Math.round(behaviorTelemetry.mouseDistancePx)
+    };
+  }
 
   try {
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      behaviorTelemetry.lastScrollY = typeof window.scrollY === 'number' ? window.scrollY : 0;
       var markRealInput = function(e) {
         if (e && e.isTrusted === true) {
           behaviorTelemetry.lastRealInputAt = Date.now();
           behaviorTelemetry.syntheticScrollCount = 0;
+          behaviorTelemetry.unassistedDownPx = 0;
+          behaviorTelemetry.unassistedStepCount = 0;
+          behaviorTelemetry.roboticStepCount = 0;
+          behaviorTelemetry.fastVelocityStreak = 0;
+          var evType = typeof e.type === 'string' ? e.type : '';
+          if (evType === 'wheel') {
+            behaviorTelemetry.trustedWheelCount += 1;
+          } else if (evType === 'keydown') {
+            behaviorTelemetry.trustedKeyCount += 1;
+          } else if (evType === 'touchmove' || evType === 'touchstart') {
+            behaviorTelemetry.touchEventCount += 1;
+          }
         }
       };
+      var trackPointerMove = function(e) {
+        if (!e) return;
+        if (e.isTrusted === false) {
+          behaviorTelemetry.untrustedPointerCount += 1;
+          return;
+        }
+        if (typeof e.pointerType === 'string' && e.pointerType === 'touch') {
+          behaviorTelemetry.touchEventCount += 1;
+          return;
+        }
+        var x = typeof e.clientX === 'number' ? e.clientX : null;
+        var y = typeof e.clientY === 'number' ? e.clientY : null;
+        if (x === null || y === null) return;
+        behaviorTelemetry.mouseMoveCount += 1;
+        behaviorTelemetry.lastMouseMoveAt = Date.now();
+        if (behaviorTelemetry.lastMouseX !== null && behaviorTelemetry.lastMouseY !== null) {
+          var dx = x - behaviorTelemetry.lastMouseX;
+          var dy = y - behaviorTelemetry.lastMouseY;
+          var dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist > 0.5) {
+            behaviorTelemetry.mouseDistancePx += dist;
+            if (behaviorTelemetry.lastMouseDx !== 0 || behaviorTelemetry.lastMouseDy !== 0) {
+              var cross = Math.abs(dx * behaviorTelemetry.lastMouseDy - dy * behaviorTelemetry.lastMouseDx);
+              var prevLen = Math.sqrt(behaviorTelemetry.lastMouseDx * behaviorTelemetry.lastMouseDx + behaviorTelemetry.lastMouseDy * behaviorTelemetry.lastMouseDy);
+              if (prevLen > 0.5 && (cross / (dist * prevLen)) > 0.08) {
+                behaviorTelemetry.mouseDirectionChanges += 1;
+              }
+            }
+            behaviorTelemetry.lastMouseDx = dx;
+            behaviorTelemetry.lastMouseDy = dy;
+          }
+        }
+        behaviorTelemetry.lastMouseX = x;
+        behaviorTelemetry.lastMouseY = y;
+      };
       window.addEventListener('wheel', markRealInput, { passive: true, capture: true });
+      window.addEventListener('touchstart', markRealInput, { passive: true, capture: true });
       window.addEventListener('touchmove', markRealInput, { passive: true, capture: true });
+      window.addEventListener('pointerdown', markRealInput, { passive: true, capture: true });
+      window.addEventListener('mousedown', markRealInput, { passive: true, capture: true });
       window.addEventListener('keydown', markRealInput, { passive: true, capture: true });
+      window.addEventListener('mousemove', trackPointerMove, { passive: true, capture: true });
       window.addEventListener('scroll', function() {
         var now = Date.now();
-        if (now - behaviorTelemetry.lastRealInputAt > 1200) {
+        var curY = typeof window.scrollY === 'number' ? window.scrollY : 0;
+        var dy = curY - behaviorTelemetry.lastScrollY;
+        var dt = behaviorTelemetry.lastScrollAt > 0 ? (now - behaviorTelemetry.lastScrollAt) : 0;
+        var hasRecentRealInput = behaviorTelemetry.lastRealInputAt > 0 && (now - behaviorTelemetry.lastRealInputAt <= 1600);
+
+        if (dy > 40) {
+          behaviorTelemetry.totalDownScrollPx += dy;
+          behaviorTelemetry.downScrollStepCount += 1;
+          if (!hasRecentRealInput) {
+            behaviorTelemetry.unassistedDownPx += dy;
+            behaviorTelemetry.unassistedStepCount += 1;
+            if (behaviorTelemetry.lastUnassistedDy > 0 && Math.abs(dy - behaviorTelemetry.lastUnassistedDy) <= 10) {
+              behaviorTelemetry.roboticStepCount += 1;
+            }
+            behaviorTelemetry.lastUnassistedDy = dy;
+          }
+          if (dt > 5 && dt < 2000) {
+            var vel = (dy * 1000) / dt;
+            if (vel > behaviorTelemetry.maxVelocityPxPerSec) {
+              behaviorTelemetry.maxVelocityPxPerSec = vel;
+            }
+            if (vel > 4500 && !hasRecentRealInput) {
+              behaviorTelemetry.fastVelocityStreak += 1;
+            } else if (vel < 2000) {
+              behaviorTelemetry.fastVelocityStreak = 0;
+            }
+          }
+        }
+
+        if (behaviorTelemetry.lastRealInputAt > 0 && now - behaviorTelemetry.lastRealInputAt > 2500) {
           behaviorTelemetry.syntheticScrollCount += 1;
         }
+        behaviorTelemetry.lastScrollY = curY;
+        behaviorTelemetry.lastScrollAt = now;
       }, { passive: true, capture: true });
       window.addEventListener('click', function(e) {
         if (e && e.isTrusted === false) {
@@ -635,8 +890,9 @@
 
   // Export to global scope
   var SecurityAPI = {
-    version: '3.1.0',
+    version: '3.2.0',
     getFingerprint: collectFingerprint,
+    getScrollAnomaly: evaluateScrollBehavior,
     signRequest: signReaderRequest,
     unwrapSessionSeed: unwrapSessionSeed,
     decryptToCanvas: decryptToCanvas,

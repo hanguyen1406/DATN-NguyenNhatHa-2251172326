@@ -103,6 +103,51 @@ export default function SecureChapterReader({
     return () => controller.abort();
   }, [chapterId, previewRequested, reader.data]);
 
+  const [scrollBlockedReason, setScrollBlockedReason] = useState<string>("");
+
+  // Live mid-chapter scroll anomaly monitor (catches both fast & randomized-delay auto-scroll extensions)
+  useEffect(() => {
+    if (!reader.data || previewRequested || scrollBlockedReason) return;
+    let reported = false;
+    const interval = window.setInterval(() => {
+      if (reported) return;
+      const vmCore =
+        typeof window !== "undefined" ? window.__TRUYEN24H_VM_CORE__ : undefined;
+      if (!vmCore || typeof vmCore.getScrollAnomaly !== "function") return;
+      const anomaly = vmCore.getScrollAnomaly();
+      if (!anomaly || !anomaly.suspicious) return;
+
+      reported = true;
+      // Immediately wipe all decoded canvases currently in DOM so scraper cannot export pixels
+      if (articleRef.current) {
+        articleRef.current.querySelectorAll("canvas").forEach((c) => {
+          c.width = 0;
+          c.height = 0;
+        });
+      }
+      setScrollBlockedReason(
+        "Phát hiện hành vi tự động cuộn hoặc trích xuất bất thường trên thiết bị. Thiết bị đã bị tạm khóa 15 phút để bảo vệ nội dung.",
+      );
+
+      try {
+        const fp = vmCore.getFingerprint();
+        const ts = Date.now();
+        const nonce =
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `${ts}-${Math.random().toString(36).slice(2, 14)}-000000`;
+        const signed = vmCore.signRequest(chapterId, ts, nonce, fp);
+        void AppApi.Reader.reportBehaviorAnomaly({
+          chapterId,
+          ...signed,
+        }).catch(() => undefined);
+      } catch {
+        // Ignore client reporting error; UI is already locked and canvases wiped
+      }
+    }, 1800);
+    return () => window.clearInterval(interval);
+  }, [chapterId, previewRequested, reader.data, scrollBlockedReason]);
+
   const currentIndex = useMemo(
     () =>
       detail?.chapters.findIndex(
@@ -134,6 +179,28 @@ export default function SecureChapterReader({
 
   if (authLoading) {
     return <ReaderLoading message="Đang kiểm tra phiên đăng nhập..." />;
+  }
+
+  if (scrollBlockedReason) {
+    return (
+      <div className="container flex min-h-[420px] flex-col items-center justify-center px-4 text-center">
+        <div className="mb-5 flex size-16 items-center justify-center rounded-full bg-rose-500/15 text-rose-400">
+          <LockKeyhole size={30} />
+        </div>
+        <h1 className="mb-2 text-2xl font-bold text-foreground">
+          Tạm khóa phiên đọc bảo mật
+        </h1>
+        <p className="mb-6 max-w-xl text-sm leading-6 text-muted-foreground">
+          {scrollBlockedReason}
+        </p>
+        <Link
+          className="rounded-lg border border-border px-5 py-2.5 font-semibold text-foreground transition hover:bg-muted"
+          href={Constants.Routes.nettrom.index}
+        >
+          Về trang chủ
+        </Link>
+      </div>
+    );
   }
 
   if (error) {

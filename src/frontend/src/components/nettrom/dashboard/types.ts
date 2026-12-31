@@ -189,11 +189,18 @@ export interface AntiBotLog {
   createdAt?: string;
 }
 
+export interface BlockedDeviceEntry {
+  fingerprint: string;
+  blockedUntil: number;
+  remainingSeconds: number;
+}
+
 export interface AntiBotStatsData {
   totalRequests: number;
   blockedBots: number;
   allowedRequests: number;
   blockRatePercent: number;
+  blockedDevices?: BlockedDeviceEntry[];
   recentLogs?: AntiBotLog[];
 }
 

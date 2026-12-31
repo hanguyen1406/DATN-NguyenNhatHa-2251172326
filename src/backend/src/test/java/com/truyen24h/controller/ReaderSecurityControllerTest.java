@@ -2,6 +2,7 @@ package com.truyen24h.controller;
 
 import com.truyen24h.dto.VerifySignatureRequest;
 import com.truyen24h.model.User;
+import com.truyen24h.service.AntiBotSecurityService;
 import com.truyen24h.service.ChapterAccessService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,13 +29,16 @@ class ReaderSecurityControllerTest {
     private ChapterAccessService chapterAccessService;
 
     @Mock
+    private AntiBotSecurityService antiBotSecurityService;
+
+    @Mock
     private Authentication authentication;
 
     private ReaderSecurityController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new ReaderSecurityController(chapterAccessService);
+        controller = new ReaderSecurityController(chapterAccessService, antiBotSecurityService);
     }
 
     @Test

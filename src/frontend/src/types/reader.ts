@@ -40,8 +40,17 @@ export interface ReaderSeedEnvelope {
   sessionTimestamp: number;
 }
 
+export interface ScrollAnomalyReport {
+  suspicious: boolean;
+  score: number;
+  flags: string[];
+  unassistedDownPx: number;
+  maxVelocityPxPerSec: number;
+}
+
 export interface ReaderVmCore {
   getFingerprint(): ReaderFingerprint;
+  getScrollAnomaly?(): ScrollAnomalyReport;
   signRequest(
     chapterId: string,
     timestamp: number,

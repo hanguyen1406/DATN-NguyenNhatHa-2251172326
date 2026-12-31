@@ -48,6 +48,16 @@ export async function verifySession(
   return data;
 }
 
+export async function reportBehaviorAnomaly(
+  payload: ReaderVerificationRequest | Record<string, unknown>,
+): Promise<unknown> {
+  const { data } = await axios.post<unknown>(
+    "/api/reader/report-behavior",
+    payload,
+  );
+  return data;
+}
+
 export async function authorizePreview(
   chapterId: string | number,
   signal?: AbortSignal,

@@ -132,6 +132,16 @@ public class ChapterAccessService {
         if (!"ROLE_ADMIN".equals(user.getRole()) && !allowUserChapterQuota(userHourlyWindows, user.getId(), id, HOURLY_WINDOW_MS, MAX_CHAPTERS_PER_USER_PER_HOUR)) {
             throw ApiException.tooManyRequests("Bạn đã mở quá nhiều chương trong 1 giờ, vui lòng thử lại sau");
         }
+        if (!"ROLE_ADMIN".equals(user.getRole())) {
+            Long mangaId = chapter.getManga() != null ? chapter.getManga().getId() : null;
+            AntiBotSecurityService.VerificationResult longTermCheck =
+                    antiBotSecurityService.evaluateLongTermDeviceBehavior(request, mangaId, user.getId(), remoteAddr, userAgent);
+            if (!longTermCheck.valid()) {
+                throw ApiException.forbidden(
+                        longTermCheck.reason(),
+                        Map.of("verified", false, "message", longTermCheck.reason()));
+            }
+        }
 
         String safeFingerprint = request.getFingerprint();
         String sessionToken = jwtService.generateSessionToken(id, user.getId(), safeFingerprint, user.getAuthVersion());

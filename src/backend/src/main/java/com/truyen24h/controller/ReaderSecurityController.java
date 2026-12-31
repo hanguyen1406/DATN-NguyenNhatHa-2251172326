@@ -2,6 +2,7 @@ package com.truyen24h.controller;
 
 import com.truyen24h.dto.VerifySignatureRequest;
 import com.truyen24h.model.User;
+import com.truyen24h.service.AntiBotSecurityService;
 import com.truyen24h.service.ChapterAccessService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ import java.util.Map;
 public class ReaderSecurityController {
 
     private final ChapterAccessService chapterAccessService;
+    private final AntiBotSecurityService antiBotSecurityService;
 
     @PostMapping("/verify-session")
     public ResponseEntity<?> verifyReaderSession(@RequestBody VerifySignatureRequest request,
@@ -45,5 +47,20 @@ public class ReaderSecurityController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore().cachePrivate())
                 .body(response);
+    }
+
+    @PostMapping("/report-behavior")
+    public ResponseEntity<?> reportBehaviorAnomaly(@RequestBody VerifySignatureRequest request,
+                                                   HttpServletRequest servletRequest) {
+        AntiBotSecurityService.VerificationResult result = antiBotSecurityService.reportBehavioralAnomaly(
+                request,
+                servletRequest.getRemoteAddr(),
+                servletRequest.getHeader("User-Agent"));
+        if (!result.valid()) {
+            return ResponseEntity.status(403)
+                    .cacheControl(CacheControl.noStore().cachePrivate())
+                    .body(Map.of("quarantined", true, "message", result.reason()));
+        }
+        return ResponseEntity.ok(Map.of("quarantined", false, "message", "OK"));
     }
 }

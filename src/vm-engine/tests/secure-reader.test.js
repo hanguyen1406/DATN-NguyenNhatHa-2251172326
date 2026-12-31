@@ -155,7 +155,7 @@ test.before(async () => {
 });
 
 test('1. VM bundle exposes SecurityAPI and generates valid SHA-256 fingerprint', () => {
-  assert.equal(vmCore.version, '3.1.0');
+  assert.equal(vmCore.version, '3.2.0');
   const fp = vmCore.getFingerprint();
   assert.match(fp.fingerprint, /^[a-f0-9]{64}$/);
   assert.equal(typeof fp.botScore, 'number');
@@ -356,7 +356,7 @@ test('7. K_session envelope unwraps matrixSeed inside VM and decrypts 2D image i
   }
 });
 
-test('8. collectFingerprint detects hooked pushState and Canvas prototype tampering', async () => {
+test('8. collectFingerprint detects Canvas prototype tampering without false-positive on Next.js pushState', async () => {
   const code = fs.readFileSync(BUNDLE_PATH, 'utf8');
   const hookedSandbox = {
     console,
@@ -411,9 +411,9 @@ test('8. collectFingerprint detects hooked pushState and Canvas prototype tamper
   await vm.runInContext(code, hookedSandbox);
 
   const fp = hookedSandbox.__TRUYEN24H_VM_CORE__.getFingerprint();
-  assert.ok(fp.flags.includes('native_hook_pushState'));
+  assert.ok(!fp.flags.includes('native_hook_pushState'));
   assert.ok(fp.flags.includes('native_hook_toDataURL'));
   assert.ok(fp.flags.includes('native_hook_toBlob'));
   assert.ok(fp.flags.includes('native_hook_putImageData'));
-  assert.ok(fp.botScore >= 140);
+  assert.ok(fp.botScore >= 105);
 });
